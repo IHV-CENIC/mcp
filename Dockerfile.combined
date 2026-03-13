@@ -1,0 +1,50 @@
+# Single-container: Qdrant + ihv MCP server
+#
+# This bundles both services in one image to satisfy the TODO item.
+# Qdrant runs locally in-container; the MCP server talks to it via http://127.0.0.1:6333.
+
+FROM qdrant/qdrant:latest AS qdrant
+
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+# System deps:
+# - libgomp1: common runtime dep for ML/onnx-related wheels
+# - supervisor: run Qdrant + MCP server in one container reliably
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    libgomp1 \
+    supervisor \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy Qdrant binary and default config dir from the upstream image.
+COPY --from=qdrant /qdrant /qdrant
+
+# Python deps
+COPY requirements.txt ./requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+
+# App code
+COPY mcp/src ./mcp/src
+COPY mcp/scripts ./mcp/scripts
+
+# Supervisor config to run both processes.
+COPY mcp/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
+
+# Qdrant storage inside the container; mount a volume here for persistence.
+VOLUME ["/qdrant/storage"]
+
+EXPOSE 9291 6333 6334
+
+# Defaults for the MCP server inside the container
+ENV QDRANT_URL=http://127.0.0.1:6333 \
+    QDRANT_COLLECTION=ihv_chunks \
+    MCP_HOST=0.0.0.0 \
+    MCP_PORT=9291
+
+CMD ["/usr/bin/supervisord", "-n"]

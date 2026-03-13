@@ -1,0 +1,35 @@
+# Kubernetes Ingress for exposing the ihv MCP server via HAProxy.
+#
+# Notes:
+# - Configured for long-lived SSE connections (`/sse/`).
+# - Hostname should be customized per deployment/namespace.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ihv-mcp
+  annotations:
+    # Keep long-lived MCP SSE connections from being closed by HAProxy idle timeouts.
+    # Different HAProxy ingress controllers support different annotation prefixes;
+    # these are safe to include together (unknown annotations are ignored).
+    haproxy.org/timeout-server: "3600s"
+    haproxy-ingress.github.io/timeout-server: "3600s"
+    haproxy-ingress.github.io/timeout-tunnel: "3600s"
+spec:
+  # NRP Nautilus: expose services via the HAProxy Ingress controller.
+  # See: https://nrp.ai/documentation/userdocs/tutorial/basic2/
+  ingressClassName: haproxy
+  rules:
+    # NOTE: Choose a unique subdomain under *.nrp-nautilus.io.
+    - host: mcp-ihv-cenic.nrp-nautilus.io
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ihv-mcp
+                port:
+                  number: 9291
+  tls:
+    - hosts:
+        - mcp-ihv-cenic.nrp-nautilus.io

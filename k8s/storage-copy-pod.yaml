@@ -1,0 +1,60 @@
+# Utility Pod for copying/migrating persistent storage (papers/data) between PVCs.
+#
+# This is deliberately interactive and should be created only when needed.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ihv-storage-copy
+  namespace: ihv-cenic
+spec:
+  restartPolicy: Never
+  nodeSelector:
+    kubernetes.io/arch: amd64
+  containers:
+    - name: copy
+      image: alpine:3.20
+      command: ["sh", "-lc"]
+      args:
+        - |
+          set -euo pipefail
+
+          echo "== old root ==";
+          ls -la /old || true
+          echo "== old papers ==";
+          ls -la /old/papers || true
+          echo "== old data ==";
+          ls -la /old/data || true
+
+          mkdir -p /new_papers
+          mkdir -p /new_state
+
+          echo "== copying papers ==";
+          cp -a /old/papers/. /new_papers/
+
+          if [ -f /old/data/index_state.json ]; then
+            echo "== copying index_state.json ==";
+            cp -a /old/data/index_state.json /new_state/index_state.json
+          else
+            echo "WARN: /old/data/index_state.json not found"
+          fi
+
+          echo "== done ==";
+          echo "new papers file count:"; find /new_papers -type f | wc -l
+          echo "new_state listing:"; ls -la /new_state || true
+      volumeMounts:
+        - name: old
+          mountPath: /old
+        - name: new-papers
+          mountPath: /new_papers
+        - name: new-state
+          mountPath: /new_state
+  volumes:
+    - name: old
+      persistentVolumeClaim:
+        claimName: ihv-mcp-storage
+    - name: new-papers
+      persistentVolumeClaim:
+        claimName: ihv-papers
+    - name: new-state
+      persistentVolumeClaim:
+        claimName: ihv-index-state

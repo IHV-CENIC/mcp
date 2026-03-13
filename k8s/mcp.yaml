@@ -1,0 +1,207 @@
+# Kubernetes resources for running the MCP server (CPU) with persistent storage.
+#
+# Includes:
+# - RWX PVC for papers
+# - RWO PVC for MCP state/data
+# - Deployment + Service for the MCP server
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ihv-papers
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: rook-cephfs
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ihv-mcp-data
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ihv-mcp
+spec:
+  selector:
+    app: ihv-mcp
+  ports:
+    - name: http
+      port: 9291
+      targetPort: 9291
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ihv-mcp-restart
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ihv-mcp-restart
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ihv-mcp-restart
+subjects:
+  - kind: ServiceAccount
+    name: ihv-mcp-restart
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ihv-mcp-restart
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ihv-mcp-restart
+spec:
+  schedule: "0 2 */2 * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          serviceAccountName: ihv-mcp-restart
+          restartPolicy: Never
+          containers:
+            - name: rollout-restart
+              image: registry.k8s.io/kubectl:v1.29.6
+              resources:
+                requests:
+                  cpu: "100m"
+                  memory: "128Mi"
+                limits:
+                  cpu: "120m"
+                  memory: "153Mi"
+              command:
+                - kubectl
+                - rollout
+                - restart
+                - deployment/ihv-mcp
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ihv-mcp
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: ihv-mcp
+  template:
+    metadata:
+      labels:
+        app: ihv-mcp
+    spec:
+      containers:
+        - name: ihv-mcp
+          image: joeording3/ihv-mcp:latest
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 9291
+          command: ["sh", "-lc"]
+          args:
+            - |
+              set -e
+              mkdir -p /storage/papers /storage/data
+              rm -rf /app/papers /app/data
+              ln -s /storage/papers /app/papers
+              ln -s /storage/data /app/data
+              exec python mcp/scripts/run_mcp_server.py
+          volumeMounts:
+            - name: ihv-papers
+              mountPath: /storage/papers
+            - name: ihv-data
+              mountPath: /storage/data
+          env:
+            - name: MCP_HOST
+              value: "0.0.0.0"
+            - name: MCP_PORT
+              value: "9291"
+            - name: MCP_SSE_PATH
+              value: "/sse/"
+            # Optional access control
+            # - name: MCP_API_KEY
+            #   value: "replace-me"
+            # - name: MCP_API_KEY_HEADER
+            #   value: "x-api-key"
+            # - name: MCP_ALLOWED_CIDRS
+            #   value: "10.0.0.0/8,192.168.0.0/16"
+            # - name: MCP_ALLOWED_PATH_PREFIXES
+            #   value: "papers/,images/"
+            - name: QDRANT_URL
+              value: "http://qdrant:6333"
+            - name: QDRANT_COLLECTION
+              value: "ihv_chunks"
+            - name: QDRANT_TIMEOUT_SECONDS
+              value: "30"
+            - name: HYBRID_RETRIEVAL
+              value: "0"
+            - name: EMBEDDING_THREADS
+              value: "4"
+            - name: TOKENIZERS_PARALLELISM
+              value: "false"
+            - name: OMP_NUM_THREADS
+              value: "4"
+            - name: MKL_NUM_THREADS
+              value: "4"
+            - name: OPENBLAS_NUM_THREADS
+              value: "4"
+            - name: NUMEXPR_NUM_THREADS
+              value: "4"
+            - name: OMP_PROC_BIND
+              value: "false"
+            - name: ORT_LOG_SEVERITY_LEVEL
+              value: "3"
+            - name: EMBEDDING_BATCH_SIZE
+              value: "64"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: "1"
+              memory: 4Gi
+            limits:
+              cpu: "1.2"
+              memory: 4915Mi
+      volumes:
+        - name: ihv-papers
+          persistentVolumeClaim:
+            claimName: ihv-papers
+        - name: ihv-data
+          persistentVolumeClaim:
+            claimName: ihv-mcp-data

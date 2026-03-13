@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""
+Index code files into Qdrant for RAG search.
+
+Usage:
+    python mcp/scripts/index_code.py \\
+        --repo-root /path/to/repo \\
+        --qdrant-url http://localhost:6333 \\
+        --collection ihv_code \\
+        --state-path data/code_index_state.json
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT / "mcp" / "src"))
+
+from ihv.indexer import index_code_files  # noqa: E402
+
+
+def main() -> None:
+    """CLI entrypoint: index repository code files into Qdrant."""
+    parser = argparse.ArgumentParser(description="Index code files into Qdrant")
+    parser.add_argument(
+        "--repo-root",
+        type=Path,
+        default=REPO_ROOT,
+        help="Root directory of the repository to index",
+    )
+    parser.add_argument(
+        "--qdrant-url",
+        type=str,
+        default="http://localhost:6333",
+        help="Qdrant server URL",
+    )
+    parser.add_argument(
+        "--collection",
+        type=str,
+        default="ihv_code",
+        help="Qdrant collection name",
+    )
+    parser.add_argument(
+        "--embedding-model",
+        type=str,
+        default="BAAI/bge-small-en-v1.5",
+        help="Embedding model name",
+    )
+    parser.add_argument(
+        "--state-path",
+        type=Path,
+        default=REPO_ROOT / "data" / "code_index_state.json",
+        help="Path to state file tracking indexed files",
+    )
+    parser.add_argument(
+        "--extensions",
+        type=str,
+        nargs="+",
+        default=[".py"],
+        help="File extensions to index (default: .py)",
+    )
+    parser.add_argument(
+        "--max-files",
+        type=int,
+        help="Maximum number of files to index (for testing)",
+    )
+    parser.add_argument(
+        "--force-reindex",
+        action="store_true",
+        help="Force reindex of all files regardless of modification time",
+    )
+    parser.add_argument(
+        "--recreate-collection",
+        action="store_true",
+        help="Delete and recreate the Qdrant collection",
+    )
+
+    args = parser.parse_args()
+
+    result = index_code_files(
+        repo_root=args.repo_root,
+        qdrant_url=args.qdrant_url,
+        collection=args.collection,
+        embedding_model=args.embedding_model,
+        state_path=args.state_path,
+        extensions=args.extensions,
+        max_files=args.max_files,
+        force_reindex=args.force_reindex,
+        recreate_collection=args.recreate_collection,
+    )
+
+    print("\nIndexing complete:")
+    print(f"  Processed: {result['processed']}")
+    print(f"  Skipped: {result['skipped']}")
+    print(f"  Failed: {result['failed']}")
+    print(f"  State: {result['state_path']}")
+    print(f"  Collection: {result['collection']}")
+
+
+if __name__ == "__main__":
+    main()

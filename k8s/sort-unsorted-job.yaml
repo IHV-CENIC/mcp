@@ -1,0 +1,149 @@
+# One-shot Kubernetes Job template for sorting IHV_UPLOAD/_unsorted directly in-cluster.
+#
+# This job avoids local macOS mounts by:
+# 1) syncing source media from S3 to pod-local storage,
+# 2) running scripts/sort_unsorted_media_by_block.py,
+# 3) uploading SORTED_<date>.txt plus the persistent JSON snapshot back to S3
+#    under bucket-root _test/ by default.
+#
+# Placeholders replaced by scripts/trigger_sort_unsorted_job.sh:
+# - __JOB_NAME__
+# - __NAMESPACE__
+# - __ASSET_CONFIGMAP__
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: __JOB_NAME__
+  namespace: __NAMESPACE__
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  activeDeadlineSeconds: 21600
+  template:
+    metadata:
+      labels:
+        app: ihv-sort-unsorted
+    spec:
+      restartPolicy: Never
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      containers:
+        - name: sort-unsorted
+          image: python:3.12-slim
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-lc"]
+          args:
+            - |
+              set -eu
+
+              : "${S3_BUCKET:?Missing S3_BUCKET}"
+              : "${S3_ENDPOINT_URL:?Missing S3_ENDPOINT_URL}"
+              : "${AWS_ACCESS_KEY_ID:?Missing AWS_ACCESS_KEY_ID}"
+              : "${AWS_SECRET_ACCESS_KEY:?Missing AWS_SECRET_ACCESS_KEY}"
+
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update
+              apt-get install -y --no-install-recommends \
+                awscli \
+                ca-certificates \
+                libimage-exiftool-perl
+              rm -rf /var/lib/apt/lists/*
+
+              mkdir -p /work/repo/scripts /work/repo/GIS/BLOCKS /work/unsorted /work/out
+              cp /assets/sort_unsorted_media_by_block.py /work/repo/scripts/sort_unsorted_media_by_block.py
+              cp /assets/*.kml /work/repo/GIS/BLOCKS/
+
+              src_prefix="${S3_SOURCE_PREFIX:-IHV_UPLOAD/_unsorted}"
+              dst_prefix="${S3_OUTPUT_PREFIX:-_test}"
+              sample_density="${SAMPLE_DENSITY:-10}"
+              folder_density="${FOLDER_DENSITY:-10}"
+              no_exiftool="${NO_EXIFTOOL:-0}"
+              endpoint_args=""
+              if [ -n "${S3_ENDPOINT_URL:-}" ]; then
+                endpoint_args="--endpoint-url ${S3_ENDPOINT_URL}"
+              fi
+
+              run_date="$(date -u +%F)"
+              out_name="SORTED_${run_date}.txt"
+              json_name="unsorted_media_report.json"
+              prev_json="/work/out/previous_${json_name}"
+              curr_json="/work/out/${json_name}"
+              src_uri="s3://${S3_BUCKET}/${src_prefix#/}"
+
+              prev_uri="s3://${S3_BUCKET}/${dst_prefix#/}/${json_name}"
+              echo "Fetching previous JSON report from ${prev_uri} if it exists"
+              aws ${endpoint_args} s3 cp --no-progress "${prev_uri}" "${prev_json}" >/dev/null 2>&1 || true
+
+              set -- \
+                python /work/repo/scripts/sort_unsorted_media_by_block.py \
+                --unsorted-root "${src_uri}" \
+                --kml-dir /work/repo/GIS/BLOCKS \
+                --output "/work/out/${out_name}" \
+                --json-output "${curr_json}" \
+                --previous-json "${prev_json}" \
+                --sample-density "${sample_density}" \
+                --folder-density "${folder_density}" \
+                --source i360 --source m3m --source mini
+
+              if [ -n "${S3_ENDPOINT_URL:-}" ]; then
+                set -- "$@" --s3-endpoint-url "${S3_ENDPOINT_URL}"
+              fi
+
+              if [ "${no_exiftool}" = "1" ]; then
+                set -- "$@" --no-exiftool
+              fi
+
+              echo "Running sorter with args: $*"
+              "$@"
+
+              out_uri="s3://${S3_BUCKET}/${dst_prefix#/}/${out_name}"
+              json_uri="s3://${S3_BUCKET}/${dst_prefix#/}/${json_name}"
+              echo "Uploading report to ${out_uri}"
+              aws ${endpoint_args} s3 cp --no-progress "/work/out/${out_name}" "${out_uri}"
+              echo "Uploading persistent JSON report to ${json_uri}"
+              aws ${endpoint_args} s3 cp --no-progress "${curr_json}" "${json_uri}"
+
+              echo "DONE: ${out_uri}"
+              echo "DONE: ${json_uri}"
+          env:
+            - name: S3_BUCKET
+              value: "__S3_BUCKET__"
+            - name: S3_SOURCE_PREFIX
+              value: "__S3_SOURCE_PREFIX__"
+            - name: S3_OUTPUT_PREFIX
+              value: "__S3_OUTPUT_PREFIX__"
+            - name: SAMPLE_DENSITY
+              value: "__SAMPLE_DENSITY__"
+            - name: FOLDER_DENSITY
+              value: "__FOLDER_DENSITY__"
+            - name: NO_EXIFTOOL
+              value: "__NO_EXIFTOOL__"
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: s3-credentials
+                  key: AWS_ACCESS_KEY_ID
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: s3-credentials
+                  key: AWS_SECRET_ACCESS_KEY
+            - name: S3_ENDPOINT_URL
+              valueFrom:
+                secretKeyRef:
+                  name: s3-credentials
+                  key: S3_ENDPOINT_URL
+          resources:
+            requests:
+              cpu: "7"
+              memory: 14Gi
+            limits:
+              cpu: "8"
+              memory: 16Gi
+          volumeMounts:
+            - name: sort-assets
+              mountPath: /assets
+      volumes:
+        - name: sort-assets
+          configMap:
+            name: __ASSET_CONFIGMAP__

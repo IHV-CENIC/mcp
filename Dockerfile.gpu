@@ -1,0 +1,50 @@
+# MCP-only container image with GPU-capable embeddings (ONNX Runtime GPU)
+#
+# Notes:
+# - This image is intended for Kubernetes nodes with NVIDIA GPUs + device plugin.
+# - Qdrant does not benefit meaningfully from GPU; this accelerates embedding generation.
+# - Runtime requires compatible CUDA libraries and NVIDIA container runtime.
+
+# onnxruntime-gpu CUDAExecutionProvider requires CUDA 12.* + cuDNN 9.*.
+FROM nvidia/cuda:12.3.2-cudnn9-runtime-ubuntu22.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+# Keep Hugging Face/fastembed caches inside the image filesystem.
+ENV HF_HOME=/app/.cache/huggingface
+
+WORKDIR /app
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    python3 \
+    python3-pip \
+    python-is-python3 \
+    libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt ./requirements.txt
+
+# Install app deps, then switch ONNX Runtime to GPU build.
+# (fastembed will use CUDAExecutionProvider when EMBEDDING_CUDA=1 and GPU is available.)
+RUN pip install --no-cache-dir -r requirements.txt \
+    && pip install --no-cache-dir onnxruntime-gpu \
+    --extra-index-url https://aiinfra.pkgs.visualstudio.com/PublicPackages/_packaging/onnxruntime-cuda-12/pypi/simple/
+
+COPY mcp/src ./mcp/src
+COPY mcp/scripts ./mcp/scripts
+
+# Prefetch the default embedding model during build so runtime does not need
+# outbound access to Hugging Face.
+# Keep this CPU-safe (do not force cuda=True at build time).
+RUN python -c "from fastembed import TextEmbedding; TextEmbedding(model_name='BAAI/bge-base-en-v1.5')"
+
+EXPOSE 9291
+
+ENV MCP_HOST=0.0.0.0 \
+    MCP_PORT=9291
+
+CMD ["python", "mcp/scripts/run_mcp_server.py"]
