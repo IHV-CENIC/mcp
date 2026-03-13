@@ -64,6 +64,9 @@ If your Python environment is already set up, run the server directly from the r
 python mcp/scripts/run_mcp_server.py
 ```
 
+For local defaults, copy `mcp/.env.example` to `mcp/.env` and export any values you need from
+that file before starting the server.
+
 For macOS login-time local startup, use the moved launchd helpers:
 
 ```bash
@@ -121,8 +124,9 @@ python mcp/scripts/smoke_mcp_sse.py --base-url https://<your-hostname>
 The repo also includes an in-cluster sorter path for `IHV_UPLOAD/_unsorted`:
 
 - Job template: [k8s/sort-unsorted-job.yaml](k8s/sort-unsorted-job.yaml)
-- Launcher: [scripts/trigger_sort_unsorted_job.sh](scripts/trigger_sort_unsorted_job.sh)
-- Sorter implementation: `../scripts/sort_unsorted_media_by_block.py`
+- Launcher: [../scripts/trigger_sort_unsorted_job.sh](../scripts/trigger_sort_unsorted_job.sh)
+- Sorter implementation:
+  [../scripts/sort_unsorted_media_by_block.py](../scripts/sort_unsorted_media_by_block.py)
 
 Each run publishes two artifacts under the configured output prefix, `_test/` by default:
 
@@ -155,7 +159,7 @@ The MCP server reads from Qdrant collections populated by the retrieval indexing
 - `mcp/scripts/index_code.py`
 - `mcp/scripts/index_images.py`
 - `mcp/scripts/index_videos.py`
-- `scripts/list_nextcloud_share.py`
+- [../scripts/list_nextcloud_share.py](../scripts/list_nextcloud_share.py)
 
 For in-cluster paper ingestion, the repo includes
 [k8s/ingest-gpu-job.yaml](k8s/ingest-gpu-job.yaml).
