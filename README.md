@@ -138,6 +138,12 @@ sorter for diffing, and then uploads the refreshed snapshot after the run. The J
 includes the current unsorted file/directory tree plus added, changed, and deleted entries
 since the previous scan.
 
+Per-set report entries use the earliest file in the set to determine `Set created`. Embedded
+capture metadata wins when available, filename-derived dates are preserved as hints, and any
+metadata-versus-filename discrepancy larger than one day is called out in the report payload.
+The change-summary section keeps only added/changed/deleted counts and prints detail lines for
+actual discrepancies, so large scans do not flood the plaintext report with per-file churn.
+
 Concrete manual run command from the repository root:
 
 ```bash
