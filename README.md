@@ -128,6 +128,12 @@ The repo also includes an in-cluster sorter path for `IHV_UPLOAD/_unsorted`:
 - Sorter implementation:
   [../scripts/sort_unsorted_media_by_block.py](../scripts/sort_unsorted_media_by_block.py)
 
+There is also a nightly CronJob installer for unattended runs at 01:00 Pacific time:
+
+- CronJob template: [k8s/sort-unsorted-cronjob.yaml](k8s/sort-unsorted-cronjob.yaml)
+- Installer:
+  [scripts/install_sort_unsorted_cronjob.sh](scripts/install_sort_unsorted_cronjob.sh)
+
 Each run publishes two artifacts under the configured output prefix, `_test/` by default:
 
 - `SORTED_<date>.txt` for the human-readable routing report
@@ -155,6 +161,16 @@ SAMPLE_DENSITY=10 \
 FOLDER_DENSITY=10 \
 bash scripts/trigger_sort_unsorted_job.sh
 ```
+
+To install the nightly CronJob with the default `ihv-cenic` namespace and `_test/` output
+prefix, run:
+
+```bash
+bash mcp/scripts/install_sort_unsorted_cronjob.sh
+```
+
+The CronJob uses `schedule: "0 1 * * *"` with `timeZone: "America/Los_Angeles"`, which fires at
+01:00 Pacific local time and follows daylight-saving changes automatically.
 
 ## Ingestion and indexing
 
