@@ -14,7 +14,7 @@ from typing import Sequence, TypedDict, cast
 
 from fastembed import TextEmbedding
 
-from ihv.env_helpers import parse_bool
+from ihv.env_helpers import parse_bool, parse_csv_ints, parse_positive_int
 
 
 class TextEmbeddingKwargs(TypedDict):
@@ -24,20 +24,6 @@ class TextEmbeddingKwargs(TypedDict):
     threads: int | None
     cuda: bool
     device_ids: list[int] | None
-
-
-def _parse_positive_int(raw_value: str) -> int | None:
-    stripped = raw_value.strip()
-    if stripped.isdigit():
-        parsed = int(stripped)
-        if parsed > 0:
-            return parsed
-    return None
-
-
-def _parse_device_ids(raw_value: str) -> tuple[int, ...] | None:
-    device_ids = tuple(int(item) for item in raw_value.split(",") if item.strip().isdigit())
-    return device_ids or None
 
 
 @dataclass(frozen=True)
@@ -66,12 +52,11 @@ class EmbeddingRuntimeConfig:
 def load_embedding_runtime_config(*, default_batch_size: int = 64) -> EmbeddingRuntimeConfig:
     """Read shared embedding runtime settings from environment variables."""
     return EmbeddingRuntimeConfig(
-        threads=_parse_positive_int(os.environ.get("EMBEDDING_THREADS", "")),
+        threads=parse_positive_int(os.environ.get("EMBEDDING_THREADS")),
         cuda=parse_bool(os.environ.get("EMBEDDING_CUDA"), default=False),
-        device_ids=_parse_device_ids(os.environ.get("EMBEDDING_DEVICE_IDS", "")),
+        device_ids=parse_csv_ints(os.environ.get("EMBEDDING_DEVICE_IDS")),
         batch_size=(
-            _parse_positive_int(os.environ.get("EMBEDDING_BATCH_SIZE", ""))
-            or default_batch_size
+            parse_positive_int(os.environ.get("EMBEDDING_BATCH_SIZE")) or default_batch_size
         ),
     )
 

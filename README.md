@@ -7,21 +7,34 @@ This directory contains MCP-specific operational assets for the `ihv` retrieval 
 - helper scripts for running and validating the server
 - documentation for deployment and usage
 
-The server implementation lives in [src/ihv/mcp_server.py](src/ihv/mcp_server.py).
+The MCP server entrypoint lives in [src/ihv/mcp_server.py](src/ihv/mcp_server.py), with
+transport helpers split across [src/ihv/mcp_server_config.py](src/ihv/mcp_server_config.py),
+[src/ihv/mcp_server_auth.py](src/ihv/mcp_server_auth.py), and
+[src/ihv/mcp_server_http.py](src/ihv/mcp_server_http.py); `mcp_server_config.py` now composes
+focused nested access and transport config objects instead of mixing those settings into one
+flat server config surface.
 
 Shared retrieval helpers under [src/ihv/embeddings.py](src/ihv/embeddings.py),
+[src/ihv/chunk_models.py](src/ihv/chunk_models.py),
+[src/ihv/chunk_utils.py](src/ihv/chunk_utils.py),
+[src/ihv/page_chunking.py](src/ihv/page_chunking.py),
+[src/ihv/artifact_chunking.py](src/ihv/artifact_chunking.py),
 [src/ihv/env_helpers.py](src/ihv/env_helpers.py),
 [src/ihv/file_discovery.py](src/ihv/file_discovery.py),
 [src/ihv/qdrant_helpers.py](src/ihv/qdrant_helpers.py), and
 [src/ihv/subprocess_helpers.py](src/ihv/subprocess_helpers.py), and
 [src/ihv/indexing_runtime.py](src/ihv/indexing_runtime.py), and
 [src/ihv/retrieval_runtime.py](src/ihv/retrieval_runtime.py) keep the embedding runtime, Qdrant
-client/bootstrap behavior, shared boolean env parsing semantics, shared state/config/runtime
-lifecycle, shared config-signature assembly, shared subprocess execution behavior, the per-file
-indexing framework, the shared indexing entrypoint factory, file-discovery rules, and
+client/bootstrap behavior, shared chunk schema + chunk-builder behavior, shared boolean/int/
+float/CSV env parsing semantics, shared state/config/runtime lifecycle, shared config-signature
+assembly, shared subprocess execution behavior, the per-file indexing framework,
+processed-result shaping, the shared indexing entrypoint factory, file-discovery rules, and
 hierarchical retrieval orchestration aligned across the MCP server and indexing entrypoints,
-including the shared batched embed-and-upsert path, base chunk-payload builder, and per-type
-payload factories reused by the papers/code/image/video indexers.
+including the shared batched embed-and-upsert path, base chunk-payload builder, per-path upsert
+handoff, and per-type payload factories reused by the papers/code/image/video indexers, along
+with the shared normalized chunk-document context and `ChunkRecord` builders under
+`chunk_utils.py`, plus the config-aware child-filter and payload-field normalization helpers in
+`retrieval_runtime.py`.
 
 ## Layout
 

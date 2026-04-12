@@ -14,90 +14,78 @@ Usage:
 
 from __future__ import annotations
 
-import argparse
 import sys
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO_ROOT / "mcp" / "src"))
+SCRIPT_ROOT = Path(__file__).resolve().parent
 
+if str(SCRIPT_ROOT) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_ROOT))
+
+from indexer_cli_framework import (  # noqa: E402
+    REPO_ROOT,
+    add_collection_arg,
+    add_embedding_model_arg,
+    add_extensions_arg,
+    add_force_reindex_arg,
+    add_max_files_arg,
+    add_path_arg,
+    add_qdrant_url_arg,
+    add_recreate_collection_arg,
+    add_state_path_arg,
+    add_toggle_arg_pair,
+    build_parser,
+    positive_int_or_none,
+    print_index_summary,
+)
 from ihv.image_indexer import index_images  # noqa: E402
 
 
-def main() -> None:
-    """CLI entrypoint: index images into Qdrant (OCR and/or captioning)."""
-    parser = argparse.ArgumentParser(description="Index images into Qdrant")
-    parser.add_argument(
+def _build_parser() -> object:
+    parser = build_parser("Index images into Qdrant")
+    add_path_arg(
+        parser,
         "--images-dir",
-        type=Path,
         required=True,
-        help="Directory containing images to index",
+        help_text="Directory containing images to index",
     )
-    parser.add_argument(
-        "--qdrant-url",
-        type=str,
-        default="http://localhost:6333",
-        help="Qdrant server URL",
-    )
-    parser.add_argument(
-        "--collection",
-        type=str,
-        default="ihv_images",
-        help="Qdrant collection name",
-    )
-    parser.add_argument(
-        "--embedding-model",
-        type=str,
-        default="BAAI/bge-small-en-v1.5",
-        help="Embedding model name",
-    )
-    parser.add_argument(
-        "--state-path",
-        type=Path,
+    add_qdrant_url_arg(parser)
+    add_collection_arg(parser, default="ihv_images")
+    add_embedding_model_arg(parser, default="BAAI/bge-small-en-v1.5")
+    add_state_path_arg(
+        parser,
+        flag="--state-path",
         default=REPO_ROOT / "data" / "image_index_state.json",
-        help="Path to state file tracking indexed images",
+        help_text="Path to state file tracking indexed images",
     )
-    parser.add_argument(
-        "--extensions",
-        type=str,
-        nargs="+",
+    add_extensions_arg(
+        parser,
         default=[".jpg", ".jpeg", ".png"],
-        help="Image file extensions to index",
+        help_text="Image file extensions to index",
     )
-    parser.add_argument(
-        "--use-ocr",
-        action="store_true",
-        default=True,
-        help="Extract text using OCR (requires pytesseract)",
-    )
-    parser.add_argument(
-        "--no-ocr",
-        action="store_false",
+    add_toggle_arg_pair(
+        parser,
+        enabled_flag="--use-ocr",
+        disabled_flag="--no-ocr",
         dest="use_ocr",
-        help="Skip OCR text extraction",
+        default=True,
+        enabled_help="Extract text using OCR (requires pytesseract)",
+        disabled_help="Skip OCR text extraction",
     )
     parser.add_argument(
         "--use-caption",
         action="store_true",
         help="Generate image captions (requires vision model)",
     )
-    parser.add_argument(
-        "--max-files",
-        type=int,
-        help="Maximum number of files to index (for testing)",
-    )
-    parser.add_argument(
-        "--force-reindex",
-        action="store_true",
-        help="Force reindex of all files regardless of modification time",
-    )
-    parser.add_argument(
-        "--recreate-collection",
-        action="store_true",
-        help="Delete and recreate the Qdrant collection",
-    )
+    add_max_files_arg(parser)
+    add_force_reindex_arg(parser)
+    add_recreate_collection_arg(parser)
+    return parser
 
-    args = parser.parse_args()
+
+def main() -> int:
+    """CLI entrypoint: index images into Qdrant (OCR and/or captioning)."""
+    args = _build_parser().parse_args()
 
     result = index_images(
         images_dir=args.images_dir,
@@ -108,18 +96,14 @@ def main() -> None:
         extensions=args.extensions,
         use_ocr=args.use_ocr,
         use_caption=args.use_caption,
-        max_files=args.max_files,
+        max_files=positive_int_or_none(args.max_files),
         force_reindex=args.force_reindex,
         recreate_collection=args.recreate_collection,
     )
 
-    print("\nIndexing complete:")
-    print(f"  Processed: {result['processed']}")
-    print(f"  Skipped: {result['skipped']}")
-    print(f"  Failed: {result['failed']}")
-    print(f"  State: {result['state_path']}")
-    print(f"  Collection: {result['collection']}")
+    print_index_summary(result, style="multiline", label="Indexing complete")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

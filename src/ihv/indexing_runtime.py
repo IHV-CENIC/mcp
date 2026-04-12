@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Literal
 
-from ihv.chunking import iso_utc_from_mtime
+from ihv.chunk_utils import iso_utc_from_mtime
 from ihv.embeddings import create_text_embedder, load_embedding_runtime_config
-from ihv.qdrant_helpers import build_qdrant_client, recreate_collection_if_requested
+from ihv import qdrant_helpers
 
 
 def _iso_utc_now() -> str:
@@ -73,6 +74,73 @@ class IndexingPathResult:
     extra_fields: dict[str, object] | None = None
 
 
+def build_processed_result(
+    *,
+    chunks: Sequence[Any],
+    doc_id: str | None = None,
+    extra_fields: dict[str, object] | None = None,
+) -> IndexingPathResult:
+    """Convert indexed chunks into the standard processed-path result."""
+    resolved_doc_id = doc_id
+    if resolved_doc_id is None and chunks:
+        resolved_doc_id = getattr(chunks[0], "doc_id", None)
+
+    return IndexingPathResult(
+        status="processed",
+        doc_id=resolved_doc_id,
+        chunks=len(chunks),
+        extra_fields=extra_fields,
+    )
+
+
+def build_skipped_result(
+    *,
+    error: str,
+    doc_id: str | None = None,
+    extra_fields: dict[str, object] | None = None,
+) -> IndexingPathResult:
+    """Build the standard skipped-path result for extraction or discovery short-circuits."""
+    return IndexingPathResult(
+        status="skipped",
+        doc_id=doc_id,
+        chunks=0,
+        error=error,
+        extra_fields=extra_fields,
+    )
+
+
+def upsert_processed_chunks(
+    context: IndexingRunContext,
+    *,
+    collection: str,
+    chunks: Sequence[Any],
+    build_payload: Callable[[Any], dict[str, object]],
+    doc_id: str | None = None,
+    extra_fields: dict[str, object] | None = None,
+    upsert_state: qdrant_helpers.QdrantUpsertState | None = None,
+) -> tuple[IndexingPathResult, qdrant_helpers.QdrantUpsertState | None]:
+    """Build one processed result and upsert the chunk set when it is non-empty."""
+    result = build_processed_result(
+        chunks=chunks,
+        doc_id=doc_id,
+        extra_fields=extra_fields,
+    )
+    if not chunks or result.doc_id is None:
+        return result, upsert_state
+
+    next_state = qdrant_helpers.upsert_embedded_chunks(
+        client=context.client,
+        collection=collection,
+        chunks=chunks,
+        embedder=context.embedder,
+        batch_size=context.embedding_batch_size,
+        build_payload=build_payload,
+        doc_id=result.doc_id,
+        state=upsert_state,
+    )
+    return result, next_state
+
+
 def build_index_config(
     *,
     chunk_schema_version: int,
@@ -90,6 +158,27 @@ def build_index_config(
     if extra_fields:
         config.update(extra_fields)
     return config
+
+
+def make_index_config_builder(
+    *,
+    chunk_schema_version: int,
+    embedding_model: str,
+    extra_fields: dict[str, object] | None = None,
+    include_extensions: bool = True,
+) -> Callable[[list[str]], dict[str, object]]:
+    """Build one index-config callback for discovery-driven indexer entrypoints."""
+    shared_extra_fields = dict(extra_fields) if extra_fields else None
+
+    def build_current_config(file_extensions: list[str]) -> dict[str, object]:
+        return build_index_config(
+            chunk_schema_version=chunk_schema_version,
+            embedding_model=embedding_model,
+            extensions=file_extensions if include_extensions else None,
+            extra_fields=shared_extra_fields,
+        )
+
+    return build_current_config
 
 
 def build_indexing_context(
@@ -120,8 +209,8 @@ def build_indexing_context(
         runtime_config=embedding_config,
         retry_invalid_protobuf=True,
     )
-    client = build_qdrant_client(qdrant_url=qdrant_url)
-    recreate_collection_if_requested(
+    client = qdrant_helpers.build_qdrant_client(qdrant_url=qdrant_url)
+    qdrant_helpers.recreate_collection_if_requested(
         client,
         collection=collection,
         recreate_collection=recreate_collection,

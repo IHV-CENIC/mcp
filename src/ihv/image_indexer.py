@@ -16,13 +16,12 @@ from __future__ import annotations
 from pathlib import Path
 
 from ihv import indexing_runtime
-from ihv.chunking import ImageTextChunk, chunk_images
+from ihv.artifact_chunking import chunk_images
+from ihv.chunk_models import ImageTextChunk
 from ihv.file_discovery import iter_files_by_extensions
 from ihv.image_extract import extract_image_text
-from ihv.qdrant_helpers import (
-    build_image_payload_factory,
-    upsert_embedded_chunks,
-)
+from ihv.indexer_entrypoint_helpers import run_indexer_entrypoint
+from ihv.qdrant_helpers import build_image_payload_factory
 
 
 def index_images(
@@ -68,11 +67,9 @@ def index_images(
     Returns:
         A dict with `processed`, `skipped`, `failed`, plus state/collection info.
     """
-    file_extensions = extensions or [".jpg", ".jpeg", ".png"]
-    current_config = indexing_runtime.build_index_config(
+    build_current_config = indexing_runtime.make_index_config_builder(
         chunk_schema_version=4,
         embedding_model=embedding_model,
-        extensions=file_extensions,
         extra_fields={
             "use_ocr": use_ocr,
             "use_caption": use_caption,
@@ -99,12 +96,7 @@ def index_images(
 
         combined_text = "\n\n".join(text_parts).strip()
         if not combined_text:
-            return indexing_runtime.IndexingPathResult(
-                status="skipped",
-                doc_id=None,
-                chunks=0,
-                error="No text extracted",
-            )
+            return indexing_runtime.build_skipped_result(error="No text extracted")
 
         image_chunk = ImageTextChunk(
             source_path=source_path,
@@ -119,14 +111,6 @@ def index_images(
             last_modified=mtime_iso,
             chunk_id_kind="image",
         )
-        if not chunks:
-            return indexing_runtime.IndexingPathResult(
-                status="processed",
-                doc_id=None,
-                chunks=0,
-            )
-
-        doc_id = chunks[0].doc_id
         build_payload = build_image_payload_factory(
             image_url=source_path,
             width=image_text.width,
@@ -134,30 +118,26 @@ def index_images(
             image_format=image_text.format,
         )
 
-        upsert_embedded_chunks(
-            client=context.client,
+        result, _ = indexing_runtime.upsert_processed_chunks(
+            context,
             collection=collection,
             chunks=chunks,
-            embedder=context.embedder,
-            batch_size=context.embedding_batch_size,
             build_payload=build_payload,
-            doc_id=doc_id,
         )
-        return indexing_runtime.IndexingPathResult(
-            status="processed",
-            doc_id=doc_id,
-            chunks=len(chunks),
-        )
+        return result
 
-    return indexing_runtime.run_indexer(
+    return run_indexer_entrypoint(
+        root_dir=images_dir,
+        extensions=extensions,
+        default_extensions=[".jpg", ".jpeg", ".png"],
         state_path=state_path,
-        current_config=current_config,
         qdrant_url=qdrant_url,
         collection=collection,
         embedding_model=embedding_model,
         recreate_collection=recreate_collection,
-        paths=iter_files_by_extensions(images_dir, extensions=file_extensions),
         force_reindex=force_reindex,
         max_files=max_files,
+        build_current_config=build_current_config,
+        discover_paths=iter_files_by_extensions,
         process_path=_index_image_path,
     )

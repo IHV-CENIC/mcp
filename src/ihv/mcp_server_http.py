@@ -1,0 +1,162 @@
+"""HTTP request parsing and route wiring for the MCP server."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping, Sequence
+from typing import Any, cast
+
+from fastmcp import FastMCP
+from starlette.requests import Request
+from starlette.responses import JSONResponse, RedirectResponse, Response
+
+from ihv.mcp_server_auth import MCPRequestAuthorizer
+from ihv.result_formatting import format_missing_fetch_http_error, format_search_response
+
+HTTP_SEARCH_TOP_K_DEFAULT = 8
+
+
+async def load_request_json(request: Request) -> dict[str, object]:
+    """Best-effort JSON body loader for HTTP wrappers."""
+    try:
+        body = await request.json()
+    except Exception:
+        return {}
+    return body if isinstance(body, dict) else {}
+
+
+def coerce_top_k(top_k_raw: object, *, default: int = HTTP_SEARCH_TOP_K_DEFAULT) -> int:
+    """Parse the HTTP `top_k` parameter using the route's existing fallback."""
+    try:
+        if top_k_raw is None:
+            return default
+        return int(f"{top_k_raw}")
+    except Exception:
+        return default
+
+
+def first_present_value(
+    source: Mapping[str, object],
+    field_names: Sequence[str],
+) -> object | None:
+    """Return the first non-`None` field value present in a mapping."""
+    for field_name in field_names:
+        value = source.get(field_name)
+        if value is not None:
+            return value
+    return None
+
+
+async def parse_http_request_fields(
+    request: Request,
+    *,
+    get_fields: Mapping[str, Sequence[str]],
+    post_fields: Mapping[str, Sequence[str]],
+) -> dict[str, object | None]:
+    """Parse configured fields from either query params or a JSON request body."""
+    source: Mapping[str, object]
+    field_aliases = get_fields
+    if request.method == "GET":
+        source = cast(Mapping[str, object], request.query_params)
+    else:
+        source = await load_request_json(request)
+        field_aliases = post_fields
+
+    return {
+        field_name: first_present_value(source, aliases)
+        for field_name, aliases in field_aliases.items()
+    }
+
+
+async def parse_http_search_request(request: Request) -> tuple[str, int]:
+    """Extract the search query and `top_k` from a GET or POST request."""
+    parsed = await parse_http_request_fields(
+        request,
+        get_fields={
+            "query": ("q", "query"),
+            "top_k": ("top_k",),
+        },
+        post_fields={
+            "query": ("q", "query", "text"),
+            "top_k": ("top_k",),
+        },
+    )
+    return str(parsed["query"] or ""), coerce_top_k(parsed["top_k"])
+
+
+async def parse_http_fetch_request(request: Request) -> str:
+    """Extract the requested chunk ID from a GET or POST request."""
+    parsed = await parse_http_request_fields(
+        request,
+        get_fields={"id": ("id",)},
+        post_fields={"id": ("id",)},
+    )
+    return str(parsed["id"] or "")
+
+
+def require_http_auth(
+    request: Request,
+    *,
+    request_authorizer: MCPRequestAuthorizer,
+) -> Response | None:
+    """Return the route auth error response for an unauthorized request, if any."""
+    return request_authorizer.http_auth_error(request)
+
+
+def register_http_routes(
+    mcp: FastMCP,
+    *,
+    request_authorizer: MCPRequestAuthorizer,
+    search_results: Callable[[str, int], list[dict[str, str]]],
+    fetch_result: Callable[[str], dict[str, Any] | None],
+) -> None:
+    """Register the HTTP health, SSE, search, and fetch routes on the server."""
+
+    @mcp.custom_route("/health", methods=["GET"], include_in_schema=False)
+    async def health(request: Request) -> Response:
+        """Health check endpoint."""
+        auth_error = require_http_auth(request, request_authorizer=request_authorizer)
+        if auth_error:
+            return auth_error
+        return JSONResponse({"status": "ok"})
+
+    @mcp.custom_route("/sse", methods=["GET"], include_in_schema=False)
+    async def sse_no_slash_redirect(request: Request) -> Response:
+        """Redirect `/sse` to the canonical `/sse/` path."""
+        auth_error = require_http_auth(request, request_authorizer=request_authorizer)
+        if auth_error:
+            return auth_error
+        return RedirectResponse(url="/sse/", status_code=307)
+
+    @mcp.custom_route("/search", methods=["GET", "POST"], include_in_schema=False)
+    async def http_search(request: Request) -> Response:
+        """HTTP wrapper for search."""
+        auth_error = require_http_auth(request, request_authorizer=request_authorizer)
+        if auth_error:
+            return auth_error
+        query, top_k = await parse_http_search_request(request)
+        return JSONResponse(format_search_response(search_results(query, top_k)))
+
+    @mcp.custom_route("/fetch", methods=["GET", "POST"], include_in_schema=False)
+    async def http_fetch(request: Request) -> Response:
+        """HTTP wrapper for fetch."""
+        auth_error = require_http_auth(request, request_authorizer=request_authorizer)
+        if auth_error:
+            return auth_error
+        chunk_id = await parse_http_fetch_request(request)
+        result = fetch_result(chunk_id)
+        if result is None:
+            return JSONResponse(format_missing_fetch_http_error(chunk_id), status_code=200)
+        return JSONResponse(result)
+
+
+__all__ = [
+    "HTTP_SEARCH_TOP_K_DEFAULT",
+    "coerce_top_k",
+    "first_present_value",
+    "load_request_json",
+    "parse_http_request_fields",
+    "parse_http_fetch_request",
+    "parse_http_search_request",
+    "require_http_auth",
+    "register_http_routes",
+]
