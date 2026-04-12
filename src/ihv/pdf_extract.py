@@ -4,7 +4,6 @@ This module wraps `pypdf` to provide:
 
 - Per-page text extraction for downstream chunking/indexing.
 - Lightweight metadata extraction with defensive parsing.
-- A small iterator for discovering PDFs under a directory.
 
 The metadata extractor is intentionally conservative: PDF metadata is often
 malformed in the wild, so we prefer raw dictionary values when available and
@@ -16,7 +15,6 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
 
 from pypdf import PdfReader  # pyright: ignore[reportMissingImports]
 
@@ -146,25 +144,3 @@ def extract_pdf_pages(pdf_path: str | Path) -> list[PdfPageText]:
             )
         )
     return pages
-
-
-def iter_pdf_files(root: str | Path) -> Iterable[Path]:
-    """Yield PDF file paths under a directory.
-
-    This normalizes common macOS artifacts (e.g., `__MACOSX`, `._*` sidecars)
-    and returns paths in a stable order.
-
-    Args:
-        root: Root directory to search.
-
-    Yields:
-        Paths to discovered PDF files.
-    """
-    root_path = Path(root)
-    pdfs = list(root_path.rglob("*.pdf")) + list(root_path.rglob("*.PDF"))
-    for path in sorted(set(pdfs)):
-        if "__MACOSX" in path.parts:
-            continue
-        if path.name.startswith("._"):
-            continue
-        yield path

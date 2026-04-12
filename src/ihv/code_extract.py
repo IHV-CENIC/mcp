@@ -4,7 +4,6 @@ This module provides lightweight scanning utilities used by the code indexer:
 
 - Determine the language/module metadata for a code file.
 - Extract Python symbols (functions, classes, methods) using the `ast` module.
-- Discover code files under a repository root with simple ignore rules.
 
 The symbol extractor returns best-effort results and intentionally fails soft:
 unreadable files or syntax errors return an empty list.
@@ -15,7 +14,6 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
 
 
 @dataclass(frozen=True)
@@ -200,48 +198,3 @@ def extract_code_metadata(file_path: str | Path, *, repo_root: str | Path) -> Co
         module=module,
         repo_path=str(relative_path.as_posix()),
     )
-
-
-def iter_code_files(
-    root: str | Path, *, extensions: list[str] | None = None
-) -> Iterable[Path]:
-    """
-    Iterate over code files in a directory.
-
-    The iterator applies basic ignore rules for common build artifacts and
-    platform-specific sidecars.
-
-    Args:
-        root: Root directory to search
-        extensions: File extensions to include (e.g., [".py", ".js"]).
-                    Defaults to common code extensions.
-
-    Yields:
-        Paths to matching files.
-    """
-    if extensions is None:
-        extensions = [".py", ".js", ".ts", ".java", ".go", ".rs", ".cpp", ".c", ".h"]
-
-    root_path = Path(root)
-    for ext in extensions:
-        for path in root_path.rglob(f"*{ext}"):
-            # Skip common ignore patterns
-            if any(
-                part.startswith(".")
-                or part
-                in {
-                    "__pycache__",
-                    "node_modules",
-                    "build",
-                    "dist",
-                    "target",
-                    "venv",
-                    ".venv",
-                    "__MACOSX",
-                }
-                for part in path.parts
-            ):
-                continue
-            if path.name.startswith("._"):
-                continue
-            yield path

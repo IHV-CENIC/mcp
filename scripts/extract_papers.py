@@ -20,10 +20,10 @@ def main() -> int:
 
     Iterates PDFs under --papers-dir and writes one JSON object per page to --out.
     """
+    from ihv.file_discovery import iter_files_by_extensions
     from ihv.pdf_extract import (
         extract_pdf_metadata,
         extract_pdf_pages,
-        iter_pdf_files,
     )
 
     parser = argparse.ArgumentParser(description="Extract per-page text from PDFs.")
@@ -46,9 +46,10 @@ def main() -> int:
 
     count_pages = 0
     count_files = 0
+    file_extensions = [".pdf"]
 
     with out_path.open("w", encoding="utf-8") as f:
-        for pdf_path in iter_pdf_files(papers_dir):
+        for pdf_path in iter_files_by_extensions(papers_dir, extensions=file_extensions):
             count_files += 1
             meta = extract_pdf_metadata(pdf_path)
             for page in extract_pdf_pages(pdf_path):

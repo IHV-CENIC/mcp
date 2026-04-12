@@ -9,6 +9,20 @@ This directory contains MCP-specific operational assets for the `ihv` retrieval 
 
 The server implementation lives in [src/ihv/mcp_server.py](src/ihv/mcp_server.py).
 
+Shared retrieval helpers under [src/ihv/embeddings.py](src/ihv/embeddings.py),
+[src/ihv/env_helpers.py](src/ihv/env_helpers.py),
+[src/ihv/file_discovery.py](src/ihv/file_discovery.py),
+[src/ihv/qdrant_helpers.py](src/ihv/qdrant_helpers.py), and
+[src/ihv/subprocess_helpers.py](src/ihv/subprocess_helpers.py), and
+[src/ihv/indexing_runtime.py](src/ihv/indexing_runtime.py), and
+[src/ihv/retrieval_runtime.py](src/ihv/retrieval_runtime.py) keep the embedding runtime, Qdrant
+client/bootstrap behavior, shared boolean env parsing semantics, shared state/config/runtime
+lifecycle, shared config-signature assembly, shared subprocess execution behavior, the per-file
+indexing framework, the shared indexing entrypoint factory, file-discovery rules, and
+hierarchical retrieval orchestration aligned across the MCP server and indexing entrypoints,
+including the shared batched embed-and-upsert path, base chunk-payload builder, and per-type
+payload factories reused by the papers/code/image/video indexers.
+
 ## Layout
 
 - `Dockerfile` - CPU image for the MCP server
@@ -77,6 +91,12 @@ Useful environment variables:
 
 - `QDRANT_URL` - Qdrant base URL
 - `QDRANT_COLLECTION` - target collection name, default `ihv_chunks`
+- `FASTEMBED_CACHE_PATH` - optional shared `fastembed` cache root; protobuf recovery purges
+  stale optimized models from here before retrying
+- `EMBEDDING_THREADS` - optional `fastembed` thread count shared by the server and indexers
+- `EMBEDDING_CUDA` - enable CUDA-backed embeddings with values such as `1` or `true`
+- `EMBEDDING_DEVICE_IDS` - optional comma-separated GPU IDs for `fastembed`
+- `EMBEDDING_BATCH_SIZE` - embedding batch size used by the papers/code/image/video indexers
 - `MCP_HOST` - listen address, default `0.0.0.0`
 - `MCP_PORT` - listen port, default `9291`
 - `MCP_SSE_PATH` - SSE endpoint path, default `/sse/`
@@ -138,17 +158,36 @@ Each run publishes two artifacts under the configured output prefix, `_test/` by
 
 - `SORTED_<date>.txt` for the human-readable routing report
 - `unsorted_media_report.json` for the persistent machine-readable snapshot
+- `unsorted_media_progress.json` for the periodically refreshed in-flight heartbeat payload
 
 The Job first tries to download the previous `unsorted_media_report.json`, passes it to the
 sorter for diffing, and then uploads the refreshed snapshot after the run. The JSON file
 includes the current unsorted file/directory tree plus added, changed, and deleted entries
-since the previous scan.
+since the previous scan. In `s3://` mode it also retains a `media_metadata` cache keyed by S3
+key plus ETag so unchanged objects can reuse previously derived capture-date metadata without a
+fresh download.
 
-Per-set report entries use the earliest file in the set to determine `Set created`. Embedded
-capture metadata wins when available, filename-derived dates are preserved as hints, and any
-metadata-versus-filename discrepancy larger than one day is called out in the report payload.
-The change-summary section keeps only added/changed/deleted counts and prints detail lines for
-actual discrepancies, so large scans do not flood the plaintext report with per-file churn.
+When a folder-set has a sidecar GPS track, the sorter now aligns that track across every media
+file in the folder instead of sampling a few files and projecting nearest-sample guesses across
+the rest. If `--force-sidecar-and-metadata` is enabled, sampled embedded metadata still runs as
+an overlay and can replace the sidecar-derived block for the sampled files.
+
+Per-set report entries use the earliest file in the set to determine `Set created`. The sorter
+prefers filename-derived dates first, then S3 `LastModified` (or filesystem mtime for local
+runs), and only falls back to embedded capture metadata when the cheap paths are missing or a
+cached embedded date already exists. Any metadata-versus-filename discrepancy larger than one
+day is called out in the report payload. The change-summary section keeps only
+added/changed/deleted counts and prints detail lines for actual discrepancies, so large scans
+do not flood the plaintext report with per-file churn.
+
+Assigned-block summaries now include raw counts as well as percentages, for example
+`N (6/10, 60%)`. When `UNKNOWN` hits are at least as common as the strongest known block, or
+when the top known blocks are tied, the set-level destination stays `UNKNOWN` and the report
+adds a routing note instead of arbitrarily picking a block.
+
+The checked-in Job and CronJob now upload the partial `SORTED_<date>.txt` report plus
+`unsorted_media_progress.json` on a repeating heartbeat during long runs, which makes live
+monitoring possible even while the sorter is still working through large S3 downloads.
 
 Concrete manual run command from the repository root:
 

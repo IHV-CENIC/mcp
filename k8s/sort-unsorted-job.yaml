@@ -66,13 +66,50 @@ spec:
               run_date="$(date -u +%F)"
               out_name="SORTED_${run_date}.txt"
               json_name="unsorted_media_report.json"
+              progress_name="unsorted_media_progress.json"
               prev_json="/work/out/previous_${json_name}"
               curr_json="/work/out/${json_name}"
+              progress_json="/work/out/${progress_name}"
               src_uri="s3://${S3_BUCKET}/${src_prefix#/}"
+              out_uri="s3://${S3_BUCKET}/${dst_prefix#/}/${out_name}"
+              json_uri="s3://${S3_BUCKET}/${dst_prefix#/}/${json_name}"
+              progress_uri="s3://${S3_BUCKET}/${dst_prefix#/}/${progress_name}"
 
               prev_uri="s3://${S3_BUCKET}/${dst_prefix#/}/${json_name}"
               echo "Fetching previous JSON report from ${prev_uri} if it exists"
               aws ${endpoint_args} s3 cp --no-progress "${prev_uri}" "${prev_json}" >/dev/null 2>&1 || true
+
+              upload_progress_artifacts() {
+                if [ -f "/work/out/${out_name}" ]; then
+                  echo "Heartbeat upload: ${out_uri}"
+                  aws ${endpoint_args} s3 cp --no-progress "/work/out/${out_name}" "${out_uri}" >/dev/null 2>&1 || true
+                fi
+                if [ -f "${progress_json}" ]; then
+                  echo "Heartbeat upload: ${progress_uri}"
+                  aws ${endpoint_args} s3 cp --no-progress "${progress_json}" "${progress_uri}" >/dev/null 2>&1 || true
+                fi
+              }
+
+              progress_upload_interval="${PROGRESS_UPLOAD_INTERVAL_SECONDS:-300}"
+              progress_uploader_pid=""
+              start_progress_uploader() {
+                (
+                  while true; do
+                    sleep "${progress_upload_interval}"
+                    upload_progress_artifacts
+                  done
+                ) &
+                progress_uploader_pid="$!"
+              }
+
+              stop_progress_uploader() {
+                if [ -n "${progress_uploader_pid}" ]; then
+                  kill "${progress_uploader_pid}" >/dev/null 2>&1 || true
+                  wait "${progress_uploader_pid}" >/dev/null 2>&1 || true
+                fi
+              }
+
+              trap stop_progress_uploader EXIT INT TERM
 
               set -- \
                 python /work/repo/scripts/sort_unsorted_media_by_block.py \
@@ -80,6 +117,7 @@ spec:
                 --kml-dir /work/repo/GIS/BLOCKS \
                 --output "/work/out/${out_name}" \
                 --json-output "${curr_json}" \
+                --progress-json-output "${progress_json}" \
                 --previous-json "${prev_json}" \
                 --sample-density "${sample_density}" \
                 --folder-density "${folder_density}" \
@@ -94,14 +132,17 @@ spec:
               fi
 
               echo "Running sorter with args: $*"
+              start_progress_uploader
               "$@"
+              stop_progress_uploader
+              upload_progress_artifacts
 
-              out_uri="s3://${S3_BUCKET}/${dst_prefix#/}/${out_name}"
-              json_uri="s3://${S3_BUCKET}/${dst_prefix#/}/${json_name}"
               echo "Uploading report to ${out_uri}"
               aws ${endpoint_args} s3 cp --no-progress "/work/out/${out_name}" "${out_uri}"
               echo "Uploading persistent JSON report to ${json_uri}"
               aws ${endpoint_args} s3 cp --no-progress "${curr_json}" "${json_uri}"
+              echo "Uploading progress JSON to ${progress_uri}"
+              aws ${endpoint_args} s3 cp --no-progress "${progress_json}" "${progress_uri}" || true
 
               echo "DONE: ${out_uri}"
               echo "DONE: ${json_uri}"

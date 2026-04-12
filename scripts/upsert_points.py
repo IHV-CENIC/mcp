@@ -8,37 +8,20 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 
-from qdrant_client import QdrantClient
-from qdrant_client.http.models import Distance, PointStruct, VectorParams
+from qdrant_client.http.models import PointStruct
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "mcp" / "src"))
 
 
-def _ensure_collection(
-    client: QdrantClient,
-    *,
-    collection: str,
-    vector_size: int,
-    distance: Distance = Distance.COSINE,
-) -> None:
-    """Ensure a Qdrant collection exists, creating it if missing."""
-    try:
-        client.get_collection(collection)
-        return
-    except Exception:
-        client.create_collection(
-            collection_name=collection,
-            vectors_config=VectorParams(size=vector_size, distance=distance),
-        )
-
-
 def main() -> int:
     """Upsert JSONL point records into Qdrant (creating the collection if needed)."""
+    # Import after the repo-local path bootstrap so this script still runs directly.
+    from ihv.qdrant_helpers import build_qdrant_client, ensure_collection
+
     parser = argparse.ArgumentParser(description="Upsert JSONL points into Qdrant")
     parser.add_argument(
         "--points",
@@ -53,8 +36,7 @@ def main() -> int:
 
     points_path = Path(args.points)
 
-    api_key = os.environ.get("QDRANT_API_KEY")
-    client = QdrantClient(url=args.qdrant_url, api_key=api_key)
+    client = build_qdrant_client(qdrant_url=args.qdrant_url)
 
     raw_points: list[dict] = []
     with points_path.open("r", encoding="utf-8") as f:
@@ -68,7 +50,7 @@ def main() -> int:
         return 0
 
     vector_size = len(raw_points[0]["vector"])
-    _ensure_collection(
+    ensure_collection(
         client,
         collection=args.collection,
         vector_size=vector_size,
@@ -76,7 +58,7 @@ def main() -> int:
 
     upserted = 0
     for i in range(0, len(raw_points), args.batch_size):
-        batch = raw_points[i:i + args.batch_size]
+        batch = raw_points[i : i + args.batch_size]
         points = [
             PointStruct(
                 id=p["id"],

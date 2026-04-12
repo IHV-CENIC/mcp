@@ -16,7 +16,6 @@ import base64
 import io
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
 
 try:
     from PIL import Image
@@ -203,55 +202,6 @@ def extract_image_text(
         height=meta.height,
         format=meta.format,
     )
-
-
-def iter_image_files(
-    root: str | Path, *, extensions: list[str] | None = None
-) -> Iterable[Path]:
-    """
-    Iterate over image files in a directory.
-
-    Args:
-        root: Root directory to search
-        extensions: File extensions to include (default: common image formats)
-
-    Yields:
-        Path objects for each image file
-    """
-    if extensions is None:
-        extensions = [
-            ".jpg",
-            ".jpeg",
-            ".png",
-            ".gif",
-            ".bmp",
-            ".tiff",
-            ".webp",
-        ]
-
-    root_path = Path(root)
-    for ext in extensions:
-        for path in root_path.rglob(f"*{ext}"):
-            # Skip common ignore patterns
-            if any(
-                part.startswith(".")
-                or part
-                in {
-                    "__pycache__",
-                    "node_modules",
-                    "build",
-                    "dist",
-                    "target",
-                    "venv",
-                    ".venv",
-                    "__MACOSX",
-                }
-                for part in path.parts
-            ):
-                continue
-            if path.name.startswith("._"):
-                continue
-            yield path
 
 
 def image_to_base64(image_path: str | Path) -> str:
