@@ -67,30 +67,67 @@ async def parse_http_request_fields(
     }
 
 
-async def parse_http_search_request(request: Request) -> tuple[str, int]:
-    """Extract the search query and `top_k` from a GET or POST request."""
-    parsed = await parse_http_request_fields(
-        request,
-        get_fields={
-            "query": ("q", "query"),
-            "top_k": ("top_k",),
-        },
-        post_fields={
-            "query": ("q", "query", "text"),
-            "top_k": ("top_k",),
-        },
+async def parse_http_request_fields_or_auth_error(
+    request: Request,
+    *,
+    request_authorizer: MCPRequestAuthorizer,
+    get_fields: Mapping[str, Sequence[str]],
+    post_fields: Mapping[str, Sequence[str]],
+) -> tuple[dict[str, object | None] | None, Response | None]:
+    """Authorize a request and parse its configured fields.
+
+    Args:
+        request: Incoming HTTP request to inspect.
+        request_authorizer: Request authorizer used for the route.
+        get_fields: Field aliases to use for GET requests.
+        post_fields: Field aliases to use for POST requests.
+
+    Returns:
+        A tuple of parsed fields and an optional auth error response.
+    """
+    auth_error = require_http_auth(request, request_authorizer=request_authorizer)
+    if auth_error:
+        return None, auth_error
+    return (
+        await parse_http_request_fields(
+            request,
+            get_fields=get_fields,
+            post_fields=post_fields,
+        ),
+        None,
     )
-    return str(parsed["query"] or ""), coerce_top_k(parsed["top_k"])
 
 
-async def parse_http_fetch_request(request: Request) -> str:
-    """Extract the requested chunk ID from a GET or POST request."""
-    parsed = await parse_http_request_fields(
+async def handle_http_request(
+    request: Request,
+    *,
+    request_authorizer: MCPRequestAuthorizer,
+    get_fields: Mapping[str, Sequence[str]],
+    post_fields: Mapping[str, Sequence[str]],
+    processor: Callable[[dict[str, object | None]], Response],
+) -> Response:
+    """Authorize a request, parse its fields, and render a response.
+
+    Args:
+        request: Incoming HTTP request to process.
+        request_authorizer: Request authorizer used for the route.
+        get_fields: Field aliases to use for GET requests.
+        post_fields: Field aliases to use for POST requests.
+        processor: Callback that turns parsed fields into a response.
+
+    Returns:
+        The authorization error response or the processor's response.
+    """
+    parsed, auth_error = await parse_http_request_fields_or_auth_error(
         request,
-        get_fields={"id": ("id",)},
-        post_fields={"id": ("id",)},
+        request_authorizer=request_authorizer,
+        get_fields=get_fields,
+        post_fields=post_fields,
     )
-    return str(parsed["id"] or "")
+    if auth_error:
+        return auth_error
+    assert parsed is not None
+    return processor(parsed)
 
 
 def require_http_auth(
@@ -130,33 +167,54 @@ def register_http_routes(
     @mcp.custom_route("/search", methods=["GET", "POST"], include_in_schema=False)
     async def http_search(request: Request) -> Response:
         """HTTP wrapper for search."""
-        auth_error = require_http_auth(request, request_authorizer=request_authorizer)
-        if auth_error:
-            return auth_error
-        query, top_k = await parse_http_search_request(request)
-        return JSONResponse(format_search_response(search_results(query, top_k)))
+
+        def build_response(parsed: dict[str, object | None]) -> Response:
+            query = str(parsed["query"] or "")
+            top_k = coerce_top_k(parsed["top_k"])
+            return JSONResponse(format_search_response(search_results(query, top_k)))
+
+        return await handle_http_request(
+            request,
+            request_authorizer=request_authorizer,
+            get_fields={
+                "query": ("q", "query"),
+                "top_k": ("top_k",),
+            },
+            post_fields={
+                "query": ("q", "query", "text"),
+                "top_k": ("top_k",),
+            },
+            processor=build_response,
+        )
 
     @mcp.custom_route("/fetch", methods=["GET", "POST"], include_in_schema=False)
     async def http_fetch(request: Request) -> Response:
         """HTTP wrapper for fetch."""
-        auth_error = require_http_auth(request, request_authorizer=request_authorizer)
-        if auth_error:
-            return auth_error
-        chunk_id = await parse_http_fetch_request(request)
-        result = fetch_result(chunk_id)
-        if result is None:
-            return JSONResponse(format_missing_fetch_http_error(chunk_id), status_code=200)
-        return JSONResponse(result)
+
+        def build_response(parsed: dict[str, object | None]) -> Response:
+            chunk_id = str(parsed["id"] or "")
+            result = fetch_result(chunk_id)
+            if result is None:
+                return JSONResponse(format_missing_fetch_http_error(chunk_id), status_code=200)
+            return JSONResponse(result)
+
+        return await handle_http_request(
+            request,
+            request_authorizer=request_authorizer,
+            get_fields={"id": ("id",)},
+            post_fields={"id": ("id",)},
+            processor=build_response,
+        )
 
 
 __all__ = [
     "HTTP_SEARCH_TOP_K_DEFAULT",
     "coerce_top_k",
+    "handle_http_request",
     "first_present_value",
     "load_request_json",
     "parse_http_request_fields",
-    "parse_http_fetch_request",
-    "parse_http_search_request",
+    "parse_http_request_fields_or_auth_error",
     "require_http_auth",
     "register_http_routes",
 ]

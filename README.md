@@ -180,6 +180,10 @@ since the previous scan. In `s3://` mode it also retains a `media_metadata` cach
 key plus ETag so unchanged objects can reuse previously derived capture-date metadata without a
 fresh download.
 
+The sorter pod loads block polygons from the newest `IHV*.kmz` object under `S3_KMZ_PREFIX`,
+which defaults to `IHV_UPLOAD/GIS/IHV`. If a newer KMZ export lands in S3, the pod prefers the
+latest object by `LastModified` before extracting the KML placemarks.
+
 When a folder-set has a sidecar GPS track, the sorter now aligns that track across every media
 file in the folder instead of sampling a few files and projecting nearest-sample guesses across
 the rest. If `--force-sidecar-and-metadata` is enabled, sampled embedded metadata still runs as
@@ -220,6 +224,15 @@ prefix, run:
 ```bash
 bash mcp/scripts/install_sort_unsorted_cronjob.sh
 ```
+
+The sorter image is built from [Dockerfile.sort-unsorted](Dockerfile.sort-unsorted). It
+installs a current `Image::ExifTool` via CPAN, so build it with a tag your cluster can pull:
+
+```bash
+docker build -f mcp/Dockerfile.sort-unsorted -t ihv-sort-unsorted:latest .
+```
+
+Then pass that tag through `SORTER_IMAGE` when launching the Job or installing the CronJob.
 
 The CronJob uses `schedule: "0 1 * * *"` with `timeZone: "America/Los_Angeles"`, which fires at
 01:00 Pacific local time and follows daylight-saving changes automatically.

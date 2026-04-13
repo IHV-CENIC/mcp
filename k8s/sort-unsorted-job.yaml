@@ -10,6 +10,8 @@
 # - __JOB_NAME__
 # - __NAMESPACE__
 # - __ASSET_CONFIGMAP__
+# - __SORTER_IMAGE__
+# - __S3_KMZ_PREFIX__
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -25,11 +27,13 @@ spec:
         app: ihv-sort-unsorted
     spec:
       restartPolicy: Never
+      imagePullSecrets:
+        - name: gitlab-registry-push
       nodeSelector:
         kubernetes.io/arch: amd64
       containers:
         - name: sort-unsorted
-          image: python:3.12-slim
+          image: __SORTER_IMAGE__
           imagePullPolicy: IfNotPresent
           command: ["sh", "-lc"]
           args:
@@ -41,27 +45,27 @@ spec:
               : "${AWS_ACCESS_KEY_ID:?Missing AWS_ACCESS_KEY_ID}"
               : "${AWS_SECRET_ACCESS_KEY:?Missing AWS_SECRET_ACCESS_KEY}"
 
-              export DEBIAN_FRONTEND=noninteractive
-              apt-get update
-              apt-get install -y --no-install-recommends \
-                awscli \
-                ca-certificates \
-                libimage-exiftool-perl
-              rm -rf /var/lib/apt/lists/*
-
-              mkdir -p /work/repo/scripts /work/repo/GIS/BLOCKS /work/unsorted /work/out
+              mkdir -p /work/repo/scripts /work/repo/scripts/ihv_sorter /work/repo/GIS/BLOCKS /work/unsorted /work/out /work/tmp
               cp /assets/sort_unsorted_media_by_block.py /work/repo/scripts/sort_unsorted_media_by_block.py
-              cp /assets/*.kml /work/repo/GIS/BLOCKS/
+              for asset in /assets/ihv_sorter__*.py; do
+                [ -e "$asset" ] || continue
+                helper_name="${asset##*/ihv_sorter__}"
+                cp "$asset" "/work/repo/scripts/ihv_sorter/${helper_name}"
+              done
 
               src_prefix="${S3_SOURCE_PREFIX:-IHV_UPLOAD/_unsorted}"
               dst_prefix="${S3_OUTPUT_PREFIX:-_test}"
               sample_density="${SAMPLE_DENSITY:-10}"
               folder_density="${FOLDER_DENSITY:-10}"
               no_exiftool="${NO_EXIFTOOL:-0}"
+              kmz_prefix="${S3_KMZ_PREFIX:-IHV_UPLOAD/GIS/IHV}"
+              kmz_helper="/work/repo/scripts/ihv_sorter/kmz_source.py"
               endpoint_args=""
               if [ -n "${S3_ENDPOINT_URL:-}" ]; then
                 endpoint_args="--endpoint-url ${S3_ENDPOINT_URL}"
               fi
+
+              temp_kmz_dir="$(mktemp -d)"
 
               run_date="$(date -u +%F)"
               out_name="SORTED_${run_date}.txt"
@@ -109,7 +113,31 @@ spec:
                 fi
               }
 
-              trap stop_progress_uploader EXIT INT TERM
+              cleanup_tmp() {
+                stop_progress_uploader
+                if [ -n "${temp_kmz_dir:-}" ]; then
+                  rm -rf "${temp_kmz_dir}"
+                fi
+              }
+
+              trap cleanup_tmp EXIT INT TERM
+
+              latest_kmz_key="$(python "${kmz_helper}" select "${S3_BUCKET}" "${kmz_prefix}" "${S3_ENDPOINT_URL:-}")"
+              if [ -z "${latest_kmz_key:-}" ]; then
+                echo "No KMZ objects found under ${kmz_prefix}" >&2
+                exit 1
+              fi
+
+              kmz_path="${temp_kmz_dir}/latest.kmz"
+              echo "Downloading KMZ source from s3://${S3_BUCKET}/${latest_kmz_key}"
+              aws ${endpoint_args} s3 cp --no-progress "s3://${S3_BUCKET}/${latest_kmz_key}" "${kmz_path}"
+
+              if ! python "${kmz_helper}" extract "${kmz_path}" "${temp_kmz_dir}"; then
+                echo "Failed to extract block polygons from ${latest_kmz_key}" >&2
+                exit 1
+              fi
+
+              cp "${temp_kmz_dir}"/*.kml /work/repo/GIS/BLOCKS/
 
               set -- \
                 python /work/repo/scripts/sort_unsorted_media_by_block.py \
@@ -153,6 +181,8 @@ spec:
               value: "__S3_SOURCE_PREFIX__"
             - name: S3_OUTPUT_PREFIX
               value: "__S3_OUTPUT_PREFIX__"
+            - name: S3_KMZ_PREFIX
+              value: "__S3_KMZ_PREFIX__"
             - name: SAMPLE_DENSITY
               value: "__SAMPLE_DENSITY__"
             - name: FOLDER_DENSITY
