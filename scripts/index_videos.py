@@ -44,6 +44,7 @@ from ihv.video_indexer import index_videos  # noqa: E402
 
 
 def _build_parser() -> object:
+    """Build the CLI parser for the video indexing command."""
     parser = build_parser("Index videos into Qdrant")
     add_path_arg(
         parser,

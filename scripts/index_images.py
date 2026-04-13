@@ -42,6 +42,7 @@ from ihv.image_indexer import index_images  # noqa: E402
 
 
 def _build_parser() -> object:
+    """Build the CLI parser for the image indexing command."""
     parser = build_parser("Index images into Qdrant")
     add_path_arg(
         parser,

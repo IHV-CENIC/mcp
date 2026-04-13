@@ -1,5 +1,16 @@
 #!/usr/bin/env bash
 
+# Install or update the nightly in-cluster unsorted-media sorter CronJob.
+#
+# This renders the checked-in CronJob template, packages the sorter entrypoint plus the
+# helper-package files into a ConfigMap, and applies the resulting manifest in the target
+# namespace.
+#
+# Common env vars:
+#   NAMESPACE, CRONJOB_NAME, ASSET_CONFIGMAP
+#   S3_BUCKET, S3_SOURCE_PREFIX, S3_OUTPUT_PREFIX, S3_KMZ_PREFIX
+#   CRON_SCHEDULE, CRON_TIME_ZONE, SORTER_IMAGE, S3_SECRET_NAME
+
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=./sort_unsorted_common.sh
 source "${REPO_ROOT}/mcp/scripts/sort_unsorted_common.sh"
@@ -30,6 +41,8 @@ if ! command -v kubectl >/dev/null 2>&1; then
   exit 1
 fi
 
+# Bundle the current sorter script plus helper modules into a ConfigMap so the scheduled pod
+# executes the same checked-in code that this repo currently ships.
 sort_unsorted_build_configmap_args "${SORTER}" "${SORTER_HELPER_DIR}" || exit 1
 configmap_args=("${SORT_UNSORTED_CONFIGMAP_ARGS[@]}")
 
@@ -43,6 +56,7 @@ cleanup_rendered() {
 }
 trap cleanup_rendered EXIT
 
+# Render the CronJob template into a temp file rather than mutating the checked-in manifest.
 sed \
   -e "s/__CRONJOB_NAME__/${CRONJOB_NAME}/g" \
   -e "s/__NAMESPACE__/${NAMESPACE}/g" \

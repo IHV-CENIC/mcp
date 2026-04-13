@@ -32,6 +32,7 @@ from ihv.indexer import index_papers  # noqa: E402
 
 
 def _build_parser() -> object:
+    """Build the CLI parser for the paper indexing command."""
     parser = build_parser(
         "Incrementally index PDFs into Qdrant (extract -> chunk -> embed -> upsert)."
     )

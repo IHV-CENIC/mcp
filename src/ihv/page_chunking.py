@@ -16,6 +16,8 @@ from ihv.chunk_utils import (
 
 @dataclass(frozen=True)
 class _Segment:
+    """Page segment annotated with its source page number and token estimate."""
+
     page_number: int
     text: str
     tokens: int

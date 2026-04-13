@@ -39,6 +39,7 @@ from ihv.indexer import index_code_files  # noqa: E402
 
 
 def _build_parser() -> object:
+    """Build the CLI parser for the code indexing command."""
     parser = build_parser("Index code files into Qdrant")
     add_path_arg(
         parser,
