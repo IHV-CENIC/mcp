@@ -8,13 +8,13 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 from pathlib import Path
 
+from indexer_cli_framework import ensure_mcp_src_on_path
 from qdrant_client.http.models import PointStruct
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO_ROOT / "mcp" / "src"))
+
+ensure_mcp_src_on_path()
 
 
 def main() -> int:

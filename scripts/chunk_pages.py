@@ -9,9 +9,13 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 from collections import defaultdict
 from pathlib import Path
+
+from indexer_cli_framework import ensure_mcp_src_on_path
+
+
+ensure_mcp_src_on_path()
 
 
 def main() -> int:
@@ -20,9 +24,6 @@ def main() -> int:
     Reads JSONL page records (from mcp/scripts/extract_papers.py), groups by source PDF, and
     writes JSONL chunk records suitable for embedding/upsert.
     """
-    repo_root = Path(__file__).resolve().parents[2]
-    sys.path.insert(0, str(repo_root / "mcp" / "src"))
-
     from ihv.chunking import (
         PageRecord,
         chunk_pages,

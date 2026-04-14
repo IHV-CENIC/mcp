@@ -7,9 +7,9 @@ from typing import Iterable
 
 from ihv.chunk_models import ChunkRecord, PageRecord
 from ihv.chunk_utils import (
-    build_chunk_record,
+    build_chunk_records_for_document,
     estimate_tokens,
-    prepare_chunk_document,
+    prepare_source_chunk_items,
     sliding_window_chunks_with_overlap,
 )
 
@@ -53,11 +53,14 @@ def chunk_pages(
     chunk_id_kind: str = "chunk",
 ) -> list[ChunkRecord]:
     """Chunk a document's pages into approximately token-sized records."""
-    pages_list = list(pages)
-    if not pages_list:
+    prepared = prepare_source_chunk_items(
+        pages,
+        get_source_path=lambda page: page.source_path,
+    )
+    if prepared is None:
         return []
 
-    document = prepare_chunk_document(pages_list[0].source_path)
+    pages_list, document = prepared
 
     segments: list[_Segment] = []
     for page in pages_list:
@@ -73,27 +76,21 @@ def chunk_pages(
         get_tokens=lambda seg: seg.tokens,
     )
 
-    chunks: list[ChunkRecord] = []
-    for chunk_index, chunk_segments in enumerate(grouped_segments):
-        chunk_text = "\n\n".join(seg.text for seg in chunk_segments)
-        page_start = min(seg.page_number for seg in chunk_segments)
-        page_end = max(seg.page_number for seg in chunk_segments)
-        chunks.append(
-            build_chunk_record(
-                context=document,
-                chunk_index=chunk_index,
-                title=title,
-                last_modified=last_modified,
-                text=chunk_text,
-                chunk_id_kind=chunk_id_kind,
-                authors=authors,
-                year=year,
-                language=language,
-                page_start=page_start,
-                page_end=page_end,
-            )
-        )
-    return chunks
+    return build_chunk_records_for_document(
+        grouped_segments,
+        context=document,
+        last_modified=last_modified,
+        chunk_id_kind=chunk_id_kind,
+        build_fields=lambda chunk_segments: {
+            "title": title,
+            "text": "\n\n".join(seg.text for seg in chunk_segments),
+            "authors": authors,
+            "year": year,
+            "language": language,
+            "page_start": min(seg.page_number for seg in chunk_segments),
+            "page_end": max(seg.page_number for seg in chunk_segments),
+        },
+    )
 
 
 __all__ = ["chunk_pages", "split_into_segments"]

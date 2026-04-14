@@ -23,7 +23,7 @@ from ihv.chunk_models import (
     VideoTextSegment,
 )
 from ihv.file_discovery import iter_files_by_extensions
-from ihv.indexer_entrypoint_helpers import run_indexer_entrypoint
+from ihv.indexer_entrypoint_helpers import run_typed_indexer_entrypoint
 from ihv.qdrant_helpers import build_video_payload_factory
 
 
@@ -49,21 +49,6 @@ def index_videos(
     recreate_collection: bool = False,
 ) -> dict:
     """Index video files into Qdrant with ASR + keyframe OCR/captions."""
-    build_current_config = indexing_runtime.make_index_config_builder(
-        chunk_schema_version=1,
-        embedding_model=embedding_model,
-        extra_fields={
-            "target_tokens": int(target_tokens),
-            "overlap_tokens": int(overlap_tokens),
-            "use_asr": use_asr,
-            "whisper_model": whisper_model,
-            "keyframe_mode": keyframe_mode,
-            "keyframe_interval": keyframe_interval,
-            "max_keyframes": max_keyframes,
-            "use_ocr": use_ocr,
-            "use_caption": use_caption,
-        },
-    )
 
     def _index_video_path(
         context: indexing_runtime.IndexingRunContext,
@@ -127,7 +112,7 @@ def index_videos(
         )
         return result
 
-    return run_indexer_entrypoint(
+    return run_typed_indexer_entrypoint(
         root_dir=videos_dir,
         extensions=extensions,
         default_extensions=[".mp4", ".mov", ".mkv", ".avi", ".webm"],
@@ -138,7 +123,18 @@ def index_videos(
         recreate_collection=recreate_collection,
         force_reindex=force_reindex,
         max_files=max_files,
-        build_current_config=build_current_config,
+        chunk_schema_version=1,
+        extra_config_fields={
+            "target_tokens": int(target_tokens),
+            "overlap_tokens": int(overlap_tokens),
+            "use_asr": use_asr,
+            "whisper_model": whisper_model,
+            "keyframe_mode": keyframe_mode,
+            "keyframe_interval": keyframe_interval,
+            "max_keyframes": max_keyframes,
+            "use_ocr": use_ocr,
+            "use_caption": use_caption,
+        },
         discover_paths=iter_files_by_extensions,
         process_path=_index_video_path,
     )

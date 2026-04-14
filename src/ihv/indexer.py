@@ -38,7 +38,7 @@ from ihv.code_extract import (
     extract_python_symbols,
 )
 from ihv.file_discovery import iter_files_by_extensions
-from ihv.indexer_entrypoint_helpers import run_indexer_entrypoint
+from ihv.indexer_entrypoint_helpers import run_typed_indexer_entrypoint
 from ihv.page_chunking import chunk_pages
 from ihv.pdf_extract import (
     extract_pdf_metadata,
@@ -88,18 +88,8 @@ def index_papers(
     Returns:
         A dict with processed/skipped/failed counts plus state/collection info.
     """
+
     parent_enabled = bool(parent_target_tokens and parent_target_tokens > 0)
-    build_current_config = indexing_runtime.make_index_config_builder(
-        chunk_schema_version=2,
-        embedding_model=embedding_model,
-        extra_fields={
-            "target_tokens": int(target_tokens),
-            "overlap_tokens": int(overlap_tokens),
-            "parent_target_tokens": int(parent_target_tokens or 0),
-            "parent_overlap_tokens": int(parent_overlap_tokens or 0),
-        },
-        include_extensions=False,
-    )
 
     def _assign_parent_chunk_id(
         *,
@@ -246,7 +236,7 @@ def index_papers(
         )
         return result
 
-    return run_indexer_entrypoint(
+    return run_typed_indexer_entrypoint(
         root_dir=papers_dir,
         extensions=None,
         default_extensions=[".pdf"],
@@ -257,7 +247,14 @@ def index_papers(
         recreate_collection=recreate_collection,
         force_reindex=force_reindex,
         max_files=max_files,
-        build_current_config=build_current_config,
+        chunk_schema_version=2,
+        extra_config_fields={
+            "target_tokens": int(target_tokens),
+            "overlap_tokens": int(overlap_tokens),
+            "parent_target_tokens": int(parent_target_tokens or 0),
+            "parent_overlap_tokens": int(parent_overlap_tokens or 0),
+        },
+        include_extensions_in_config=False,
         discover_paths=iter_files_by_extensions,
         process_path=_index_paper_path,
     )
@@ -292,10 +289,6 @@ def index_code_files(
     Returns:
         Dict with processed/skipped/failed counts.
     """
-    build_current_config = indexing_runtime.make_index_config_builder(
-        chunk_schema_version=3,
-        embedding_model=embedding_model,
-    )
 
     def _index_code_path(
         context: indexing_runtime.IndexingRunContext,
@@ -340,7 +333,7 @@ def index_code_files(
         )
         return result
 
-    return run_indexer_entrypoint(
+    return run_typed_indexer_entrypoint(
         root_dir=repo_root,
         extensions=extensions,
         default_extensions=[".py"],
@@ -351,7 +344,7 @@ def index_code_files(
         recreate_collection=recreate_collection,
         force_reindex=force_reindex,
         max_files=max_files,
-        build_current_config=build_current_config,
+        chunk_schema_version=3,
         discover_paths=iter_files_by_extensions,
         process_path=_index_code_path,
     )

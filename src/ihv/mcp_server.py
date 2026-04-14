@@ -49,8 +49,6 @@ Environment variables:
 
 from __future__ import annotations
 
-from typing import Any
-
 from fastmcp import FastMCP
 
 from ihv.embeddings import create_text_embedder, load_embedding_runtime_config
@@ -59,7 +57,11 @@ from ihv.mcp_server_config import MCPServerConfig, load_server_config
 from ihv.mcp_server_http import register_http_routes
 from ihv.qdrant_helpers import build_qdrant_client
 from ihv.retrieval_runtime import RetrievalRuntime
-from ihv.result_formatting import build_mcp_fetch_response, build_mcp_search_response
+from ihv.result_formatting import (
+    build_mcp_text_result,
+    format_mcp_fetch_result,
+    format_search_response,
+)
 
 _ALLOWED_MCP_TOOLS = {"search", "fetch"}
 
@@ -104,33 +106,28 @@ def build_server(*, config: MCPServerConfig | None = None) -> FastMCP:
         middleware=[AccessControlMiddleware(request_authorizer)],
     )
 
-    def _search_results(query: str, top_k: int) -> list[dict[str, str]]:
-        """Return lightweight results from the shared retrieval runtime."""
-        return retrieval_runtime.search_results(query, top_k)
-
-    def _fetch_result(chunk_id: str) -> dict[str, Any] | None:
-        """Fetch one chunk payload from the shared retrieval runtime."""
-        return retrieval_runtime.fetch_result(chunk_id)
-
     register_http_routes(
         mcp,
         request_authorizer=request_authorizer,
-        search_results=_search_results,
-        fetch_result=_fetch_result,
+        search_results=retrieval_runtime.search_results,
+        fetch_result=retrieval_runtime.fetch_result,
     )
 
     @mcp.tool()
     def search(query: str):
         """MCP tool: return search result IDs/titles for a query."""
         # OpenAI MCP docs expect a single query string argument.
-        results = _search_results(query, server_config.search_top_k_default)
-        return build_mcp_search_response(results)
+        results = retrieval_runtime.search_results(query, server_config.search_top_k_default)
+        return build_mcp_text_result(format_search_response(results), ensure_ascii=True)
 
     @mcp.tool()
     def fetch(id: str):
         """MCP tool: fetch the text/metadata for a chunk ID."""
-        result = _fetch_result(id)
-        return build_mcp_fetch_response(result, chunk_id=id)
+        result = retrieval_runtime.fetch_result(id)
+        return build_mcp_text_result(
+            format_mcp_fetch_result(result, chunk_id=id),
+            ensure_ascii=False,
+        )
 
     def _assert_allowed_tools(server: FastMCP) -> None:
         tools = getattr(server, "tools", None) or getattr(server, "_tools", None)

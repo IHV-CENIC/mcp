@@ -88,26 +88,7 @@ def build_mcp_text_result(
     return [{"type": "text", "text": json.dumps(dict(payload), ensure_ascii=ensure_ascii)}]
 
 
-def build_mcp_search_response(results: list[dict[str, str]]) -> list[dict[str, str]]:
-    """Build the MCP search response payload."""
-    return build_mcp_text_result(format_search_response(results), ensure_ascii=True)
-
-
-def build_mcp_fetch_response(
-    result: Mapping[str, Any] | None,
-    *,
-    chunk_id: str,
-) -> list[dict[str, str]]:
-    """Build the MCP fetch response payload."""
-    return build_mcp_text_result(
-        format_mcp_fetch_result(result, chunk_id=chunk_id),
-        ensure_ascii=False,
-    )
-
-
 __all__ = [
-    "build_mcp_fetch_response",
-    "build_mcp_search_response",
     "build_mcp_text_result",
     "format_fetch_result",
     "format_mcp_fetch_result",

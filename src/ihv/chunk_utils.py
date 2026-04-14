@@ -7,13 +7,15 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import TypeVar
+from typing import Any, TypeVar
 
 from ihv.chunk_models import ChunkRecord
 
 
 _UUID_NAMESPACE = uuid.UUID("7c8a3a5e-6f1d-4d87-a269-2d2c4c88a7d5")
 SegmentT = TypeVar("SegmentT")
+SourceItemT = TypeVar("SourceItemT")
+ChunkItemT = TypeVar("ChunkItemT")
 
 
 @dataclass(frozen=True)
@@ -58,6 +60,31 @@ def prepare_chunk_document(source_path: str) -> ChunkDocumentContext:
     )
 
 
+def prepare_source_chunk_items(
+    items: Iterable[SourceItemT],
+    *,
+    get_source_path: Callable[[SourceItemT], str],
+    sort_key: Callable[[SourceItemT], object] | None = None,
+) -> tuple[list[SourceItemT], ChunkDocumentContext] | None:
+    """Materialize ordered source-backed items and derive their shared document context.
+
+    Args:
+        items: Source-backed items that will become chunk records.
+        get_source_path: Callback that extracts the shared source path from an item.
+        sort_key: Optional key used to order the materialized items before chunking.
+
+    Returns:
+        A tuple of the materialized items and their shared document context, or ``None`` when
+        no items were provided.
+    """
+    items_list = list(items)
+    if sort_key is not None:
+        items_list.sort(key=sort_key)
+    if not items_list:
+        return None
+    return items_list, prepare_chunk_document(get_source_path(items_list[0]))
+
+
 def build_chunk_record(
     *,
     context: ChunkDocumentContext,
@@ -95,6 +122,40 @@ def build_chunk_record(
         t_start=t_start,
         t_end=t_end,
     )
+
+
+def build_chunk_records_for_document(
+    items: Iterable[ChunkItemT],
+    *,
+    context: ChunkDocumentContext,
+    last_modified: str,
+    build_fields: Callable[[ChunkItemT], dict[str, Any]],
+    chunk_id_kind: str = "chunk",
+) -> list[ChunkRecord]:
+    """Build chunk records for one prepared document context from ordered items.
+
+    Args:
+        items: Ordered items to convert into chunk records.
+        context: Shared document context for every produced chunk.
+        last_modified: Source artifact timestamp to stamp onto each chunk.
+        build_fields: Callback that supplies the remaining ``build_chunk_record`` fields.
+        chunk_id_kind: Logical chunk-id prefix to use for the built records.
+
+    Returns:
+        The normalized chunk records for the provided items.
+    """
+    chunks: list[ChunkRecord] = []
+    for chunk_index, item in enumerate(items):
+        chunks.append(
+            build_chunk_record(
+                context=context,
+                chunk_index=chunk_index,
+                last_modified=last_modified,
+                chunk_id_kind=chunk_id_kind,
+                **build_fields(item),
+            )
+        )
+    return chunks
 
 
 def estimate_tokens(text: str) -> int:
@@ -171,6 +232,7 @@ def sliding_window_chunks_with_overlap(
 __all__ = [
     "ChunkDocumentContext",
     "build_chunk_record",
+    "build_chunk_records_for_document",
     "chunk_id_for_doc",
     "chunk_id_for_doc_kind",
     "doc_id_for_source_path",
@@ -178,6 +240,7 @@ __all__ = [
     "iso_utc_from_mtime",
     "normalize_source_path",
     "prepare_chunk_document",
+    "prepare_source_chunk_items",
     "sliding_window_chunks_with_overlap",
     "title_from_source_path",
 ]

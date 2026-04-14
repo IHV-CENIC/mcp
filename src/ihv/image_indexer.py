@@ -20,7 +20,7 @@ from ihv.artifact_chunking import chunk_images
 from ihv.chunk_models import ImageTextChunk
 from ihv.file_discovery import iter_files_by_extensions
 from ihv.image_extract import extract_image_text
-from ihv.indexer_entrypoint_helpers import run_indexer_entrypoint
+from ihv.indexer_entrypoint_helpers import run_typed_indexer_entrypoint
 from ihv.qdrant_helpers import build_image_payload_factory
 
 
@@ -67,14 +67,6 @@ def index_images(
     Returns:
         A dict with `processed`, `skipped`, `failed`, plus state/collection info.
     """
-    build_current_config = indexing_runtime.make_index_config_builder(
-        chunk_schema_version=4,
-        embedding_model=embedding_model,
-        extra_fields={
-            "use_ocr": use_ocr,
-            "use_caption": use_caption,
-        },
-    )
 
     def _index_image_path(
         context: indexing_runtime.IndexingRunContext,
@@ -126,7 +118,7 @@ def index_images(
         )
         return result
 
-    return run_indexer_entrypoint(
+    return run_typed_indexer_entrypoint(
         root_dir=images_dir,
         extensions=extensions,
         default_extensions=[".jpg", ".jpeg", ".png"],
@@ -137,7 +129,11 @@ def index_images(
         recreate_collection=recreate_collection,
         force_reindex=force_reindex,
         max_files=max_files,
-        build_current_config=build_current_config,
+        chunk_schema_version=4,
+        extra_config_fields={
+            "use_ocr": use_ocr,
+            "use_caption": use_caption,
+        },
         discover_paths=iter_files_by_extensions,
         process_path=_index_image_path,
     )

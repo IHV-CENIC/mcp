@@ -6,11 +6,10 @@ This script ensures `mcp/src/` is on `sys.path` and then delegates to
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
+from indexer_cli_framework import ensure_mcp_src_on_path
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO_ROOT / "mcp" / "src"))
+
+ensure_mcp_src_on_path()
 
 
 if __name__ == "__main__":
