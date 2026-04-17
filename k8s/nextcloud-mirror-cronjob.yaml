@@ -209,6 +209,16 @@ spec:
                 - |
                   set -eu
 
+                  mkdir -p /lease-status
+
+                  record_exit_status() {
+                    exit_code="$?"
+                    printf '%s\n' "${exit_code}" > /lease-status/exit-code
+                    touch /lease-status/done
+                  }
+
+                  trap record_exit_status EXIT
+
                   : "${NEXTCLOUD_SHARE:?Missing NEXTCLOUD_SHARE}"
                   : "${S3_BUCKET:?Missing S3_BUCKET}"
                   : "${S3_ENDPOINT_URL:?Missing S3_ENDPOINT_URL}"
@@ -267,6 +277,9 @@ spec:
                     --stats-one-line
 
                   echo "Mirror complete."
+              volumeMounts:
+                - name: lease-status
+                  mountPath: /lease-status
               env:
                 - name: NEXTCLOUD_SHARE
                   valueFrom:
@@ -303,3 +316,89 @@ spec:
                 limits:
                   cpu: "600m"
                   memory: 1.2Gi
+            - name: release-lease-lock
+              image: python:3.12-alpine
+              imagePullPolicy: IfNotPresent
+              command: ["python", "-c"]
+              args:
+                - |
+                  import json
+                  import ssl
+                  import sys
+                  import time
+                  import urllib.error
+                  import urllib.request
+                  from pathlib import Path
+
+                  ns_path = "/var/run/secrets/kubernetes.io/serviceaccount/namespace"
+                  token_path = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+                  ca_path = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+                  status_dir = Path("/lease-status")
+                  exit_code_path = status_dir / "exit-code"
+                  done_path = status_dir / "done"
+
+                  namespace = open(ns_path, "r", encoding="utf-8").read().strip()
+                  token = open(token_path, "r", encoding="utf-8").read().strip()
+                  lease_name = "ihv-nextcloud-mirror-lock"
+                  api = (
+                      f"https://kubernetes.default.svc/apis/coordination.k8s.io/v1/"
+                      f"namespaces/{namespace}/leases/{lease_name}"
+                  )
+                  ctx = ssl.create_default_context(cafile=ca_path)
+
+                  def req(method: str, url: str):
+                      headers = {
+                          "Authorization": f"Bearer {token}",
+                          "Accept": "application/json",
+                      }
+                      request = urllib.request.Request(url=url, method=method, headers=headers)
+                      try:
+                          with urllib.request.urlopen(request, context=ctx, timeout=20) as resp:
+                              body = resp.read().decode("utf-8")
+                              return resp.status, json.loads(body) if body else {}
+                      except urllib.error.HTTPError as e:
+                          body = e.read().decode("utf-8", errors="replace")
+                          parsed = {}
+                          if body:
+                              try:
+                                  parsed = json.loads(body)
+                              except Exception:
+                                  parsed = {"raw": body}
+                          return e.code, parsed
+
+                  while not done_path.exists():
+                      time.sleep(5)
+
+                  try:
+                      exit_code = int(exit_code_path.read_text(encoding="utf-8").strip() or "0")
+                  except Exception as exc:
+                      print(f"Failed reading mirror exit code: {exc}", file=sys.stderr)
+                      raise SystemExit(16) from exc
+
+                  if exit_code == 0:
+                      print("Mirror exited successfully; leaving lease to expire.")
+                      raise SystemExit(0)
+
+                  delete_status, _ = req("DELETE", api)
+                  if 200 <= delete_status < 300 or delete_status == 404:
+                      print(f"Deleted lease after mirror exit code {exit_code}.")
+                      raise SystemExit(0)
+
+                  print(
+                      f"Failed deleting lease after mirror exit code {exit_code}: HTTP {delete_status}",
+                      file=sys.stderr,
+                  )
+                  raise SystemExit(17)
+              volumeMounts:
+                - name: lease-status
+                  mountPath: /lease-status
+              resources:
+                requests:
+                  cpu: "100m"
+                  memory: 256Mi
+                limits:
+                  cpu: "120m"
+                  memory: 307Mi
+          volumes:
+            - name: lease-status
+              emptyDir: {}
