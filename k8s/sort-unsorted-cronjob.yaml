@@ -52,6 +52,7 @@ spec:
               args:
                 - |
                   set -eu
+                  export PYTHONPATH="/work/repo${PYTHONPATH:+:${PYTHONPATH}}"
 
                   : "${S3_BUCKET:?Missing S3_BUCKET}"
                   : "${S3_ENDPOINT_URL:?Missing S3_ENDPOINT_URL}"
