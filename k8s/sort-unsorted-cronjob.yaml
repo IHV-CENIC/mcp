@@ -60,7 +60,7 @@ spec:
                   : "${AWS_SECRET_ACCESS_KEY:?Missing AWS_SECRET_ACCESS_KEY}"
 
                   mkdir -p /work/repo/scripts /work/repo/scripts/ihv_sorter /work/repo/GIS/BLOCKS /work/unsorted /work/out /work/tmp
-                  cp /assets/sort_unsorted_media_by_block.py /work/repo/scripts/sort_unsorted_media_by_block.py
+                  cp /assets/sort_unsorted_media_by_block.py /work/repo/scripts/ihv_sorter/sort_unsorted_media_by_block.py
                   for asset in /assets/ihv_sorter__*.py; do
                     [ -e "$asset" ] || continue
                     helper_name="${asset##*/ihv_sorter__}"
@@ -154,7 +154,7 @@ spec:
                   cp "${temp_kmz_dir}"/*.kml /work/repo/GIS/BLOCKS/
 
                   set -- \
-                    python /work/repo/scripts/sort_unsorted_media_by_block.py \
+                    python /work/repo/scripts/ihv_sorter/sort_unsorted_media_by_block.py \
                     --unsorted-root "${src_uri}" \
                     --kml-dir /work/repo/GIS/BLOCKS \
                     --output "/work/out/${out_name}" \
