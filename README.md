@@ -159,7 +159,7 @@ The repo also includes an in-cluster sorter path for `IHV_UPLOAD/_unsorted`:
 - Job template: [k8s/sort-unsorted-job.yaml](k8s/sort-unsorted-job.yaml)
 - Launcher: [../scripts/trigger_sort_unsorted_job.sh](../scripts/trigger_sort_unsorted_job.sh)
 - Sorter implementation:
-  [../scripts/sort_unsorted_media_by_block.py](../scripts/sort_unsorted_media_by_block.py)
+  [../scripts/ihv_sorter/sort_unsorted_media_by_block.py](../scripts/ihv_sorter/sort_unsorted_media_by_block.py)
 
 There is also a nightly CronJob installer for unattended runs at 01:00 Pacific time:
 

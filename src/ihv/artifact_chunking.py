@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Iterable
+from collections.abc import Callable, Iterable
+from typing import Any, TypeVar
 
 from ihv.chunk_models import (
     ChunkRecord,
@@ -11,11 +12,61 @@ from ihv.chunk_models import (
     VideoTextSegment,
 )
 from ihv.chunk_utils import (
+    ChunkDocumentContext,
     build_chunk_records_for_document,
     prepare_source_chunk_items,
     sliding_window_chunks_with_overlap,
     title_from_source_path,
 )
+
+
+ChunkItemT = TypeVar("ChunkItemT")
+
+
+def _chunk_prepared_items(
+    prepared: tuple[list[ChunkItemT], ChunkDocumentContext] | None,
+    *,
+    last_modified: str,
+    chunk_id_kind: str,
+    build_fields: Callable[[ChunkItemT], dict[str, Any]],
+) -> list[ChunkRecord]:
+    """Build chunk records for one prepared source-backed item collection."""
+    if prepared is None:
+        return []
+
+    items, document = prepared
+    return build_chunk_records_for_document(
+        items,
+        context=document,
+        last_modified=last_modified,
+        chunk_id_kind=chunk_id_kind,
+        build_fields=build_fields,
+    )
+
+
+def _prepare_video_segment_groups(
+    segments: Iterable[VideoTextSegment],
+    *,
+    target_tokens: int,
+    overlap_tokens: int,
+) -> tuple[list[list[VideoTextSegment]], ChunkDocumentContext] | None:
+    """Prepare and group time-ordered video segments for chunk building."""
+    prepared = prepare_source_chunk_items(
+        segments,
+        get_source_path=lambda segment: segment.source_path,
+        sort_key=lambda segment: (segment.t_start, segment.t_end),
+    )
+    if prepared is None:
+        return None
+
+    segments_list, document = prepared
+    grouped_segments = sliding_window_chunks_with_overlap(
+        segments_list,
+        target_tokens=target_tokens,
+        overlap_tokens=overlap_tokens,
+        get_tokens=lambda seg: len(seg.text.split()),
+    )
+    return grouped_segments, document
 
 
 def chunk_code_symbols(
@@ -29,13 +80,8 @@ def chunk_code_symbols(
         symbols,
         get_source_path=lambda symbol: symbol.source_path,
     )
-    if prepared is None:
-        return []
-
-    symbols_list, document = prepared
-    return build_chunk_records_for_document(
-        symbols_list,
-        context=document,
+    return _chunk_prepared_items(
+        prepared,
         last_modified=last_modified,
         chunk_id_kind=chunk_id_kind,
         build_fields=lambda symbol: {
@@ -65,13 +111,8 @@ def chunk_images(
         images,
         get_source_path=lambda image: image.source_path,
     )
-    if prepared is None:
-        return []
-
-    images_list, document = prepared
-    return build_chunk_records_for_document(
-        images_list,
-        context=document,
+    return _chunk_prepared_items(
+        prepared,
         last_modified=last_modified,
         chunk_id_kind=chunk_id_kind,
         build_fields=lambda image: {
@@ -95,27 +136,18 @@ def chunk_video_segments(
     chunk_id_kind: str = "video",
 ) -> list[ChunkRecord]:
     """Chunk time-bounded video segments into chunk records."""
-    prepared = prepare_source_chunk_items(
+    prepared = _prepare_video_segment_groups(
         segments,
-        get_source_path=lambda segment: segment.source_path,
-        sort_key=lambda segment: (segment.t_start, segment.t_end),
+        target_tokens=target_tokens,
+        overlap_tokens=overlap_tokens,
     )
     if prepared is None:
         return []
 
-    segments_list, document = prepared
+    grouped_segments, document = prepared
     title = title_from_source_path(document.source_path)
-
-    grouped_segments = sliding_window_chunks_with_overlap(
-        segments_list,
-        target_tokens=target_tokens,
-        overlap_tokens=overlap_tokens,
-        get_tokens=lambda seg: len(seg.text.split()),
-    )
-
-    return build_chunk_records_for_document(
-        grouped_segments,
-        context=document,
+    return _chunk_prepared_items(
+        (grouped_segments, document),
         last_modified=last_modified,
         chunk_id_kind=chunk_id_kind,
         build_fields=lambda chunk_segments: {

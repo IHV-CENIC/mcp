@@ -2,7 +2,7 @@
 #
 # This job avoids local macOS mounts by:
 # 1) syncing source media from S3 to pod-local storage,
-# 2) running scripts/sort_unsorted_media_by_block.py,
+# 2) running the sorter entrypoint copied into the pod,
 # 3) uploading SORTED_<date>.txt plus the persistent JSON snapshot back to S3
 #    under bucket-root _test/ by default.
 #

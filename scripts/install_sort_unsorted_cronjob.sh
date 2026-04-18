@@ -31,7 +31,7 @@ SORTER_IMAGE="${SORTER_IMAGE:-ihv-sort-unsorted:latest}"
 S3_KMZ_PREFIX="${S3_KMZ_PREFIX:-IHV_UPLOAD/GIS/IHV}"
 
 TEMPLATE="${REPO_ROOT}/mcp/k8s/sort-unsorted-cronjob.yaml"
-SORTER="${REPO_ROOT}/scripts/sort_unsorted_media_by_block.py"
+SORTER="${REPO_ROOT}/scripts/ihv_sorter/sort_unsorted_media_by_block.py"
 SORTER_HELPER_DIR="${REPO_ROOT}/scripts/ihv_sorter"
 
 sort_unsorted_validate_inputs "CronJob" "${TEMPLATE}" "${SORTER}" "${SORTER_HELPER_DIR}" || exit 1
