@@ -7,7 +7,7 @@ from pathlib import Path
 
 from ihv.chunk_models import VideoTextSegment
 from ihv.image_extract import extract_image_text
-from ihv.subprocess_helpers import require_binary, run_process
+from ihv.subprocess_helpers import require_binary, run_text_command
 
 
 @dataclass(frozen=True)
@@ -21,7 +21,7 @@ class VideoFrame:
 def probe_time_base(video_path: Path) -> float:
     """Return the ffprobe-reported time-base multiplier for a video's primary stream."""
     ffprobe = require_binary("ffprobe")
-    output = run_process(
+    output = run_text_command(
         [
             ffprobe,
             "-v",
@@ -33,8 +33,9 @@ def probe_time_base(video_path: Path) -> float:
             "-of",
             "default=noprint_wrappers=1:nokey=1",
             str(video_path),
-        ]
-    )
+        ],
+        check=True,
+    ).stdout.strip()
     if "/" in output:
         num_str, denom_str = output.split("/", maxsplit=1)
         try:
@@ -80,7 +81,7 @@ def extract_keyframes(
     else:
         vf = "select=eq(pict_type\\,I)"
 
-    run_process(
+    run_text_command(
         [
             ffmpeg,
             "-hide_banner",
@@ -95,7 +96,8 @@ def extract_keyframes(
             "-frame_pts",
             "1",
             str(output_pattern),
-        ]
+        ],
+        check=True,
     )
 
     frames: list[VideoFrame] = []
@@ -114,7 +116,7 @@ def extract_keyframes(
 def extract_audio(video_path: Path, audio_path: Path) -> None:
     """Extract a mono 16kHz WAV track for Whisper transcription."""
     ffmpeg = require_binary("ffmpeg")
-    run_process(
+    run_text_command(
         [
             ffmpeg,
             "-hide_banner",
@@ -131,7 +133,8 @@ def extract_audio(video_path: Path, audio_path: Path) -> None:
             "-ac",
             "1",
             str(audio_path),
-        ]
+        ],
+        check=True,
     )
 
 

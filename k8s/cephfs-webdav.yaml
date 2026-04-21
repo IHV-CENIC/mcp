@@ -1,0 +1,131 @@
+# rclone WebDAV server exposing the ihv-data-cephfs PVC over HTTPS.
+#
+# The field machine (macOS) mounts this endpoint at ~/mnt/ihv-cephfs via rclone + macFUSE
+# (com.ihv.cephfs-mount LaunchAgent).  The nightly CephFS→S3 CronJob reads from the same PVC.
+#
+# Prerequisites:
+#   kubectl -n ihv-cenic apply -f mcp/k8s/cephfs-webdav-credentials.yaml  (from example)
+#   kubectl -n ihv-cenic apply -f k8s/storage/ihv-data-cephfs-pvc.yaml
+#
+# Apply:
+#   kubectl -n ihv-cenic apply -f mcp/k8s/cephfs-webdav.yaml
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ihv-cephfs-webdav
+  namespace: ihv-cenic
+  labels:
+    app: ihv-cephfs-webdav
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ihv-cephfs-webdav
+  template:
+    metadata:
+      labels:
+        app: ihv-cephfs-webdav
+    spec:
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      containers:
+        - name: webdav
+          image: rclone/rclone:1.69
+          imagePullPolicy: IfNotPresent
+          command:
+            - rclone
+            - serve
+            - webdav
+            - /data
+            - --addr=:8080
+            - --user=$(WEBDAV_USER)
+            - --pass=$(WEBDAV_PASS)
+            - --log-level=INFO
+            - --transfers=16
+            - --checkers=32
+            - --no-modtime
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            - name: WEBDAV_USER
+              valueFrom:
+                secretKeyRef:
+                  name: cephfs-webdav-credentials
+                  key: WEBDAV_USER
+            - name: WEBDAV_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: cephfs-webdav-credentials
+                  key: WEBDAV_PASS
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          resources:
+            requests:
+              cpu: "200m"
+              memory: 256Mi
+            limits:
+              cpu: "500m"
+              memory: 512Mi
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 8080
+              httpHeaders:
+                - name: Authorization
+                  # probe uses a fixed header; value must be base64("user:pass") of the
+                  # credentials from the secret — update after changing credentials.
+                  # Generate: echo -n 'user:pass' | base64
+                  value: "Basic cGxhY2Vob2xkZXI="
+            initialDelaySeconds: 10
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: ihv-data-cephfs
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ihv-cephfs-webdav
+  namespace: ihv-cenic
+spec:
+  selector:
+    app: ihv-cephfs-webdav
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+# Expose the WebDAV server via the NRP Nautilus HAProxy Ingress with TLS.
+# NOTE: choose a unique subdomain under *.nrp-nautilus.io.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ihv-cephfs-webdav
+  namespace: ihv-cenic
+  annotations:
+    # Allow large file uploads without HAProxy cutting the connection.
+    haproxy.org/timeout-server: "3600s"
+    haproxy-ingress.github.io/timeout-server: "3600s"
+    haproxy-ingress.github.io/timeout-tunnel: "3600s"
+spec:
+  ingressClassName: haproxy
+  rules:
+    - host: cephfs-ihv-cenic.nrp-nautilus.io
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ihv-cephfs-webdav
+                port:
+                  number: 8080
+  tls:
+    - hosts:
+        - cephfs-ihv-cenic.nrp-nautilus.io

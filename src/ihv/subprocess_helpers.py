@@ -1,4 +1,4 @@
-"""Shared subprocess helpers for shell-driven indexing utilities."""
+"""Shared subprocess helpers for command-driven utilities."""
 
 from __future__ import annotations
 
@@ -15,12 +15,28 @@ def require_binary(name: str) -> str:
     return binary
 
 
-def run_process(args: Sequence[str]) -> str:
-    """Run a command, capturing stdout as stripped text."""
-    result = subprocess.run(
+def run_text_command(
+    args: Sequence[str],
+    *,
+    check: bool = False,
+    input_text: str | None = None,
+) -> subprocess.CompletedProcess[str]:
+    """Run a command with captured UTF-8 text output.
+
+    Args:
+        args: Command vector to execute.
+        check: Whether to raise on a non-zero exit status.
+        input_text: Optional stdin payload passed to the command.
+
+    Returns:
+        The completed process with stdout and stderr captured as text.
+    """
+    return subprocess.run(
         list(args),
-        check=True,
+        check=check,
         capture_output=True,
         text=True,
+        input=input_text,
+        encoding="utf-8",
+        errors="replace",
     )
-    return result.stdout.strip()
