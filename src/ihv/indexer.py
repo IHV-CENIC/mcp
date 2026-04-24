@@ -135,6 +135,7 @@ def index_papers(
         source_path: str,
         mtime_iso: str,
     ) -> indexing_runtime.IndexingPathResult:
+        """Validate, extract, and upsert one PDF paper into Qdrant."""
         try:
             with pdf_path.open("rb") as f:
                 header = f.read(5)
@@ -296,6 +297,7 @@ def index_code_files(
         source_path: str,
         mtime_iso: str,
     ) -> indexing_runtime.IndexingPathResult:
+        """Extract Python symbols from one source file and upsert their chunks into Qdrant."""
         meta = extract_code_metadata(code_path, repo_root=repo_root)
         if meta.language != "python":
             return indexing_runtime.IndexingPathResult(

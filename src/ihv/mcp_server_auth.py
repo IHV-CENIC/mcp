@@ -77,6 +77,7 @@ class AccessControlMiddleware(Middleware):
     """Apply the shared request authorizer to MCP tool invocations."""
 
     def __init__(self, authorizer: MCPRequestAuthorizer) -> None:
+        """Store the shared request authorizer."""
         self.authorizer = authorizer
 
     async def on_request(
@@ -84,6 +85,8 @@ class AccessControlMiddleware(Middleware):
         context: MiddlewareContext[Any],
         call_next: Any,
     ) -> Any:
+        """Reject requests that fail access-control checks before passing to the next
+        handler."""
         if not self.authorizer.has_access_controls():
             return await call_next(context)
         try:

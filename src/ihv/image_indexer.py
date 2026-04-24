@@ -74,6 +74,7 @@ def index_images(
         source_path: str,
         mtime_iso: str,
     ) -> indexing_runtime.IndexingPathResult:
+        """Extract text from one image and upsert its chunks into Qdrant."""
         image_text = extract_image_text(
             image_path,
             use_ocr=use_ocr,

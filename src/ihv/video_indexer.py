@@ -56,6 +56,8 @@ def index_videos(
         source_path: str,
         mtime_iso: str,
     ) -> indexing_runtime.IndexingPathResult:
+        """Extract ASR transcript and keyframe text from one video and upsert chunks into
+        Qdrant."""
         segments: list[VideoTextSegment] = []
 
         with tempfile.TemporaryDirectory(prefix="ihv-video-") as temp_dir:

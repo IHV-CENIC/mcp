@@ -171,6 +171,7 @@ def make_index_config_builder(
     shared_extra_fields = dict(extra_fields) if extra_fields else None
 
     def build_current_config(file_extensions: list[str]) -> dict[str, object]:
+        """Return the index-config snapshot for the given file extensions."""
         return build_index_config(
             chunk_schema_version=chunk_schema_version,
             embedding_model=embedding_model,

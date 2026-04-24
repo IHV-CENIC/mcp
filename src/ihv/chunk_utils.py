@@ -190,6 +190,7 @@ def sliding_window_chunks_with_overlap(
     current_tokens = 0
 
     def flush_current() -> list[SegmentT]:
+        """Flush the current window, apply overlap carry-over, and return carried segments."""
         nonlocal current_tokens
 
         if not current_segments:

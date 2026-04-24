@@ -2,6 +2,8 @@
 
 # Shared shell helpers for the sorter launch scripts.
 
+# sort_unsorted_validate_inputs checks that the required template file, sorter entrypoint,
+# and helper package directory all exist; exits with a message on the first missing item.
 sort_unsorted_validate_inputs() {
 	local template_label="$1"
 	local template_path="$2"
@@ -22,6 +24,8 @@ sort_unsorted_validate_inputs() {
 	fi
 }
 
+# sort_unsorted_build_configmap_args populates SORT_UNSORTED_CONFIGMAP_ARGS with the
+# --from-file entries needed to create a kubectl ConfigMap for the sorter job.
 sort_unsorted_build_configmap_args() {
 	local sorter_path="$1"
 	local helper_dir="$2"

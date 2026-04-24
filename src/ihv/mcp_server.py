@@ -130,6 +130,7 @@ def build_server(*, config: MCPServerConfig | None = None) -> FastMCP:
         )
 
     def _assert_allowed_tools(server: FastMCP) -> None:
+        """Raise if any registered MCP tool name is not in the allow-list."""
         tools = getattr(server, "tools", None) or getattr(server, "_tools", None)
         if not tools:
             return

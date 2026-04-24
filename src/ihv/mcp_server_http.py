@@ -169,6 +169,7 @@ def register_http_routes(
         """HTTP wrapper for search."""
 
         def build_response(parsed: dict[str, object | None]) -> Response:
+            """Run a search and return JSON results."""
             query = str(parsed["query"] or "")
             top_k = coerce_top_k(parsed["top_k"])
             return JSONResponse(format_search_response(search_results(query, top_k)))
@@ -192,6 +193,7 @@ def register_http_routes(
         """HTTP wrapper for fetch."""
 
         def build_response(parsed: dict[str, object | None]) -> Response:
+            """Fetch one chunk by ID and return the JSON result."""
             chunk_id = str(parsed["id"] or "")
             result = fetch_result(chunk_id)
             if result is None:

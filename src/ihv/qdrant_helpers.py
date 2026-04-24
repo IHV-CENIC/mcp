@@ -59,6 +59,7 @@ def build_paper_payload_factory(
     )
 
     def _build_payload(chunk: Any) -> dict[str, object]:
+        """Build a paper-chunk payload with hierarchy level and parent-chunk linkage."""
         payload = build_chunk_payload(
             chunk,
             doc_type="paper",
@@ -83,6 +84,7 @@ def build_code_payload_factory() -> Callable[[Any], dict[str, object]]:
     """Build code-specific payloads with module, symbol, and line metadata."""
 
     def _build_payload(chunk: Any) -> dict[str, object]:
+        """Build a code-chunk payload with module name, symbol name, and line range."""
         payload = build_chunk_payload(
             chunk,
             doc_type="code",
@@ -111,6 +113,7 @@ def build_image_payload_factory(
     """Build image-specific payloads with extracted image metadata."""
 
     def _build_payload(chunk: Any) -> dict[str, object]:
+        """Build an image-chunk payload with URL, dimensions, and format."""
         return build_chunk_payload(
             chunk,
             doc_type="image",
@@ -129,6 +132,7 @@ def build_video_payload_factory(*, video_url: str) -> Callable[[Any], dict[str, 
     """Build video-specific payloads with the source video location."""
 
     def _build_payload(chunk: Any) -> dict[str, object]:
+        """Build a video-chunk payload with the source video URL."""
         return build_chunk_payload(
             chunk,
             doc_type="video",

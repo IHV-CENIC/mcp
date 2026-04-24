@@ -152,6 +152,24 @@ SSE smoke test:
 python mcp/scripts/smoke_mcp_sse.py --base-url https://<your-hostname>
 ```
 
+## CephFS data plane (field upload infrastructure)
+
+The `mcp/k8s/` directory also holds the field-data upload infrastructure that sits alongside
+the retrieval stack:
+
+- **CephFS WebDAV server**: [k8s/cephfs-webdav.yaml](k8s/cephfs-webdav.yaml) — serves the
+  `ihv-data-cephfs` PVC over TLS WebDAV at `cephfs-ihv-cenic.nrp-nautilus.io`; credentials
+  scaffold at
+  [k8s/cephfs-webdav-credentials.yaml.example](k8s/cephfs-webdav-credentials.yaml.example).
+- **Nightly CephFS → S3 CronJob**:
+  [k8s/cephfs-to-s3-cronjob.yaml](k8s/cephfs-to-s3-cronjob.yaml) — `ihv-cephfs-to-s3-nightly`
+  runs daily at 02:00 UTC, syncing `/data/` to `s3://ihv-cenic/`.
+
+This is the **primary field data upload path**: field machine writes to `~/mnt/ihv-cephfs`
+(mounted by the `com.ihv.cephfs-mount` LaunchAgent); the CronJob promotes data to S3 nightly.
+See the root [README.md](../README.md#field-data-upload-primary-flow) for the full workflow and
+one-time setup steps.
+
 ## Unsorted media sorter reports
 
 The repo also includes an in-cluster sorter path for `IHV_UPLOAD/_unsorted`:
