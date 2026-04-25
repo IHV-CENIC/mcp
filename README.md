@@ -154,16 +154,17 @@ python mcp/scripts/smoke_mcp_sse.py --base-url https://<your-hostname>
 
 ## CephFS data plane (field upload infrastructure)
 
-The `mcp/k8s/` directory also holds the field-data upload infrastructure that sits alongside
-the retrieval stack:
+The field-data upload infrastructure has been consolidated into [`storage/`](../storage/) at
+the repo root. The relevant manifests are:
 
-- **CephFS WebDAV server**: [k8s/cephfs-webdav.yaml](k8s/cephfs-webdav.yaml) — serves the
+- **CephFS WebDAV server**:
+  [../storage/k8s/cephfs-webdav.yaml](../storage/k8s/cephfs-webdav.yaml) — serves the
   `ihv-data-cephfs` PVC over TLS WebDAV at `cephfs-ihv-cenic.nrp-nautilus.io`; credentials
   scaffold at
-  [k8s/cephfs-webdav-credentials.yaml.example](k8s/cephfs-webdav-credentials.yaml.example).
+  [../storage/k8s/cephfs-webdav-credentials.yaml.example](../storage/k8s/cephfs-webdav-credentials.yaml.example).
 - **Nightly CephFS → S3 CronJob**:
-  [k8s/cephfs-to-s3-cronjob.yaml](k8s/cephfs-to-s3-cronjob.yaml) — `ihv-cephfs-to-s3-nightly`
-  runs daily at 02:00 UTC, syncing `/data/` to `s3://ihv-cenic/`.
+  [../storage/k8s/cephfs-to-s3-cronjob.yaml](../storage/k8s/cephfs-to-s3-cronjob.yaml) —
+  `ihv-cephfs-to-s3-nightly` runs daily at 02:00 UTC, syncing `/data/` to `s3://ihv-cenic/`.
 
 This is the **primary field data upload path**: field machine writes to `~/mnt/ihv-cephfs`
 (mounted by the `com.ihv.cephfs-mount` LaunchAgent); the CronJob promotes data to S3 nightly.
