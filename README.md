@@ -230,7 +230,7 @@ Concrete manual run command from the repository root:
 ```bash
 NAMESPACE=ihv-cenic \
 S3_BUCKET=ihv-cenic \
-S3_SOURCE_PREFIX=IHV_UPLOAD/_unsorted \
+CEPHFS_SOURCE_PATH=IHV_UPLOAD/_unsorted \
 S3_OUTPUT_PREFIX=_test \
 SAMPLE_DENSITY=10 \
 FOLDER_DENSITY=10 \

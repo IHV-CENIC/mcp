@@ -1,10 +1,8 @@
 # One-shot Kubernetes Job template for sorting IHV_UPLOAD/_unsorted directly in-cluster.
 #
-# This job avoids local macOS mounts by:
-# 1) syncing source media from S3 to pod-local storage,
-# 2) running the sorter entrypoint copied into the pod,
-# 3) uploading SORTED_<date>.txt plus the persistent JSON snapshot back to S3
-#    under bucket-root _test/ by default.
+# This job mounts the ihv-data-cephfs PVC at /cephfs and reads source media directly from
+# there, which is faster than syncing from S3 and avoids duplicating data in pod-local
+# storage. The job still uses S3 for KMZ download and for uploading the output reports.
 #
 # Placeholders replaced by scripts/trigger_sort_unsorted_job.sh:
 # - __JOB_NAME__
@@ -12,6 +10,7 @@
 # - __ASSET_CONFIGMAP__
 # - __SORTER_IMAGE__
 # - __S3_KMZ_PREFIX__
+# - __CEPHFS_SOURCE_PATH__
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -20,7 +19,7 @@ metadata:
 spec:
   backoffLimit: 0
   ttlSecondsAfterFinished: 86400
-  activeDeadlineSeconds: 21600
+  activeDeadlineSeconds: 36000
   template:
     metadata:
       labels:
@@ -54,7 +53,7 @@ spec:
                 cp "$asset" "/work/repo/scripts/ihv_sorter/${helper_name}"
               done
 
-              src_prefix="${S3_SOURCE_PREFIX:-IHV_UPLOAD/_unsorted}"
+              cephfs_source_path="${CEPHFS_SOURCE_PATH:-IHV_UPLOAD/_unsorted}"
               dst_prefix="${S3_OUTPUT_PREFIX:-_test}"
               sample_density="${SAMPLE_DENSITY:-10}"
               folder_density="${FOLDER_DENSITY:-10}"
@@ -75,7 +74,6 @@ spec:
               prev_json="/work/out/previous_${json_name}"
               curr_json="/work/out/${json_name}"
               progress_json="/work/out/${progress_name}"
-              src_uri="s3://${S3_BUCKET}/${src_prefix#/}"
               out_uri="s3://${S3_BUCKET}/${dst_prefix#/}/${out_name}"
               json_uri="s3://${S3_BUCKET}/${dst_prefix#/}/${json_name}"
               progress_uri="s3://${S3_BUCKET}/${dst_prefix#/}/${progress_name}"
@@ -142,7 +140,7 @@ spec:
 
               set -- \
                 python /work/repo/scripts/ihv_sorter/sort_unsorted_media_by_block.py \
-                --unsorted-root "${src_uri}" \
+                --unsorted-root "/cephfs/${cephfs_source_path#/}" \
                 --kml-dir /work/repo/GIS/BLOCKS \
                 --output "/work/out/${out_name}" \
                 --json-output "${curr_json}" \
@@ -151,10 +149,6 @@ spec:
                 --sample-density "${sample_density}" \
                 --folder-density "${folder_density}" \
                 --source i360 --source m3m --source mini
-
-              if [ -n "${S3_ENDPOINT_URL:-}" ]; then
-                set -- "$@" --s3-endpoint-url "${S3_ENDPOINT_URL}"
-              fi
 
               if [ "${no_exiftool}" = "1" ]; then
                 set -- "$@" --no-exiftool
@@ -178,8 +172,8 @@ spec:
           env:
             - name: S3_BUCKET
               value: "__S3_BUCKET__"
-            - name: S3_SOURCE_PREFIX
-              value: "__S3_SOURCE_PREFIX__"
+            - name: CEPHFS_SOURCE_PATH
+              value: "__CEPHFS_SOURCE_PATH__"
             - name: S3_OUTPUT_PREFIX
               value: "__S3_OUTPUT_PREFIX__"
             - name: S3_KMZ_PREFIX
@@ -215,7 +209,13 @@ spec:
           volumeMounts:
             - name: sort-assets
               mountPath: /assets
+            - name: cephfs-data
+              mountPath: /cephfs
+              readOnly: true
       volumes:
         - name: sort-assets
           configMap:
             name: __ASSET_CONFIGMAP__
+        - name: cephfs-data
+          persistentVolumeClaim:
+            claimName: ihv-data-cephfs
