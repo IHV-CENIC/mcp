@@ -162,12 +162,15 @@ the repo root. The relevant manifests are:
   `ihv-data-cephfs` PVC over TLS WebDAV at `cephfs-ihv-cenic.nrp-nautilus.io`; credentials
   scaffold at
   [../storage/k8s/cephfs-webdav-credentials.yaml.example](../storage/k8s/cephfs-webdav-credentials.yaml.example).
-- **Nightly CephFS → S3 CronJob**:
-  [../storage/k8s/cephfs-to-s3-cronjob.yaml](../storage/k8s/cephfs-to-s3-cronjob.yaml) —
-  `ihv-cephfs-to-s3-nightly` runs daily at 02:00 UTC, syncing `/data/` to `s3://ihv-cenic/`.
+- **Nightly S3 → CephFS CronJob**:
+  [../storage/k8s/s3-to-cephfs-cronjob.yaml](../storage/k8s/s3-to-cephfs-cronjob.yaml) —
+  `ihv-s3-to-cephfs-nightly` runs daily at 02:00 UTC, syncing `s3://ihv-cenic/` into `/data/`
+  on the `ihv-data-cephfs` PVC. The manifest owns its ServiceAccount and Lease-lock RBAC so it
+  can run alongside the existing Nextcloud mirror during cutover.
 
-This is the **primary field data upload path**: field machine writes to `~/mnt/ihv-cephfs`
-(mounted by the `com.ihv.cephfs-mount` LaunchAgent); the CronJob promotes data to S3 nightly.
+This is the **primary field data upload path**: the backup machine syncs
+`/Volumes/ihv-studio-ext` to S3, and the CronJob mirrors S3 into CephFS nightly. Keep the
+existing `ihv-nextcloud-mirror-nightly` flow active until the S3 upload path is verified.
 See the root [README.md](../README.md#field-data-upload-primary-flow) for the full workflow and
 one-time setup steps.
 

@@ -6,7 +6,6 @@ configuration used by the repo's indexers and MCP server.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from dataclasses import dataclass
 import os
 from pathlib import Path
@@ -119,24 +118,3 @@ def embed_texts(
     return vectors
 
 
-def embed_texts_batched(
-    texts: Sequence[str],
-    *,
-    batch_size: int = 32,
-    model_name: str = "BAAI/bge-base-en-v1.5",
-) -> Iterable[list[list[float]]]:
-    """Embed texts in batches.
-
-    This yields batches to keep peak memory usage lower for large corpora.
-
-    Args:
-        texts: Input texts to embed.
-        batch_size: Maximum number of texts per batch.
-        model_name: `fastembed` model identifier.
-
-    Yields:
-        Lists of vectors, one list per batch.
-    """
-    for i in range(0, len(texts), batch_size):
-        batch = texts[i : i + batch_size]
-        yield embed_texts(batch, model_name=model_name)
