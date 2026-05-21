@@ -170,9 +170,8 @@ the repo root. The relevant manifests are:
 
 This is the **primary field data upload path**: the backup machine syncs
 `/Volumes/ihv-studio-ext` to S3, and the CronJob mirrors S3 into CephFS nightly. Keep the
-existing `ihv-nextcloud-mirror-nightly` flow active until the S3 upload path is verified.
-See the root [README.md](../README.md#field-data-upload-primary-flow) for the full workflow and
-one-time setup steps.
+existing `ihv-nextcloud-mirror-nightly` flow active until the S3 upload path is verified. See
+[../storage/README.md](../storage/README.md) for the full workflow and one-time setup steps.
 
 ## Unsorted media sorter reports
 
