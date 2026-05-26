@@ -30,7 +30,10 @@ metadata:
 rules:
   - apiGroups: ["apps"]
     resources: ["statefulsets"]
-    verbs: ["get", "patch"]
+    verbs: ["get", "list", "watch", "patch"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -50,6 +53,7 @@ metadata:
   name: qdrant-restart
 spec:
   schedule: "0 2 */2 * *"
+  startingDeadlineSeconds: 3600
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 1
   failedJobsHistoryLimit: 2
@@ -60,13 +64,149 @@ spec:
           serviceAccountName: qdrant-restart
           restartPolicy: Never
           containers:
-            - name: rollout-restart
-              image: registry.k8s.io/kubectl:v1.29.6
-              command:
-                - kubectl
-                - rollout
-                - restart
-                - statefulset/qdrant
+            - name: safe-restart
+              image: python:3.12-alpine
+              command: ["python", "-u", "-c"]
+              args:
+                - |
+                  import json
+                  import os
+                  import ssl
+                  import sys
+                  import time
+                  import urllib.error
+                  import urllib.parse
+                  import urllib.request
+
+                  namespace = os.environ["POD_NAMESPACE"]
+                  resource_kind = os.environ["TARGET_RESOURCE_KIND"]
+                  resource_name = os.environ["TARGET_RESOURCE_NAME"]
+                  selector = os.environ["TARGET_LABEL_SELECTOR"]
+                  detach_grace_seconds = int(os.environ.get("DETACH_GRACE_SECONDS", "300"))
+                  rollout_timeout_seconds = int(os.environ.get("ROLLOUT_TIMEOUT_SECONDS", "900"))
+
+                  token = open(
+                      "/var/run/secrets/kubernetes.io/serviceaccount/token",
+                      "r",
+                      encoding="utf-8",
+                  ).read().strip()
+                  ctx = ssl.create_default_context(
+                      cafile="/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+                  )
+                  service_host = os.environ.get("KUBERNETES_SERVICE_HOST", "kubernetes.default.svc")
+                  service_port = os.environ.get("KUBERNETES_SERVICE_PORT_HTTPS", "443")
+                  base_url = f"https://{service_host}:{service_port}"
+                  resource_url = (
+                      f"{base_url}/apis/apps/v1/namespaces/{namespace}/"
+                      f"{resource_kind}/{resource_name}"
+                  )
+
+                  def fail(message: str) -> None:
+                      print(message, file=sys.stderr)
+                      raise SystemExit(1)
+
+                  def request(method: str, url: str, payload: dict | None = None):
+                      data = None
+                      headers = {
+                          "Authorization": f"Bearer {token}",
+                          "Accept": "application/json",
+                      }
+                      if payload is not None:
+                          data = json.dumps(payload).encode("utf-8")
+                          headers["Content-Type"] = "application/merge-patch+json"
+                      req = urllib.request.Request(
+                          url=url,
+                          method=method,
+                          headers=headers,
+                          data=data,
+                      )
+                      try:
+                          with urllib.request.urlopen(req, context=ctx, timeout=20) as resp:
+                              body = resp.read().decode("utf-8")
+                              return resp.status, json.loads(body) if body else {}
+                      except urllib.error.HTTPError as err:
+                          body = err.read().decode("utf-8", errors="replace")
+                          try:
+                              parsed = json.loads(body) if body else {}
+                          except json.JSONDecodeError:
+                              parsed = {"raw": body}
+                          return err.code, parsed
+
+                  def patch_replicas(replicas: int) -> None:
+                      status, body = request("PATCH", resource_url, {"spec": {"replicas": replicas}})
+                      if not 200 <= status < 300:
+                          fail(
+                              f"Failed scaling {resource_kind}/{resource_name} to {replicas}: "
+                              f"HTTP {status} {body}"
+                          )
+
+                  def list_pods() -> list[dict]:
+                      pods_url = (
+                          f"{base_url}/api/v1/namespaces/{namespace}/pods"
+                          f"?labelSelector={urllib.parse.quote(selector, safe='')}"
+                      )
+                      status, body = request("GET", pods_url)
+                      if not 200 <= status < 300:
+                          fail(f"Failed listing pods for {selector}: HTTP {status} {body}")
+                      return body.get("items", [])
+
+                  def wait_for_no_pods() -> None:
+                      deadline = time.time() + rollout_timeout_seconds
+                      while True:
+                          if not list_pods():
+                              return
+                          if time.time() >= deadline:
+                              fail(f"Timed out waiting for pods matching {selector} to terminate.")
+                          time.sleep(10)
+
+                  def ready_pod_count() -> int:
+                      ready = 0
+                      for pod in list_pods():
+                          conditions = pod.get("status", {}).get("conditions", [])
+                          if any(
+                              condition.get("type") == "Ready"
+                              and condition.get("status") == "True"
+                              for condition in conditions
+                          ):
+                              ready += 1
+                      return ready
+
+                  def wait_for_ready_pod() -> None:
+                      deadline = time.time() + rollout_timeout_seconds
+                      while True:
+                          if ready_pod_count() >= 1:
+                              return
+                          if time.time() >= deadline:
+                              fail(
+                                  f"Timed out waiting for {resource_kind}/{resource_name} to become ready."
+                              )
+                          time.sleep(10)
+
+                  print(f"Scaling {resource_kind}/{resource_name} to 0 replicas...")
+                  patch_replicas(0)
+                  print("Waiting for existing Qdrant pods to terminate...")
+                  wait_for_no_pods()
+                  print(
+                      f"Waiting {detach_grace_seconds}s for the ReadWriteOnce volume to detach cleanly..."
+                  )
+                  time.sleep(detach_grace_seconds)
+                  print(f"Scaling {resource_kind}/{resource_name} back to 1 replica...")
+                  patch_replicas(1)
+                  print(f"Waiting for {resource_kind}/{resource_name} to become ready...")
+                  wait_for_ready_pod()
+                  print("Safe restart completed.")
+              env:
+                - name: POD_NAMESPACE
+                  valueFrom:
+                    fieldRef:
+                      apiVersion: v1
+                      fieldPath: metadata.namespace
+                - name: TARGET_RESOURCE_KIND
+                  value: statefulsets
+                - name: TARGET_RESOURCE_NAME
+                  value: qdrant
+                - name: TARGET_LABEL_SELECTOR
+                  value: app=qdrant
               resources:
                 requests:
                   cpu: 100m

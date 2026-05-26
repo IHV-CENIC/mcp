@@ -116,5 +116,3 @@ def embed_texts(
     for vector in embedder.embed(texts):
         vectors.append(vector.tolist())
     return vectors
-
-

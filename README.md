@@ -127,6 +127,12 @@ Qdrant and MCP now live under the same manifest subtree. Deploy with one of thes
 - GPU deployment: [k8s/mcp-gpu.yaml](k8s/mcp-gpu.yaml)
 - Ingress: [k8s/ingress.yaml](k8s/ingress.yaml)
 
+The Qdrant manifest includes a bi-daily safe restart CronJob for the singleton `qdrant`
+StatefulSet. Instead of a bare `rollout restart`, it scales Qdrant to 0, waits for the old pod
+to terminate, gives the `qdrant-storage` ReadWriteOnce volume time to detach cleanly, then
+scales back to 1 so the pod stays under the namespace `<72h` freshness window without
+re-triggering a cross-node attach race.
+
 Typical CPU deployment flow:
 
 ```bash
