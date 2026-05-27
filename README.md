@@ -170,14 +170,14 @@ the repo root. The relevant manifests are:
   [../storage/k8s/cephfs-webdav-credentials.yaml.example](../storage/k8s/cephfs-webdav-credentials.yaml.example).
 - **Nightly S3 → CephFS CronJob**:
   [../storage/k8s/s3-to-cephfs-cronjob.yaml](../storage/k8s/s3-to-cephfs-cronjob.yaml) —
-  `ihv-s3-to-cephfs-nightly` runs daily at 02:00 UTC, syncing `s3://ihv-cenic/` into `/data/`
-  on the `ihv-data-cephfs` PVC. The manifest owns its ServiceAccount and Lease-lock RBAC so it
-  can run alongside the existing Nextcloud mirror during cutover.
+  `ihv-s3-to-cephfs-nightly` runs daily at 02:00 UTC, syncing `s3://ihv-cenic/IHV_UPLOAD/` into
+  `/data/IHV_UPLOAD/` on the `ihv-data-cephfs` PVC. The manifest owns its ServiceAccount and
+  Lease-lock RBAC.
 
 This is the **primary field data upload path**: the backup machine syncs
-`/Volumes/ihv-studio-ext` to S3, and the CronJob mirrors S3 into CephFS nightly. Keep the
-existing `ihv-nextcloud-mirror-nightly` flow active until the S3 upload path is verified. See
-[../storage/README.md](../storage/README.md) for the full workflow and one-time setup steps.
+`/Volumes/ihv-cenic-nvme/IHV-UPLOAD` to `s3://ihv-cenic/IHV_UPLOAD/`, and the CronJob mirrors
+that prefix into CephFS nightly. See [../storage/README.md](../storage/README.md) for the full
+workflow and one-time setup steps.
 
 ## Unsorted media sorter reports
 
