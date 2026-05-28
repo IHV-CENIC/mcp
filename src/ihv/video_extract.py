@@ -12,14 +12,31 @@ from ihv.subprocess_helpers import require_binary, run_text_command
 
 @dataclass(frozen=True)
 class VideoFrame:
-    """A keyframe extracted from a video file."""
+    """A keyframe extracted from a video file.
+
+    Attributes:
+        path: Filesystem path to the extracted frame image.
+        t_seconds: Frame timestamp in seconds relative to the source video.
+    """
 
     path: Path
     t_seconds: float
 
 
 def probe_time_base(video_path: Path) -> float:
-    """Return the ffprobe-reported time-base multiplier for a video's primary stream."""
+    """Return the ffprobe-reported time-base multiplier for a video's primary stream.
+
+    Args:
+        video_path: Video file to inspect with ``ffprobe``.
+
+    Returns:
+        Time-base multiplier used to convert frame PTS values into seconds.
+
+    Raises:
+        FileNotFoundError: Raised when ``ffprobe`` is unavailable on ``PATH``.
+        subprocess.CalledProcessError: Raised when ``ffprobe`` fails and ``check=True`` is
+            honored by the subprocess helper.
+    """
     ffprobe = require_binary("ffprobe")
     output = run_text_command(
         [
@@ -49,7 +66,14 @@ def probe_time_base(video_path: Path) -> float:
 
 
 def format_timestamp(seconds: float) -> str:
-    """Format seconds into the transcript/keyframe timestamp label used by indexing."""
+    """Format seconds into the transcript/keyframe timestamp label used by indexing.
+
+    Args:
+        seconds: Timestamp in seconds.
+
+    Returns:
+        Timestamp string in ``MM:SS.ss`` or ``HH:MM:SS.ss`` form.
+    """
     if seconds < 0:
         seconds = 0.0
     hours = int(seconds // 3600)
@@ -68,7 +92,24 @@ def extract_keyframes(
     interval_seconds: float | None,
     max_frames: int | None,
 ) -> list[VideoFrame]:
-    """Extract keyframes from a video using either interval or I-frame selection."""
+    """Extract keyframes from a video using interval or I-frame selection.
+
+    Args:
+        video_path: Source video file.
+        output_dir: Directory where extracted frame images should be written.
+        mode: Extraction mode, either ``interval`` or an I-frame-selection mode.
+        interval_seconds: Interval used for ``interval`` mode.
+        max_frames: Optional cap on the number of returned frames.
+
+    Returns:
+        Extracted keyframes with their output paths and timestamps.
+
+    Raises:
+        ValueError: Raised when ``mode`` is ``interval`` without a positive
+            ``interval_seconds`` value.
+        FileNotFoundError: Raised when ``ffmpeg`` or ``ffprobe`` is unavailable.
+        subprocess.CalledProcessError: Raised when the ffmpeg/ffprobe subprocess fails.
+    """
     ffmpeg = require_binary("ffmpeg")
     time_base = probe_time_base(video_path)
     output_pattern = output_dir / "keyframe_%d.jpg"
@@ -114,7 +155,16 @@ def extract_keyframes(
 
 
 def extract_audio(video_path: Path, audio_path: Path) -> None:
-    """Extract a mono 16kHz WAV track for Whisper transcription."""
+    """Extract a mono 16 kHz WAV track for Whisper transcription.
+
+    Args:
+        video_path: Source video file.
+        audio_path: Destination path for the extracted WAV file.
+
+    Raises:
+        FileNotFoundError: Raised when ``ffmpeg`` is unavailable on ``PATH``.
+        subprocess.CalledProcessError: Raised when the ffmpeg subprocess fails.
+    """
     ffmpeg = require_binary("ffmpeg")
     run_text_command(
         [
@@ -139,7 +189,19 @@ def extract_audio(video_path: Path, audio_path: Path) -> None:
 
 
 def transcribe_with_whisper(audio_path: Path, model_name: str) -> list[dict]:
-    """Transcribe extracted audio with Whisper and return raw segment dictionaries."""
+    """Transcribe extracted audio with Whisper and return raw segment dictionaries.
+
+    Args:
+        audio_path: WAV file to transcribe.
+        model_name: Whisper model name to load.
+
+    Returns:
+        Raw Whisper segment dictionaries, or an empty list when the response does not contain a
+        segment list.
+
+    Raises:
+        ImportError: Raised when ``openai-whisper`` is not installed.
+    """
     try:
         import whisper  # type: ignore[import-not-found]
     except ImportError as exc:
@@ -158,7 +220,15 @@ def build_transcript_segments(
     source_path: str,
     transcript_segments: list[dict],
 ) -> list[VideoTextSegment]:
-    """Convert Whisper transcript spans into indexed video-text segments."""
+    """Convert Whisper transcript spans into indexed video-text segments.
+
+    Args:
+        source_path: Source video path recorded on each emitted segment.
+        transcript_segments: Raw Whisper transcript span dictionaries.
+
+    Returns:
+        Normalized text segments labeled with transcript timestamps.
+    """
     segments: list[VideoTextSegment] = []
     for segment in transcript_segments:
         text = str(segment.get("text", "")).strip()
@@ -186,7 +256,17 @@ def build_keyframe_segments(
     use_ocr: bool,
     use_caption: bool,
 ) -> list[VideoTextSegment]:
-    """Convert extracted keyframes into indexed OCR/caption video-text segments."""
+    """Convert extracted keyframes into indexed OCR/caption video-text segments.
+
+    Args:
+        source_path: Source video path recorded on each emitted segment.
+        frames: Extracted video frames to analyze.
+        use_ocr: Whether to run OCR on each frame.
+        use_caption: Whether to run image captioning on each frame.
+
+    Returns:
+        Normalized text segments labeled with keyframe timestamps.
+    """
     segments: list[VideoTextSegment] = []
     for frame in frames:
         image_text = extract_image_text(

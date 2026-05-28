@@ -27,7 +27,14 @@ class TextEmbeddingKwargs(TypedDict):
 
 @dataclass(frozen=True)
 class EmbeddingRuntimeConfig:
-    """Runtime knobs shared by embedding-heavy code paths."""
+    """Runtime knobs shared by embedding-heavy code paths.
+
+    Attributes:
+        threads: Optional thread count override forwarded to `fastembed`.
+        cuda: Whether to request CUDA-backed embeddings.
+        device_ids: Optional GPU IDs forwarded to `fastembed`.
+        batch_size: Default embedding batch size for indexers and server code.
+    """
 
     threads: int | None = None
     cuda: bool = False
@@ -35,7 +42,14 @@ class EmbeddingRuntimeConfig:
     batch_size: int = 64
 
     def text_embedding_kwargs(self, *, model_name: str) -> TextEmbeddingKwargs:
-        """Build keyword arguments for `fastembed.TextEmbedding`."""
+        """Build keyword arguments for `fastembed.TextEmbedding`.
+
+        Args:
+            model_name: Embedding model identifier to instantiate.
+
+        Returns:
+            Keyword arguments ready to unpack into `fastembed.TextEmbedding`.
+        """
         kwargs: TextEmbeddingKwargs = cast(
             TextEmbeddingKwargs,
             {

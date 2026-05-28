@@ -20,7 +20,15 @@ _DISCOVERY_IGNORED_PARTS = frozenset(
 
 
 def is_ignored_discovery_path(path: Path) -> bool:
-    """Return whether a discovered path should be skipped."""
+    """Return whether a discovered path should be skipped.
+
+    Args:
+        path: Candidate file or directory path discovered during traversal.
+
+    Returns:
+        ``True`` when the path lives under a hidden or ignored directory.
+    """
+
     return any(part.startswith(".") or part in _DISCOVERY_IGNORED_PARTS for part in path.parts)
 
 
@@ -30,6 +38,13 @@ def iter_files_by_extensions(
     extensions: Sequence[str],
 ) -> Iterable[Path]:
     """Yield files under a directory that match the requested extensions.
+
+    Args:
+        root: Directory tree to scan.
+        extensions: File extensions to include, compared case-insensitively.
+
+    Yields:
+        Matching files in stable path order.
 
     Results are returned in stable path order and skip hidden/platform artifact
     directories such as `__MACOSX`, dot-prefixed entries, and common build

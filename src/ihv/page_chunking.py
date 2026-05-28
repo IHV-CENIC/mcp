@@ -24,7 +24,15 @@ class _Segment:
 
 
 def split_into_segments(page_text: str, page_number: int) -> list[_Segment]:
-    """Split a page into paragraph-like segments using double newlines."""
+    """Split a page into paragraph-like segments using double newlines.
+
+    Args:
+        page_text: Raw text extracted from one page.
+        page_number: 1-based page number associated with the text.
+
+    Returns:
+        Cleaned paragraph-like segments annotated with the source page number and token counts.
+    """
     raw_parts = page_text.replace("\r\n", "\n").split("\n\n")
     segments: list[_Segment] = []
     for part in raw_parts:
@@ -52,7 +60,22 @@ def chunk_pages(
     last_modified: str,
     chunk_id_kind: str = "chunk",
 ) -> list[ChunkRecord]:
-    """Chunk a document's pages into approximately token-sized records."""
+    """Chunk a document's pages into approximately token-sized records.
+
+    Args:
+        pages: Page records belonging to one logical document.
+        target_tokens: Approximate token budget for each chunk.
+        overlap_tokens: Token overlap preserved between adjacent chunks.
+        title: Human-readable document title stamped onto each chunk.
+        authors: Optional author list copied into each chunk record.
+        year: Optional publication year copied into each chunk record.
+        language: Optional language copied into each chunk record.
+        last_modified: Last-modified timestamp stamped onto each chunk record.
+        chunk_id_kind: Stable namespace used when generating chunk IDs.
+
+    Returns:
+        Chunk records with merged segment text and page-range metadata.
+    """
     prepared = prepare_source_chunk_items(
         pages,
         get_source_path=lambda page: page.source_path,

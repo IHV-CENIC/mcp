@@ -73,6 +73,10 @@ def build_server(*, config: MCPServerConfig | None = None) -> FastMCP:
     - MCP tools: `search`, `fetch`
     - HTTP endpoints: `/health`, `/search`, `/fetch`, `/sse` redirect
 
+    Args:
+        config: Optional preloaded MCP server configuration. When omitted, the
+            environment-driven config loaders are used.
+
     Returns:
         A configured `FastMCP` instance.
     """
@@ -115,14 +119,28 @@ def build_server(*, config: MCPServerConfig | None = None) -> FastMCP:
 
     @mcp.tool()
     def search(query: str):
-        """MCP tool: return search result IDs/titles for a query."""
+        """Return lightweight retrieval matches for a query.
+
+        Args:
+            query: Raw retrieval query string supplied by the MCP caller.
+
+        Returns:
+            MCP text-content payload wrapping the shared search response envelope.
+        """
         # OpenAI MCP docs expect a single query string argument.
         results = retrieval_runtime.search_results(query, server_config.search_top_k_default)
         return build_mcp_text_result(format_search_response(results), ensure_ascii=True)
 
     @mcp.tool()
     def fetch(id: str):
-        """MCP tool: fetch the text/metadata for a chunk ID."""
+        """Fetch the text and metadata for one retrieval chunk.
+
+        Args:
+            id: Retrieval chunk identifier supplied by the MCP caller.
+
+        Returns:
+            MCP text-content payload wrapping the shared fetch response shape.
+        """
         result = retrieval_runtime.fetch_result(id)
         return build_mcp_text_result(
             format_mcp_fetch_result(result, chunk_id=id),
@@ -130,7 +148,14 @@ def build_server(*, config: MCPServerConfig | None = None) -> FastMCP:
         )
 
     def _assert_allowed_tools(server: FastMCP) -> None:
-        """Raise if any registered MCP tool name is not in the allow-list."""
+        """Raise if any registered MCP tool name is not in the allow-list.
+
+        Args:
+            server: Server instance whose registered tools should be validated.
+
+        Raises:
+            RuntimeError: Raised when the server exposes an unexpected MCP tool.
+        """
         tools = getattr(server, "tools", None) or getattr(server, "_tools", None)
         if not tools:
             return
@@ -152,7 +177,11 @@ def build_server(*, config: MCPServerConfig | None = None) -> FastMCP:
 
 
 def main() -> None:
-    """CLI entrypoint to run the MCP server."""
+    """CLI entrypoint to run the MCP server.
+
+    Loads environment-driven config, builds the FastMCP server, and starts the
+    SSE transport on the configured host, port, and path.
+    """
     config = load_server_config()
     mcp = build_server(config=config)
     mcp.run(

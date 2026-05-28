@@ -3,11 +3,14 @@
 #
 # What it does:
 # - Writes a plist under ~/Library/LaunchAgents.
-# - Points the agent at mcp/scripts/macos_bootstrap.sh.
+# - Points the agent at the repo's absolute mcp/scripts/macos_bootstrap.sh path.
 # - Bootstraps/enables/kickstarts the agent via launchctl.
 #
 # Usage:
 #   mcp/scripts/install_launchagent.sh
+#
+# Exit codes:
+#   1: launchctl or filesystem setup failed.
 set -eu
 
 LABEL="com.joeording3.ihv.mcp-ngrok"
@@ -18,6 +21,8 @@ LOG_DIR="$HOME/Library/Logs/ihv"
 
 mkdir -p "$AGENTS_DIR" "$LOG_DIR"
 
+# Template the absolute repo path into the plist so the installed LaunchAgent does not depend on
+# its caller's working directory or on sibling scripts being copied into ~/Library/LaunchAgents.
 cat >"$PLIST_PATH" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -50,7 +55,7 @@ cat >"$PLIST_PATH" <<EOF
 </plist>
 EOF
 
-# (Re)load it.
+# Replace any prior copy first so repeated installs update the existing LaunchAgent in place.
 launchctl bootout "gui/$(id -u)" "$PLIST_PATH" >/dev/null 2>&1 || true
 launchctl bootstrap "gui/$(id -u)" "$PLIST_PATH"
 launchctl enable "gui/$(id -u)/$LABEL" >/dev/null 2>&1 || true

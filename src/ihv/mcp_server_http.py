@@ -16,7 +16,14 @@ HTTP_SEARCH_TOP_K_DEFAULT = 8
 
 
 async def load_request_json(request: Request) -> dict[str, object]:
-    """Best-effort JSON body loader for HTTP wrappers."""
+    """Best-effort JSON body loader for HTTP wrappers.
+
+    Args:
+        request: Incoming Starlette request.
+
+    Returns:
+        Parsed JSON body when it is a mapping, otherwise an empty mapping.
+    """
     try:
         body = await request.json()
     except Exception:
@@ -25,7 +32,15 @@ async def load_request_json(request: Request) -> dict[str, object]:
 
 
 def coerce_top_k(top_k_raw: object, *, default: int = HTTP_SEARCH_TOP_K_DEFAULT) -> int:
-    """Parse the HTTP `top_k` parameter using the route's existing fallback."""
+    """Parse the HTTP ``top_k`` parameter using the route's fallback behavior.
+
+    Args:
+        top_k_raw: Raw ``top_k`` value from query params or JSON payload.
+        default: Fallback value to use when parsing fails or the field is missing.
+
+    Returns:
+        Parsed integer ``top_k`` value, or ``default`` when the input is absent or invalid.
+    """
     try:
         if top_k_raw is None:
             return default
@@ -38,7 +53,15 @@ def first_present_value(
     source: Mapping[str, object],
     field_names: Sequence[str],
 ) -> object | None:
-    """Return the first non-`None` field value present in a mapping."""
+    """Return the first non-``None`` field value present in a mapping.
+
+    Args:
+        source: Source mapping to inspect.
+        field_names: Candidate field names in lookup order.
+
+    Returns:
+        The first non-``None`` value found, or ``None`` when none of the fields are present.
+    """
     for field_name in field_names:
         value = source.get(field_name)
         if value is not None:
@@ -52,7 +75,16 @@ async def parse_http_request_fields(
     get_fields: Mapping[str, Sequence[str]],
     post_fields: Mapping[str, Sequence[str]],
 ) -> dict[str, object | None]:
-    """Parse configured fields from either query params or a JSON request body."""
+    """Parse configured fields from either query params or a JSON request body.
+
+    Args:
+        request: Incoming HTTP request.
+        get_fields: Canonical field names mapped to accepted GET aliases.
+        post_fields: Canonical field names mapped to accepted POST aliases.
+
+    Returns:
+        Parsed field mapping keyed by canonical field name.
+    """
     source: Mapping[str, object]
     field_aliases = get_fields
     if request.method == "GET":
@@ -135,7 +167,15 @@ def require_http_auth(
     *,
     request_authorizer: MCPRequestAuthorizer,
 ) -> Response | None:
-    """Return the route auth error response for an unauthorized request, if any."""
+    """Return the route auth error response for an unauthorized request, if any.
+
+    Args:
+        request: Incoming HTTP request to authorize.
+        request_authorizer: Request authorizer used for the route.
+
+    Returns:
+        Authorization error response when the request is not allowed, otherwise ``None``.
+    """
     return request_authorizer.http_auth_error(request)
 
 
@@ -146,7 +186,14 @@ def register_http_routes(
     search_results: Callable[[str, int], list[dict[str, str]]],
     fetch_result: Callable[[str], dict[str, Any] | None],
 ) -> None:
-    """Register the HTTP health, SSE, search, and fetch routes on the server."""
+    """Register the HTTP health, SSE, search, and fetch routes on the server.
+
+    Args:
+        mcp: FastMCP application instance to extend.
+        request_authorizer: Request authorizer applied to every route.
+        search_results: Callback that runs a search for ``(query, top_k)``.
+        fetch_result: Callback that fetches one result by chunk ID.
+    """
 
     @mcp.custom_route("/health", methods=["GET"], include_in_schema=False)
     async def health(request: Request) -> Response:

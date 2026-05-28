@@ -4,9 +4,16 @@
 # Usage:
 #   mcp/scripts/ngrok_tunnel.sh [port]
 #
+# Args:
+#   port: Optional local MCP port to expose through ngrok (default: 9291).
+#
+# Exit codes:
+#   1: ngrok is not installed or the ngrok process exits non-zero.
+#
 # Notes:
 # - This expects ngrok to be installed and configured (auth token, etc.).
-# - The MCP server uses SSE at `/sse/`.
+# - The MCP server uses SSE at `/sse/`, so external clients should target that path on the
+#   printed ngrok URL.
 set -eu
 
 PORT="${1:-9291}"
@@ -18,6 +25,8 @@ if ! command -v ngrok >/dev/null 2>&1; then
 fi
 
 echo "Starting ngrok tunnel to localhost:${PORT} ..."
+# Keep the reminder explicit because ngrok prints only the base hostname while MCP clients need
+# the SSE endpoint path.
 echo "When ngrok prints a URL, use: https://<domain>/sse"
 
 ngrok http "127.0.0.1:${PORT}"

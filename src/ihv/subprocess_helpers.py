@@ -1,4 +1,8 @@
-"""Shared subprocess helpers for command-driven utilities."""
+"""Shared subprocess helpers for command-driven utilities.
+
+These wrappers keep command execution behavior consistent across small CLI-facing helpers by
+standardizing text encoding, captured output, and binary lookup errors.
+"""
 
 from __future__ import annotations
 
@@ -8,7 +12,17 @@ import subprocess
 
 
 def require_binary(name: str) -> str:
-    """Return the path to a required CLI binary or raise if it is unavailable."""
+    """Return the path to a required CLI binary.
+
+    Args:
+        name: Executable name to look up on the current ``PATH``.
+
+    Returns:
+        Absolute or shell-resolved path to the requested executable.
+
+    Raises:
+        FileNotFoundError: Raised when the executable is not available on ``PATH``.
+    """
     binary = shutil.which(name)
     if not binary:
         raise FileNotFoundError(f"Required binary not found in PATH: {name}")
@@ -30,6 +44,10 @@ def run_text_command(
 
     Returns:
         The completed process with stdout and stderr captured as text.
+
+    Raises:
+        subprocess.CalledProcessError: Raised when ``check`` is ``True`` and the command exits
+            non-zero.
     """
     return subprocess.run(
         list(args),

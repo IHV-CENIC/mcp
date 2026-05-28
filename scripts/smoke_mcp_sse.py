@@ -1,7 +1,7 @@
-"""CLI: smoke-test the MCP server over SSE.
+"""CLI smoke test for the MCP server over SSE.
 
-This script checks `/health` and then exercises the MCP `search` and `fetch`
-tools to validate end-to-end request/response wiring.
+The helper verifies the HTTP health endpoint first, then exercises the MCP ``search`` and
+``fetch`` tools to confirm end-to-end SSE request and response wiring.
 """
 
 from __future__ import annotations
@@ -19,7 +19,13 @@ from fastmcp import Client
 async def main() -> int:
     """Smoke test the ihv MCP server over SSE.
 
-    Verifies /health, then exercises the MCP `search` and `fetch` tools.
+    Verifies ``/health``, then exercises the MCP ``search`` and ``fetch`` tools.
+
+    Returns:
+        ``0`` when the health check and both tool calls succeed.
+
+    Raises:
+        RuntimeError: If the health payload or tool responses are missing expected content.
     """
     parser = argparse.ArgumentParser(
         description="Smoke test ihv MCP server over SSE",

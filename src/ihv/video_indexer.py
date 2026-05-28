@@ -48,7 +48,44 @@ def index_videos(
     force_reindex: bool = False,
     recreate_collection: bool = False,
 ) -> dict:
-    """Index video files into Qdrant with ASR + keyframe OCR/captions."""
+    """Index video files into Qdrant with ASR and keyframe-derived text.
+
+    This entrypoint shares the common indexing runtime used by the PDF, code, and image
+    indexers. It keeps a JSON state file keyed by source path so unchanged videos can be
+    skipped unless either the indexer configuration changes or ``force_reindex`` is enabled.
+
+    Environment variables (optional):
+        - ``QDRANT_API_KEY``: API key when the target Qdrant deployment requires auth.
+        - ``FASTEMBED_CACHE_PATH``: Directory used by ``fastembed`` for model cache.
+        - ``EMBEDDING_THREADS``: Thread count passed to the embedder.
+        - ``EMBEDDING_CUDA``: Enable CUDA-backed embeddings when set to a truthy token.
+        - ``EMBEDDING_DEVICE_IDS``: Comma-separated GPU IDs for embedding workers.
+        - ``EMBEDDING_BATCH_SIZE``: Batch size used while embedding chunk text.
+
+    Args:
+        videos_dir: Directory containing video files to index.
+        qdrant_url: Base URL for the target Qdrant deployment.
+        collection: Qdrant collection name that receives the upserted chunks.
+        embedding_model: ``fastembed`` model identifier used to embed chunk text.
+        state_path: Path to the JSON state file used for incremental indexing.
+        target_tokens: Approximate token budget for each text chunk.
+        overlap_tokens: Token overlap preserved between adjacent chunks.
+        extensions: Optional video extensions to index instead of the default set.
+        use_asr: Whether to extract transcript text from the video's audio track.
+        whisper_model: Whisper model name used when ``use_asr`` is enabled.
+        keyframe_mode: Keyframe extraction mode passed to the video extraction helpers.
+        keyframe_interval: Optional seconds-between-keyframes override.
+        max_keyframes: Optional cap on the number of keyframes extracted per video.
+        use_ocr: Whether to run OCR against extracted keyframes.
+        use_caption: Whether to generate captions for extracted keyframes.
+        max_files: Optional maximum number of files to process.
+        force_reindex: Reprocess videos even when the state file says they are unchanged.
+        recreate_collection: Delete and recreate the collection before indexing.
+
+    Returns:
+        A summary dictionary containing processed, skipped, and failed path counts plus
+        collection/state metadata from the shared indexing runtime.
+    """
 
     def _index_video_path(
         context: indexing_runtime.IndexingRunContext,
@@ -56,8 +93,17 @@ def index_videos(
         source_path: str,
         mtime_iso: str,
     ) -> indexing_runtime.IndexingPathResult:
-        """Extract ASR transcript and keyframe text from one video and upsert chunks into
-        Qdrant."""
+        """Extract searchable text from one video and upsert its chunks.
+
+        Args:
+            context: Shared indexing runtime context for embeddings and Qdrant access.
+            video_path: Local video file being processed.
+            source_path: Stable source-path string recorded in chunk payloads.
+            mtime_iso: Last-modified timestamp captured for incremental state tracking.
+
+        Returns:
+            A processed or skipped path result produced by the shared indexing runtime.
+        """
         segments: list[VideoTextSegment] = []
 
         with tempfile.TemporaryDirectory(prefix="ihv-video-") as temp_dir:

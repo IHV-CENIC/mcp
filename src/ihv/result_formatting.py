@@ -8,12 +8,30 @@ from typing import Any
 
 
 def format_search_result(*, chunk_id: str, title: str, url: str) -> dict[str, str]:
-    """Build the lightweight search result shape returned by retrieval flows."""
+    """Build the lightweight search result shape returned by retrieval flows.
+
+    Args:
+        chunk_id: Retrieval chunk identifier.
+        title: Human-readable result title.
+        url: Source URL associated with the result.
+
+    Returns:
+        Shared search-result payload used by retrieval transports.
+    """
+
     return {"id": str(chunk_id), "title": str(title), "url": str(url)}
 
 
 def format_search_response(results: list[dict[str, str]]) -> dict[str, list[dict[str, str]]]:
-    """Wrap search results in the shared response envelope."""
+    """Wrap search results in the shared response envelope.
+
+    Args:
+        results: Search results already normalized by :func:`format_search_result`.
+
+    Returns:
+        Shared response envelope for retrieval search results.
+    """
+
     return {"results": list(results)}
 
 
@@ -27,7 +45,21 @@ def format_fetch_result(
     page_end: Any,
     text: Any,
 ) -> dict[str, Any]:
-    """Build the shared fetch payload returned by the retrieval runtime."""
+    """Build the shared fetch payload returned by the retrieval runtime.
+
+    Args:
+        chunk_id: Retrieval chunk identifier.
+        title: Optional result title.
+        url: Optional source URL.
+        source_path: Repo or document path backing the chunk.
+        page_start: Optional starting page number.
+        page_end: Optional ending page number.
+        text: Retrieved text content.
+
+    Returns:
+        Shared fetch payload consumed by retrieval callers.
+    """
+
     return {
         "id": chunk_id,
         "title": title,
@@ -42,12 +74,28 @@ def format_fetch_result(
 
 
 def format_missing_fetch_http_error(chunk_id: str) -> dict[str, str]:
-    """Build the HTTP fetch payload used when a chunk cannot be found."""
+    """Build the HTTP fetch payload used when a chunk cannot be found.
+
+    Args:
+        chunk_id: Retrieval chunk identifier requested by the caller.
+
+    Returns:
+        Error payload for HTTP fetch responses when the chunk is absent.
+    """
+
     return {"error": "not_found", "id": (chunk_id or "").strip()}
 
 
 def format_missing_fetch_mcp_result(chunk_id: str) -> dict[str, Any]:
-    """Build the MCP fetch payload used when a chunk cannot be found."""
+    """Build the MCP fetch payload used when a chunk cannot be found.
+
+    Args:
+        chunk_id: Retrieval chunk identifier requested by the caller.
+
+    Returns:
+        MCP-shaped fetch payload for missing chunks.
+    """
+
     return {
         "id": (chunk_id or "").strip(),
         "title": "",
@@ -62,7 +110,16 @@ def format_mcp_fetch_result(
     *,
     chunk_id: str,
 ) -> dict[str, Any]:
-    """Build the MCP fetch payload, including the existing metadata defaults."""
+    """Build the MCP fetch payload, including the existing metadata defaults.
+
+    Args:
+        result: Raw fetch result payload, or ``None`` when no chunk matched.
+        chunk_id: Retrieval chunk identifier requested by the caller.
+
+    Returns:
+        MCP fetch payload with stable metadata defaults applied.
+    """
+
     if result is None:
         return format_missing_fetch_mcp_result(chunk_id)
 
@@ -84,7 +141,16 @@ def build_mcp_text_result(
     *,
     ensure_ascii: bool,
 ) -> list[dict[str, str]]:
-    """Wrap a payload in the MCP text-content envelope."""
+    """Wrap a payload in the MCP text-content envelope.
+
+    Args:
+        payload: JSON-serializable result payload to encode.
+        ensure_ascii: Whether JSON encoding should escape non-ASCII characters.
+
+    Returns:
+        MCP text-content envelope containing the encoded payload.
+    """
+
     return [{"type": "text", "text": json.dumps(dict(payload), ensure_ascii=ensure_ascii)}]
 
 

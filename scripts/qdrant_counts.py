@@ -14,7 +14,12 @@ from qdrant_client.http.models import Filter, FieldCondition, MatchValue
 
 
 def _parse_args() -> argparse.Namespace:
-    """Parse CLI args for collection count reporting."""
+    """Parse CLI args for collection count reporting.
+
+    Returns:
+        The populated argparse namespace for the count-report command.
+    """
+
     p = argparse.ArgumentParser(description="Count points in a Qdrant collection.")
     p.add_argument("--url", default="http://127.0.0.1:6333")
     p.add_argument("--collection", default="ihv_chunks")
@@ -24,7 +29,12 @@ def _parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
-    """Report total/child/parent point counts for a Qdrant collection."""
+    """Report total, child, and parent point counts for a Qdrant collection.
+
+    The helper retries the initial collection lookup so it can be used in startup probes while
+    a local or containerized Qdrant instance is still finishing initialization.
+    """
+
     args = _parse_args()
 
     client = QdrantClient(url=args.url, timeout=60)

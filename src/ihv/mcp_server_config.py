@@ -14,7 +14,13 @@ AllowedNetwork = ipaddress.IPv4Network | ipaddress.IPv6Network
 
 @dataclass(frozen=True)
 class MCPAccessConfig:
-    """Environment-driven access-control settings for the MCP server."""
+    """Environment-driven access-control settings for the MCP server.
+
+    Attributes:
+        api_key: Optional shared API key required for authenticated requests.
+        api_key_header: HTTP header name expected to carry the API key.
+        allowed_networks: CIDR ranges allowed to access the server without rejection.
+    """
 
     api_key: str | None
     api_key_header: str
@@ -23,7 +29,13 @@ class MCPAccessConfig:
 
 @dataclass(frozen=True)
 class MCPTransportConfig:
-    """Environment-driven transport settings for the MCP server."""
+    """Environment-driven transport settings for the MCP server.
+
+    Attributes:
+        host: Bind address for the HTTP transport.
+        port: TCP port for the HTTP transport.
+        sse_path: Canonical Server-Sent Events route exposed by the server.
+    """
 
     host: str
     port: int
@@ -32,7 +44,17 @@ class MCPTransportConfig:
 
 @dataclass(frozen=True)
 class MCPServerConfig:
-    """Environment-driven configuration for the MCP server transport layer."""
+    """Environment-driven configuration for the MCP server transport layer.
+
+    Attributes:
+        qdrant_url: Base URL for the Qdrant instance serving search and fetch requests.
+        qdrant_timeout_seconds: Request timeout applied to Qdrant client calls.
+        embedding_model: Embedding model identifier used for query encoding.
+        retrieval_config: Retrieval-runtime settings shared by search and fetch flows.
+        search_top_k_default: Default result count used when callers omit `top_k`.
+        access: Access-control settings loaded from MCP environment variables.
+        transport: HTTP/SSE transport settings loaded from MCP environment variables.
+    """
 
     qdrant_url: str
     qdrant_timeout_seconds: int
@@ -44,7 +66,11 @@ class MCPServerConfig:
 
 
 def load_access_config() -> MCPAccessConfig:
-    """Load the MCP server's access-control settings from the environment."""
+    """Load the MCP server's access-control settings from the environment.
+
+    Returns:
+        Parsed API-key and CIDR allow-list settings for request authorization.
+    """
     return MCPAccessConfig(
         api_key=os.environ.get("MCP_API_KEY"),
         api_key_header=os.environ.get("MCP_API_KEY_HEADER", "x-api-key"),
@@ -56,7 +82,11 @@ def load_access_config() -> MCPAccessConfig:
 
 
 def load_transport_config() -> MCPTransportConfig:
-    """Load the MCP server's transport settings from the environment."""
+    """Load the MCP server's transport settings from the environment.
+
+    Returns:
+        Parsed bind host, port, and SSE path settings for the HTTP transport.
+    """
     return MCPTransportConfig(
         host=os.environ.get("MCP_HOST", "0.0.0.0"),
         port=parse_int(os.environ.get("MCP_PORT"), default=9291),
@@ -65,7 +95,12 @@ def load_transport_config() -> MCPTransportConfig:
 
 
 def load_retrieval_config() -> RetrievalRuntimeConfig:
-    """Load the MCP server's retrieval-runtime config from the environment."""
+    """Load the MCP server's retrieval-runtime config from the environment.
+
+    Returns:
+        Retrieval settings that control hybrid search, reranking, hierarchy,
+        and path-prefix scoping for the MCP server.
+    """
     return RetrievalRuntimeConfig(
         collection=os.environ.get("QDRANT_COLLECTION", "ihv_chunks"),
         hybrid_enabled=parse_bool(os.environ.get("HYBRID_RETRIEVAL"), default=True),
@@ -93,7 +128,12 @@ def load_retrieval_config() -> RetrievalRuntimeConfig:
 
 
 def load_server_config() -> MCPServerConfig:
-    """Load the MCP server's transport and retrieval config from the environment."""
+    """Load the MCP server's transport and retrieval config from the environment.
+
+    Returns:
+        Fully parsed server configuration for Qdrant connectivity, embeddings,
+        access control, transport wiring, and retrieval defaults.
+    """
     return MCPServerConfig(
         qdrant_url=os.environ.get("QDRANT_URL", "http://localhost:6333"),
         qdrant_timeout_seconds=parse_int(

@@ -32,6 +32,11 @@ def run_typed_indexer_entrypoint(
 ) -> dict[str, object]:
     """Discover matching files and run one typed discovery-driven indexer.
 
+    This helper centralizes the common entrypoint flow used by the typed image, video, code,
+    and paper indexers: resolve the effective extension list, build the persisted runtime
+    configuration, discover candidate source paths, and then hand the resulting sequence to the
+    shared indexing loop.
+
     Args:
         root_dir: Directory that will be searched for indexable artifacts.
         extensions: Optional explicit extension override list.
@@ -50,7 +55,8 @@ def run_typed_indexer_entrypoint(
         process_path: Per-path indexing implementation for the typed entrypoint.
 
     Returns:
-        The standard indexing result payload.
+        The standard indexing result payload from :func:`ihv.indexing_runtime.run_indexer`,
+        including processed/skipped/failed counts and collection/state metadata.
     """
     file_extensions = list(extensions) if extensions is not None else list(default_extensions)
     build_current_config = indexing_runtime.make_index_config_builder(

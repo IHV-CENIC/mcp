@@ -46,6 +46,8 @@ fi
 sort_unsorted_build_configmap_args "${SORTER}" "${SORTER_HELPER_DIR}" || exit 1
 configmap_args=("${SORT_UNSORTED_CONFIGMAP_ARGS[@]}")
 
+# Use `create --dry-run=client -o yaml | apply` so repeated installs stay idempotent while still
+# packaging the latest checked-in sorter assets into the ConfigMap payload.
 kubectl -n "${NAMESPACE}" create configmap "${ASSET_CONFIGMAP}" \
   "${configmap_args[@]}" \
   --dry-run=client -o yaml | kubectl apply -f - >/dev/null
@@ -57,6 +59,8 @@ cleanup_rendered() {
 trap cleanup_rendered EXIT
 
 # Render the CronJob template into a temp file rather than mutating the checked-in manifest.
+# The substituted YAML is only an apply artifact, which keeps the repo template reviewable and
+# lets operators inspect the exact resolved schedule/image/paths for one installation run.
 sed \
   -e "s/__CRONJOB_NAME__/${CRONJOB_NAME}/g" \
   -e "s/__NAMESPACE__/${NAMESPACE}/g" \

@@ -20,14 +20,26 @@ ChunkItemT = TypeVar("ChunkItemT")
 
 @dataclass(frozen=True)
 class ChunkDocumentContext:
-    """Normalized source-path context shared by chunk builders."""
+    """Normalized source-path context shared by chunk builders.
+
+    Attributes:
+        source_path: Stable normalized source identifier.
+        doc_id: Stable document identifier derived from ``source_path``.
+    """
 
     source_path: str
     doc_id: str
 
 
 def normalize_source_path(source_path: str) -> str:
-    """Normalize a path into a stable POSIX-like identifier."""
+    """Normalize a path into a stable POSIX-like identifier.
+
+    Args:
+        source_path: Raw source path or URI-like identifier.
+
+    Returns:
+        Normalized path using forward slashes and no leading ``./`` prefix.
+    """
     normalized = source_path.replace("\\", "/").strip()
     if normalized.startswith("./"):
         normalized = normalized[2:]
@@ -35,24 +47,55 @@ def normalize_source_path(source_path: str) -> str:
 
 
 def doc_id_for_source_path(source_path: str) -> str:
-    """Derive a stable UUIDv5 document ID for a source path."""
+    """Derive a stable UUIDv5 document ID for a source path.
+
+    Args:
+        source_path: Raw or normalized source path.
+
+    Returns:
+        Stable UUIDv5 document identifier for the normalized path.
+    """
     normalized = normalize_source_path(source_path)
     return str(uuid.uuid5(_UUID_NAMESPACE, f"doc:{normalized}"))
 
 
 def chunk_id_for_doc(doc_id: str, chunk_index: int) -> str:
-    """Derive a stable UUIDv5 chunk ID from a doc ID and chunk index."""
+    """Derive a stable UUIDv5 chunk ID from a doc ID and chunk index.
+
+    Args:
+        doc_id: Stable document identifier.
+        chunk_index: Zero-based chunk position within the document.
+
+    Returns:
+        Stable UUIDv5 chunk identifier.
+    """
     return str(uuid.uuid5(_UUID_NAMESPACE, f"chunk:{doc_id}:{chunk_index}"))
 
 
 def chunk_id_for_doc_kind(doc_id: str, *, kind: str, chunk_index: int) -> str:
-    """Derive a stable UUIDv5 chunk ID with a logical kind."""
+    """Derive a stable UUIDv5 chunk ID with a logical kind.
+
+    Args:
+        doc_id: Stable document identifier.
+        kind: Logical chunk namespace such as ``code`` or ``video``.
+        chunk_index: Zero-based chunk position within the document.
+
+    Returns:
+        Stable UUIDv5 chunk identifier namespaced by ``kind``.
+    """
     safe_kind = (kind or "chunk").strip() or "chunk"
     return str(uuid.uuid5(_UUID_NAMESPACE, f"chunk:{safe_kind}:{doc_id}:{chunk_index}"))
 
 
 def prepare_chunk_document(source_path: str) -> ChunkDocumentContext:
-    """Normalize a source path once and derive its stable document identifier."""
+    """Normalize a source path once and derive its stable document identifier.
+
+    Args:
+        source_path: Raw source path or URI-like identifier.
+
+    Returns:
+        Shared document context reused by chunk builders for the same source path.
+    """
     normalized_source_path = normalize_source_path(source_path)
     return ChunkDocumentContext(
         source_path=normalized_source_path,
@@ -64,7 +107,7 @@ def prepare_source_chunk_items(
     items: Iterable[SourceItemT],
     *,
     get_source_path: Callable[[SourceItemT], str],
-    sort_key: Callable[[SourceItemT], object] | None = None,
+    sort_key: Callable[[SourceItemT], Any] | None = None,
 ) -> tuple[list[SourceItemT], ChunkDocumentContext] | None:
     """Materialize ordered source-backed items and derive their shared document context.
 
@@ -101,7 +144,26 @@ def build_chunk_record(
     t_start: float | None = None,
     t_end: float | None = None,
 ) -> ChunkRecord:
-    """Build one normalized chunk record from shared document context."""
+    """Build one normalized chunk record from shared document context.
+
+    Args:
+        context: Shared document context for the source artifact.
+        chunk_index: Zero-based chunk position within the document.
+        title: Display title for the chunk.
+        last_modified: Last-modified timestamp to stamp onto the chunk.
+        text: Chunk text used for retrieval.
+        chunk_id_kind: Logical chunk-id namespace.
+        authors: Optional author list associated with the source artifact.
+        year: Optional publication or capture year.
+        language: Optional language associated with the chunk text.
+        page_start: First page number covered by the chunk.
+        page_end: Last page number covered by the chunk.
+        t_start: Optional start time for video-derived chunks.
+        t_end: Optional end time for video-derived chunks.
+
+    Returns:
+        Normalized chunk record ready for payload conversion and indexing.
+    """
     return ChunkRecord(
         chunk_id=chunk_id_for_doc_kind(
             context.doc_id,
@@ -159,17 +221,38 @@ def build_chunk_records_for_document(
 
 
 def estimate_tokens(text: str) -> int:
-    """Estimate token count for chunk sizing via cheap whitespace splitting."""
+    """Estimate token count for chunk sizing via cheap whitespace splitting.
+
+    Args:
+        text: Input text to size.
+
+    Returns:
+        Approximate token count based on whitespace-delimited words.
+    """
     return len(text.split())
 
 
 def iso_utc_from_mtime(mtime_seconds: float) -> str:
-    """Convert a UNIX mtime timestamp to an ISO-8601 UTC string."""
+    """Convert a UNIX mtime timestamp to an ISO-8601 UTC string.
+
+    Args:
+        mtime_seconds: UNIX timestamp in seconds.
+
+    Returns:
+        ISO-8601 UTC timestamp string.
+    """
     return datetime.fromtimestamp(mtime_seconds, tz=timezone.utc).isoformat()
 
 
 def title_from_source_path(source_path: str) -> str:
-    """Derive a display title from a path basename."""
+    """Derive a display title from a path basename.
+
+    Args:
+        source_path: Source path or URI-like identifier.
+
+    Returns:
+        Basename-style display title derived from the source path.
+    """
     return Path(source_path).name
 
 
@@ -180,7 +263,17 @@ def sliding_window_chunks_with_overlap(
     overlap_tokens: int,
     get_tokens: Callable[[SegmentT], int],
 ) -> list[list[SegmentT]]:
-    """Group ordered segments into token-targeted windows with token overlap carry-forward."""
+    """Group ordered segments into token-targeted windows with overlap carry-forward.
+
+    Args:
+        segments: Ordered segment-like items to group.
+        target_tokens: Approximate token budget per window.
+        overlap_tokens: Token budget to carry forward between adjacent windows.
+        get_tokens: Callback that returns the token count for one segment.
+
+    Returns:
+        Ordered groups of segments suitable for chunk assembly.
+    """
     segments_list = list(segments)
     if not segments_list:
         return []
@@ -190,7 +283,7 @@ def sliding_window_chunks_with_overlap(
     current_tokens = 0
 
     def flush_current() -> list[SegmentT]:
-        """Flush the current window, apply overlap carry-over, and return carried segments."""
+        """Flush the current window and return any overlap-carried segments."""
         nonlocal current_tokens
 
         if not current_segments:

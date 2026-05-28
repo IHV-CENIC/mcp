@@ -1,7 +1,8 @@
-"""CLI: embed chunk JSONL into Qdrant-ready point JSONL.
+"""Embed chunk JSONL into Qdrant-ready point JSONL.
 
-This script reads chunk records (typically produced by `mcp/scripts/chunk_pages.py`),
-embeds the chunk text, and writes point records suitable for upsert.
+This CLI reads chunk records produced by the indexing pipeline, batches the
+chunk text through the embedding backend, and writes JSONL point payloads that
+`mcp/scripts/upsert_points.py` can send to Qdrant.
 """
 
 from __future__ import annotations
@@ -19,8 +20,8 @@ ensure_mcp_src_on_path()
 def main() -> int:
     """Embed chunk records into vectors and write Qdrant point JSONL.
 
-    Reads JSONL chunks (from mcp/scripts/chunk_pages.py), calls the embedding backend, and
-    writes JSONL points compatible with mcp/scripts/upsert_points.py.
+    Returns:
+        Process exit code for the CLI invocation.
     """
     from ihv.embeddings import embed_texts
 
@@ -56,7 +57,7 @@ def main() -> int:
     count = 0
     with out_path.open("w", encoding="utf-8") as out:
         for i in range(0, len(records), args.batch_size):
-            batch = records[i : i + args.batch_size]
+            batch = records[i:i + args.batch_size]
             texts = [r["text"] for r in batch]
             vectors = embed_texts(texts, model_name=args.model)
 

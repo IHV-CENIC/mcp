@@ -1,8 +1,21 @@
 #!/usr/bin/env sh
 set -eu
 
-# Starts the ihv MCP server and an ngrok tunnel, then waits.
-# Intended to be invoked by launchd (LaunchAgent).
+# Start the IHV MCP server and its ngrok tunnel under launchd supervision.
+#
+# Usage:
+#   mcp/scripts/macos_bootstrap.sh
+#
+# Intended to be invoked by the installed LaunchAgent rather than by hand. The script resolves
+# the repo root, prefers the repo venv's Python interpreter when present, launches the local MCP
+# server plus a matching ngrok tunnel, and then stays alive so launchd can restart the pair if
+# either child exits unexpectedly.
+#
+# Env vars:
+#   MCP_PORT: Local MCP server port to expose through ngrok (default: 9291).
+#
+# Exit codes:
+#   1: python3 is unavailable, the MCP child exits, or the ngrok child exits.
 
 REPO_ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
 
@@ -13,6 +26,8 @@ MCP_PORT="${MCP_PORT:-9291}"
 
 PY="$REPO_ROOT/.venv/bin/python"
 if [ ! -x "$PY" ]; then
+	# Fall back to a global python3 only when the repo venv is unavailable so a fresh checkout can
+	# still be bootstrapped before the dedicated environment exists.
 	if command -v python3 >/dev/null 2>&1; then
 		PY="$(command -v python3)"
 	else
@@ -50,7 +65,8 @@ echo "[ihv] starting ngrok tunnel to 127.0.0.1:${MCP_PORT} ..."
 sh mcp/scripts/ngrok_tunnel.sh "$MCP_PORT" &
 ngrok_pid=$!
 
-# Keep the LaunchAgent alive. If either process exits, stop the other and exit.
+# Keep the LaunchAgent alive. If either child exits, stop the other so launchd restarts the
+# complete pair instead of leaving a half-running bootstrap behind.
 while :; do
 	if ! kill -0 "$mcp_pid" 2>/dev/null; then
 		echo "[ihv] MCP server exited; stopping ngrok." >&2

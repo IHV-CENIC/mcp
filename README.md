@@ -52,7 +52,7 @@ with the shared normalized chunk-document context and `ChunkRecord` builders und
 - `scripts/ngrok_tunnel.sh` - local ngrok tunnel helper for the MCP SSE endpoint
 - `scripts/install_launchagent.sh` - install the macOS LaunchAgent for local MCP boot
 - `scripts/uninstall_launchagent.sh` - uninstall the macOS LaunchAgent
-- `.env.example` - example environment for local MCP/Qdrant configuration
+- `.env` - optional untracked local environment file for MCP/Qdrant defaults
 
 ## What the server exposes
 
@@ -91,14 +91,18 @@ If your Python environment is already set up, run the server directly from the r
 python mcp/scripts/run_mcp_server.py
 ```
 
-For local defaults, copy `mcp/.env.example` to `mcp/.env` and export any values you need from
-that file before starting the server.
+For local defaults, create `mcp/.env` with the values you need from the environment-variable
+list below, then export that file before starting the server.
 
 For macOS login-time local startup, use the moved launchd helpers:
 
 ```bash
 sh mcp/scripts/install_launchagent.sh
 ```
+
+The LaunchAgent helpers now document their install/uninstall entrypoints, log locations,
+bootstrap env overrides, and wrapper-level failure modes inline so local debugging can start
+from the script headers before digging into launchd state.
 
 Useful environment variables:
 
@@ -117,6 +121,18 @@ Useful environment variables:
 - `MCP_API_KEY_HEADER` - header name for API key auth, default `x-api-key`
 - `MCP_ALLOWED_CIDRS` - optional client network allowlist
 - `MCP_ALLOWED_PATH_PREFIXES` - optional retrieval scoping by path prefix
+
+Recent docstring passes also expanded the internal retrieval/auth helpers so chunk-building and
+request-authorization behavior can be traced from module docs before dropping into the server
+entrypoints. The same pass now covers page segmentation and embedding-runtime helpers, so
+exported MCP utility functions consistently document their parameters and return shapes. It
+also documents the shared chunk dataclasses in `mcp/src/ihv/chunk_models.py`, so the payload
+contracts for pages, code symbols, image text, video segments, and normalized chunks are
+described at the type layer. The same utility pass now covers the shared Qdrant helpers, so
+payload-factory behavior, collection setup, and batched upsert flow are documented where the
+retrieval/indexing code actually calls them. It also now covers the shared chunk utility
+helpers, so path normalization, chunk/document ID generation, chunk-record assembly, and
+sliding-window grouping are documented at the helper layer instead of only at the call sites.
 
 ## Deploy on Kubernetes
 
@@ -287,4 +303,6 @@ For in-cluster paper ingestion, the repo includes
 - LaunchAgent install helper: [scripts/install_launchagent.sh](scripts/install_launchagent.sh)
 - LaunchAgent uninstall helper:
   [scripts/uninstall_launchagent.sh](scripts/uninstall_launchagent.sh)
+- The shell helpers above now include inline usage notes, env/arg expectations, and
+  failure-mode comments for local tunnel setup plus manual restart-CronJob validation.
 - Change log: [CHANGELOG.md](../CHANGELOG.md)

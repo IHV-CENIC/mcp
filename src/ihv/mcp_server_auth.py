@@ -17,18 +17,35 @@ from ihv.mcp_server_config import AllowedNetwork, MCPAccessConfig
 
 @dataclass(frozen=True)
 class MCPRequestAuthorizer:
-    """Shared request auth checks for HTTP routes and MCP middleware."""
+    """Shared request auth checks for HTTP routes and MCP middleware.
+
+    Attributes:
+        api_key: Optional shared secret required for authorized requests.
+        api_key_header: Header name checked before falling back to bearer auth or query params.
+        allowed_networks: Optional CIDR allowlist that client IPs must satisfy.
+    """
 
     api_key: str | None
     api_key_header: str
     allowed_networks: tuple[AllowedNetwork, ...]
 
     def has_access_controls(self) -> bool:
-        """Return whether any request access control is active."""
+        """Return whether any request access control is active.
+
+        Returns:
+            ``True`` when either an API key or an allowed-network policy is configured.
+        """
         return bool(self.api_key) or bool(self.allowed_networks)
 
     def extract_api_key(self, request: Request) -> str | None:
-        """Extract an API key from headers or query params using the current policy."""
+        """Extract an API key from headers or query params using the current policy.
+
+        Args:
+            request: Incoming HTTP request.
+
+        Returns:
+            The discovered API key, or ``None`` when the request did not provide one.
+        """
         header_key = self.api_key_header.strip()
         key = request.headers.get(header_key)
         if not key:
@@ -40,7 +57,15 @@ class MCPRequestAuthorizer:
         return key
 
     def is_request_allowed(self, request: Request) -> bool:
-        """Return whether the request satisfies the configured CIDR and API-key checks."""
+        """Return whether the request satisfies the configured CIDR and API-key checks.
+
+        Args:
+            request: Incoming HTTP request.
+
+        Returns:
+            ``True`` when the request satisfies both the optional network allowlist and the
+            optional API-key requirement.
+        """
         if self.allowed_networks:
             client_host = request.client.host if request.client else ""
             if not client_host:
@@ -58,14 +83,29 @@ class MCPRequestAuthorizer:
         return True
 
     def http_auth_error(self, request: Request) -> Response | None:
-        """Return a standard HTTP auth error when the request is not allowed."""
+        """Return a standard HTTP auth error when the request is not allowed.
+
+        Args:
+            request: Incoming HTTP request.
+
+        Returns:
+            ``None`` when the request is allowed or no access controls are active, otherwise a
+            standardized 401 response body.
+        """
         if not self.has_access_controls() or self.is_request_allowed(request):
             return None
         return JSONResponse({"error": "unauthorized"}, status_code=401)
 
 
 def build_request_authorizer(config: MCPAccessConfig) -> MCPRequestAuthorizer:
-    """Build a request authorizer from the access-specific MCP config."""
+    """Build a request authorizer from the access-specific MCP config.
+
+    Args:
+        config: Parsed MCP access configuration.
+
+    Returns:
+        Authorizer populated with the current API-key and network policy settings.
+    """
     return MCPRequestAuthorizer(
         api_key=config.api_key,
         api_key_header=config.api_key_header,
@@ -77,7 +117,11 @@ class AccessControlMiddleware(Middleware):
     """Apply the shared request authorizer to MCP tool invocations."""
 
     def __init__(self, authorizer: MCPRequestAuthorizer) -> None:
-        """Store the shared request authorizer."""
+        """Store the shared request authorizer.
+
+        Args:
+            authorizer: Shared request authorizer applied to each MCP request.
+        """
         self.authorizer = authorizer
 
     async def on_request(
@@ -85,8 +129,18 @@ class AccessControlMiddleware(Middleware):
         context: MiddlewareContext[Any],
         call_next: Any,
     ) -> Any:
-        """Reject requests that fail access-control checks before passing to the next
-        handler."""
+        """Reject requests that fail access-control checks before passing to the next handler.
+
+        Args:
+            context: Middleware context for the current MCP invocation.
+            call_next: Continuation that invokes the next middleware or handler.
+
+        Returns:
+            The downstream middleware or handler result when access checks pass.
+
+        Raises:
+            ToolError: If the current request cannot be inspected or fails the auth policy.
+        """
         if not self.authorizer.has_access_controls():
             return await call_next(context)
         try:

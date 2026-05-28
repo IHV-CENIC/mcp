@@ -1,4 +1,11 @@
-"""Artifact-specific chunk builders for code, images, and video."""
+"""Artifact-specific chunk builders for code, images, and video.
+
+These helpers adapt source-specific records into the shared ``ChunkRecord`` envelope
+used by the indexers and retrieval stack. Each builder is responsible only for
+source preparation and field
+mapping; document-level chunk ID generation and common context assembly stay in
+``ihv.chunk_utils``.
+"""
 
 from __future__ import annotations
 
@@ -30,7 +37,17 @@ def _chunk_prepared_items(
     chunk_id_kind: str,
     build_fields: Callable[[ChunkItemT], dict[str, Any]],
 ) -> list[ChunkRecord]:
-    """Build chunk records for one prepared source-backed item collection."""
+    """Build chunk records for one prepared source-backed item collection.
+
+    Args:
+        prepared: Prepared source items and their shared document context.
+        last_modified: Last-modified timestamp propagated into each chunk record.
+        chunk_id_kind: Stable namespace used when generating chunk IDs.
+        build_fields: Callback that maps one prepared item into chunk-specific fields.
+
+    Returns:
+        Chunk records for the prepared items, or an empty list when no items were prepared.
+    """
     if prepared is None:
         return []
 
@@ -50,7 +67,17 @@ def _prepare_video_segment_groups(
     target_tokens: int,
     overlap_tokens: int,
 ) -> tuple[list[list[VideoTextSegment]], ChunkDocumentContext] | None:
-    """Prepare and group time-ordered video segments for chunk building."""
+    """Prepare and group time-ordered video segments for chunk building.
+
+    Args:
+        segments: Transcript segments from one or more video sources.
+        target_tokens: Approximate token budget for each grouped chunk.
+        overlap_tokens: Token overlap preserved between adjacent groups.
+
+    Returns:
+        Grouped video segments plus their shared document context, or ``None`` when no segments
+        were available after source preparation.
+    """
     prepared = prepare_source_chunk_items(
         segments,
         get_source_path=lambda segment: segment.source_path,
@@ -75,7 +102,16 @@ def chunk_code_symbols(
     last_modified: str,
     chunk_id_kind: str = "code",
 ) -> list[ChunkRecord]:
-    """Convert code symbols into chunk records."""
+    """Convert code symbols into chunk records.
+
+    Args:
+        symbols: Code-symbol records extracted from one or more source files.
+        last_modified: Last-modified timestamp stamped onto emitted chunk records.
+        chunk_id_kind: Stable namespace used when generating chunk IDs.
+
+    Returns:
+        Chunk records suitable for indexing code-symbol retrieval content.
+    """
     prepared = prepare_source_chunk_items(
         symbols,
         get_source_path=lambda symbol: symbol.source_path,
@@ -106,7 +142,16 @@ def chunk_images(
     last_modified: str,
     chunk_id_kind: str = "image",
 ) -> list[ChunkRecord]:
-    """Convert image-derived text into chunk records."""
+    """Convert image-derived text into chunk records.
+
+    Args:
+        images: OCR or caption-like text snippets derived from images.
+        last_modified: Last-modified timestamp stamped onto emitted chunk records.
+        chunk_id_kind: Stable namespace used when generating chunk IDs.
+
+    Returns:
+        Chunk records suitable for indexing image-derived text.
+    """
     prepared = prepare_source_chunk_items(
         images,
         get_source_path=lambda image: image.source_path,
@@ -135,7 +180,19 @@ def chunk_video_segments(
     overlap_tokens: int,
     chunk_id_kind: str = "video",
 ) -> list[ChunkRecord]:
-    """Chunk time-bounded video segments into chunk records."""
+    """Chunk time-bounded video segments into chunk records.
+
+    Args:
+        segments: Video transcript segments to group into retrieval chunks.
+        last_modified: Last-modified timestamp stamped onto emitted chunk records.
+        target_tokens: Approximate token budget for each chunk.
+        overlap_tokens: Token overlap preserved between adjacent chunks.
+        chunk_id_kind: Stable namespace used when generating chunk IDs.
+
+    Returns:
+        Chunk records with merged text and aggregated time bounds for each grouped
+        segment window.
+    """
     prepared = _prepare_video_segment_groups(
         segments,
         target_tokens=target_tokens,
