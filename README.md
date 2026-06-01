@@ -124,17 +124,13 @@ Useful environment variables:
 - `MCP_ALLOWED_CIDRS` - optional client network allowlist
 - `MCP_ALLOWED_PATH_PREFIXES` - optional retrieval scoping by path prefix
 
-Recent docstring passes also expanded the internal retrieval/auth helpers so chunk-building and
-request-authorization behavior can be traced from module docs before dropping into the server
-entrypoints. The same pass now covers page segmentation and embedding-runtime helpers, so
-exported MCP utility functions consistently document their parameters and return shapes. It
-also documents the shared chunk dataclasses in `mcp/src/ihv/chunk_models.py`, so the payload
-contracts for pages, code symbols, image text, video segments, and normalized chunks are
-described at the type layer. The same utility pass now covers the shared Qdrant helpers, so
-payload-factory behavior, collection setup, and batched upsert flow are documented where the
-retrieval/indexing code actually calls them. It also now covers the shared chunk utility
-helpers, so path normalization, chunk/document ID generation, chunk-record assembly, and
-sliding-window grouping are documented at the helper layer instead of only at the call sites.
+All modules, classes, and public functions under `mcp/src/ihv/` carry Sphinx/Google-style
+docstrings with full Args/Returns/Raises sections. The coverage includes the server
+entrypoints, retrieval/auth helpers, chunk-building and request-authorization behavior, page
+segmentation and embedding-runtime helpers, shared chunk dataclasses in
+`mcp/src/ihv/chunk_models.py`, Qdrant payload-factory and collection-setup helpers, and chunk
+utility helpers (path normalization, ID generation, chunk-record assembly, sliding-window
+grouping).
 
 ## Deploy on Kubernetes
 

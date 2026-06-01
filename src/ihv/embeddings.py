@@ -63,7 +63,16 @@ class EmbeddingRuntimeConfig:
 
 
 def load_embedding_runtime_config(*, default_batch_size: int = 64) -> EmbeddingRuntimeConfig:
-    """Read shared embedding runtime settings from environment variables."""
+    """Read shared embedding runtime settings from environment variables.
+
+    Args:
+        default_batch_size: Fallback batch size when ``EMBEDDING_BATCH_SIZE``
+            is unset or invalid.
+
+    Returns:
+        A populated :class:`EmbeddingRuntimeConfig` reflecting the current
+        environment.
+    """
     return EmbeddingRuntimeConfig(
         threads=parse_positive_int(os.environ.get("EMBEDDING_THREADS")),
         cuda=parse_bool(os.environ.get("EMBEDDING_CUDA"), default=False),
@@ -75,7 +84,13 @@ def load_embedding_runtime_config(*, default_batch_size: int = 64) -> EmbeddingR
 
 
 def purge_fastembed_optimized_model_cache(cache_root: Path | None = None) -> None:
-    """Remove cached optimized ONNX artifacts used by `fastembed`."""
+    """Remove cached optimized ONNX artifacts used by `fastembed`.
+
+    Args:
+        cache_root: Optional override for the cache directory.  Defaults to
+            the ``FASTEMBED_CACHE_PATH`` environment variable or
+            ``/tmp/fastembed_cache``.
+    """
     root = cache_root or Path(os.environ.get("FASTEMBED_CACHE_PATH", "/tmp/fastembed_cache"))
     if not root.exists():
         return
@@ -92,7 +107,19 @@ def create_text_embedder(
     runtime_config: EmbeddingRuntimeConfig | None = None,
     retry_invalid_protobuf: bool = False,
 ) -> TextEmbedding:
-    """Build a `TextEmbedding`, optionally retrying after cache cleanup."""
+    """Build a `TextEmbedding`, optionally retrying after cache cleanup.
+
+    Args:
+        model_name: `fastembed` model identifier to instantiate.
+        runtime_config: Optional pre-built runtime configuration.  When
+            ``None``, the config is loaded from environment variables.
+        retry_invalid_protobuf: When ``True``, a corrupted ONNX cache is
+            purged and instantiation is retried once on ``INVALID_PROTOBUF``
+            errors.
+
+    Returns:
+        An initialized :class:`fastembed.TextEmbedding` instance.
+    """
     config = runtime_config or load_embedding_runtime_config()
     kwargs = config.text_embedding_kwargs(model_name=model_name)
     try:
