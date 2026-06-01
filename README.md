@@ -22,19 +22,21 @@ Shared retrieval helpers under [src/ihv/embeddings.py](src/ihv/embeddings.py),
 [src/ihv/env_helpers.py](src/ihv/env_helpers.py),
 [src/ihv/file_discovery.py](src/ihv/file_discovery.py),
 [src/ihv/qdrant_helpers.py](src/ihv/qdrant_helpers.py), and
-[src/ihv/subprocess_helpers.py](src/ihv/subprocess_helpers.py), and
+[src/ihv/subprocess_helpers.py](src/ihv/subprocess_helpers.py),
+[src/ihv/indexing_state.py](src/ihv/indexing_state.py),
 [src/ihv/indexing_runtime.py](src/ihv/indexing_runtime.py), and
+[src/ihv/retrieval_support.py](src/ihv/retrieval_support.py), and
 [src/ihv/retrieval_runtime.py](src/ihv/retrieval_runtime.py) keep the embedding runtime, Qdrant
 client/bootstrap behavior, shared chunk schema + chunk-builder behavior, shared boolean/int/
-float/CSV env parsing semantics, shared state/config/runtime lifecycle, shared config-signature
-assembly, shared subprocess execution behavior, the per-file indexing framework,
-processed-result shaping, the shared indexing entrypoint factory, file-discovery rules, and
-hierarchical retrieval orchestration aligned across the MCP server and indexing entrypoints,
-including the shared batched embed-and-upsert path, base chunk-payload builder, per-path upsert
-handoff, and per-type payload factories reused by the papers/code/image/video indexers, along
-with the shared normalized chunk-document context and `ChunkRecord` builders under
-`chunk_utils.py`, plus the config-aware child-filter and payload-field normalization helpers in
-`retrieval_runtime.py`.
+float/CSV env parsing semantics, shared persisted index state and config-signature assembly,
+shared subprocess execution behavior, the per-file indexing framework, processed-result
+shaping, the shared indexing entrypoint factory, file-discovery rules, and hierarchical
+retrieval orchestration aligned across the MCP server and indexing entrypoints, including the
+shared batched embed-and-upsert path, base chunk-payload builder, per-path upsert handoff, and
+per-type payload factories reused by the papers/code/image/video indexers, along with the
+shared normalized chunk-document context and `ChunkRecord` builders under `chunk_utils.py`,
+plus the config-aware child-filter helper in `retrieval_runtime.py` and the normalized payload,
+candidate, and score helpers in `retrieval_support.py`.
 
 ## Layout
 
@@ -174,6 +176,11 @@ SSE smoke test:
 python mcp/scripts/smoke_mcp_sse.py --base-url https://<your-hostname>
 ```
 
+For restart-CronJob validation, use `bash mcp/scripts/validate_mcp_restart_cronjob.sh`. The
+helper now persists failed restart-job and deployment-rollout triage bundles under
+`s3://ihv-cenic/_logs/job/...` or `s3://ihv-cenic/_logs/deployment/...` when the local shell
+has working AWS/S3 credentials.
+
 ## CephFS data plane (field upload infrastructure)
 
 The field-data upload infrastructure has been consolidated into [`storage/`](../storage/) at
@@ -290,6 +297,11 @@ The MCP server reads from Qdrant collections populated by the retrieval indexing
 - `mcp/scripts/index_images.py`
 - `mcp/scripts/index_videos.py`
 - [../scripts/list_nextcloud_share.py](../scripts/list_nextcloud_share.py)
+
+The typed indexing implementations now live under `mcp/src/ihv/` as `paper_indexer.py`,
+`code_indexer.py`, `image_indexer.py`, and `video_indexer.py`, with the shared state/config and
+runtime orchestration split between `indexing_state.py`, `indexing_runtime.py`, and
+`indexer_entrypoint_helpers.py`.
 
 For in-cluster paper ingestion, the repo includes
 [k8s/ingest-gpu-job.yaml](k8s/ingest-gpu-job.yaml).

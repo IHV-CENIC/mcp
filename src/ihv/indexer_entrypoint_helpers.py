@@ -7,6 +7,7 @@ from pathlib import Path
 
 from ihv import indexing_runtime
 from ihv.file_discovery import iter_files_by_extensions
+from ihv.indexing_state import make_index_config_builder
 
 
 def run_typed_indexer_entrypoint(
@@ -59,7 +60,7 @@ def run_typed_indexer_entrypoint(
         including processed/skipped/failed counts and collection/state metadata.
     """
     file_extensions = list(extensions) if extensions is not None else list(default_extensions)
-    build_current_config = indexing_runtime.make_index_config_builder(
+    build_current_config = make_index_config_builder(
         chunk_schema_version=chunk_schema_version,
         embedding_model=embedding_model,
         extra_fields=extra_config_fields,

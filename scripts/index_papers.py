@@ -1,6 +1,6 @@
 """CLI: index PDFs into Qdrant.
 
-This is a thin command-line wrapper around `ihv.indexer.index_papers`.
+This is a thin command-line wrapper around `ihv.paper_indexer.index_papers`.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from indexer_cli_framework import (  # noqa: E402
     positive_int_or_none,
     run_indexer_cli,
 )
-from ihv.indexer import index_papers  # noqa: E402
+from ihv.paper_indexer import index_papers  # noqa: E402
 
 
 def _build_parser() -> argparse.ArgumentParser:

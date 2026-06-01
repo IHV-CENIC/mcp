@@ -33,7 +33,7 @@ class CodeSymbol:
 
     source_path: str
     language: str
-    module: str  # Dotted module path, e.g., "ihv.indexer"
+    module: str  # Dotted module path, e.g., "ihv.code_indexer"
     symbol_name: str
     symbol_type: str  # "function", "class", "method"
     line_start: int  # 1-based

@@ -1,50 +1,66 @@
-"""Index extracted content into Qdrant.
-
-This module contains the main indexing entrypoints used by the repo's scripts.
-It supports:
-
-- PDF papers: extract metadata + page text, chunk into parent/child levels, embed,
-  and upsert into a Qdrant collection.
-- Code files: extract Python symbols, chunk by symbol, embed, and upsert.
-
-State tracking:
-    A JSON state file keyed by source path stores mtimes and error status to
-    avoid reprocessing unchanged files. Index configuration changes (e.g.
-    different chunk sizes or embedding model) will trigger reindex for all files.
-
-Environment variables (optional):
-    - `QDRANT_API_KEY`: API key if Qdrant is secured.
-    - `FASTEMBED_CACHE_PATH`: Directory used by `fastembed` for model cache.
-    - `EMBEDDING_THREADS`: Thread count for `fastembed`.
-    - `EMBEDDING_CUDA`: Enable CUDA in `fastembed` ("1"/"true").
-    - `EMBEDDING_DEVICE_IDS`: Comma-separated GPU IDs.
-    - `EMBEDDING_BATCH_SIZE`: Batch size for embedding.
-"""
+"""Index extracted PDF papers into Qdrant."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
 from ihv import indexing_runtime
-from ihv.artifact_chunking import chunk_code_symbols
-from ihv.chunk_models import (
-    ChunkRecord,
-    CodeSymbolRecord,
-    PageRecord,
-)
+from ihv.chunk_models import ChunkRecord, PageRecord
 from ihv.chunk_utils import title_from_source_path
-from ihv.code_extract import (
-    extract_code_metadata,
-    extract_python_symbols,
-)
 from ihv.file_discovery import iter_files_by_extensions
 from ihv.indexer_entrypoint_helpers import run_typed_indexer_entrypoint
 from ihv.page_chunking import chunk_pages
-from ihv.pdf_extract import (
-    extract_pdf_metadata,
-    extract_pdf_pages,
-)
-from ihv.qdrant_helpers import build_code_payload_factory, build_paper_payload_factory
+from ihv.pdf_extract import extract_pdf_metadata, extract_pdf_pages
+from ihv.qdrant_helpers import build_paper_payload_factory
+
+
+def _assign_parent_chunk_id(
+    *,
+    child_page_start: int,
+    child_page_end: int,
+    parents: list[ChunkRecord],
+) -> str | None:
+    """Choose the best parent chunk for a child chunk.
+
+    The heuristic prefers the parent with the highest page-range overlap.
+    Ties break toward the smallest parent span (more specific). If no parent
+    overlaps, it chooses the closest-by-start.
+
+    Args:
+        child_page_start: First page covered by the child chunk.
+        child_page_end: Last page covered by the child chunk.
+        parents: Parent chunks available for the current document.
+
+    Returns:
+        The selected parent chunk identifier, or `None` when no parents exist.
+    """
+    if not parents:
+        return None
+
+    best_id: str | None = None
+    best_overlap = -1
+    best_span = 10**9
+    for parent in parents:
+        overlap = min(child_page_end, parent.page_end) - max(
+            child_page_start,
+            parent.page_start,
+        )
+        if overlap < 0:
+            overlap = 0
+        span = (parent.page_end - parent.page_start) + 1
+        if overlap > best_overlap or (overlap == best_overlap and span < best_span):
+            best_overlap = overlap
+            best_span = span
+            best_id = parent.chunk_id
+
+    if best_overlap <= 0:
+        parents_sorted = sorted(parents, key=lambda parent: parent.page_start)
+        for parent in parents_sorted:
+            if child_page_start <= parent.page_end:
+                return parent.chunk_id
+        return parents_sorted[-1].chunk_id
+
+    return best_id
 
 
 def index_papers(
@@ -61,7 +77,7 @@ def index_papers(
     max_files: int | None = None,
     force_reindex: bool = False,
     recreate_collection: bool = False,
-) -> dict:
+) -> dict[str, object]:
     """Index PDF papers into Qdrant.
 
     This pipeline:
@@ -88,46 +104,7 @@ def index_papers(
     Returns:
         A dict with processed/skipped/failed counts plus state/collection info.
     """
-
     parent_enabled = bool(parent_target_tokens and parent_target_tokens > 0)
-
-    def _assign_parent_chunk_id(
-        *,
-        child_page_start: int,
-        child_page_end: int,
-        parents: list[ChunkRecord],
-    ) -> str | None:
-        """Choose the best parent chunk for a child chunk.
-
-        The heuristic prefers the parent with the highest page-range overlap.
-        Ties break toward the smallest parent span (more specific). If no parent
-        overlaps, it chooses the closest-by-start.
-        """
-        if not parents:
-            return None
-
-        best_id: str | None = None
-        best_overlap = -1
-        best_span = 10**9
-        for p in parents:
-            overlap = min(child_page_end, p.page_end) - max(child_page_start, p.page_start)
-            if overlap < 0:
-                overlap = 0
-            span = (p.page_end - p.page_start) + 1
-            if overlap > best_overlap or (overlap == best_overlap and span < best_span):
-                best_overlap = overlap
-                best_span = span
-                best_id = p.chunk_id
-
-        # If nothing overlaps (rare), fall back to the closest-by-start parent.
-        if best_overlap <= 0:
-            parents_sorted = sorted(parents, key=lambda p: p.page_start)
-            for p in parents_sorted:
-                if child_page_start <= p.page_end:
-                    return p.chunk_id
-            return parents_sorted[-1].chunk_id
-
-        return best_id
 
     def _index_paper_path(
         context: indexing_runtime.IndexingRunContext,
@@ -137,14 +114,14 @@ def index_papers(
     ) -> indexing_runtime.IndexingPathResult:
         """Validate, extract, and upsert one PDF paper into Qdrant."""
         try:
-            with pdf_path.open("rb") as f:
-                header = f.read(5)
-        except Exception as e:
+            with pdf_path.open("rb") as handle:
+                header = handle.read(5)
+        except Exception as exc:
             return indexing_runtime.IndexingPathResult(
                 status="failed",
                 doc_id=None,
                 chunks=0,
-                error=f"Unreadable file: {type(e).__name__}: {e}",
+                error=f"Unreadable file: {type(exc).__name__}: {exc}",
             )
 
         if not header.startswith(b"%PDF-"):
@@ -261,92 +238,4 @@ def index_papers(
     )
 
 
-def index_code_files(
-    *,
-    repo_root: Path,
-    qdrant_url: str,
-    collection: str,
-    embedding_model: str,
-    state_path: Path,
-    extensions: list[str] | None = None,
-    max_files: int | None = None,
-    force_reindex: bool = False,
-    recreate_collection: bool = False,
-) -> dict:
-    """
-    Index code files (functions, classes, methods) into Qdrant.
-
-    Args:
-        repo_root: Root directory of repository to index
-        qdrant_url: Qdrant server URL
-        collection: Collection name
-        embedding_model: Embedding model name
-        state_path: Path to state file
-        extensions: File extensions to index (default: [".py"])
-        max_files: Maximum files to process
-        force_reindex: Force reindex regardless of mtime
-        recreate_collection: Delete and recreate collection
-
-    Returns:
-        Dict with processed/skipped/failed counts.
-    """
-
-    def _index_code_path(
-        context: indexing_runtime.IndexingRunContext,
-        code_path: Path,
-        source_path: str,
-        mtime_iso: str,
-    ) -> indexing_runtime.IndexingPathResult:
-        """Extract Python symbols from one source file and upsert their chunks into Qdrant."""
-        meta = extract_code_metadata(code_path, repo_root=repo_root)
-        if meta.language != "python":
-            return indexing_runtime.IndexingPathResult(
-                status="skipped",
-                doc_id=None,
-                chunks=0,
-                error=f"Unsupported language: {meta.language}",
-            )
-
-        symbols = extract_python_symbols(code_path, repo_root=repo_root)
-        symbol_records = [
-            CodeSymbolRecord(
-                source_path=symbol.source_path,
-                language=symbol.language,
-                module=symbol.module,
-                symbol_name=symbol.symbol_name,
-                symbol_type=symbol.symbol_type,
-                line_start=symbol.line_start,
-                line_end=symbol.line_end,
-                text=symbol.text,
-                repo_path=meta.repo_path,
-            )
-            for symbol in symbols
-        ]
-        chunks = chunk_code_symbols(
-            symbol_records,
-            last_modified=mtime_iso,
-            chunk_id_kind="code",
-        )
-        result, _ = indexing_runtime.upsert_processed_chunks(
-            context,
-            collection=collection,
-            chunks=chunks,
-            build_payload=build_code_payload_factory(),
-        )
-        return result
-
-    return run_typed_indexer_entrypoint(
-        root_dir=repo_root,
-        extensions=extensions,
-        default_extensions=[".py"],
-        state_path=state_path,
-        qdrant_url=qdrant_url,
-        collection=collection,
-        embedding_model=embedding_model,
-        recreate_collection=recreate_collection,
-        force_reindex=force_reindex,
-        max_files=max_files,
-        chunk_schema_version=3,
-        discover_paths=iter_files_by_extensions,
-        process_path=_index_code_path,
-    )
+__all__ = ["index_papers"]

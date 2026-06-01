@@ -24,27 +24,17 @@ set -euo pipefail
 NAMESPACE="${1:-ihv-cenic}"
 CRONJOB_NAME="${2:-ihv-mcp-restart}"
 DEPLOYMENT_NAME="${3:-ihv-mcp}"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+persist_logs_helper="${PERSIST_K8S_LOGS_HELPER:-${HERE}/../../scripts/persist_k8s_failure_logs.sh}"
+# shellcheck source=../../scripts/cronjob_manual_trigger_common.sh
+source "${HERE}/../../scripts/cronjob_manual_trigger_common.sh"
+# shellcheck source=../../scripts/job_failure_logging_common.sh
+source "${HERE}/../../scripts/job_failure_logging_common.sh"
 # Stamp the manual validation job so repeated runs preserve earlier evidence for inspection.
 RUN_ID="$(date +%Y%m%d-%H%M%S)"
-JOB_NAME="${CRONJOB_NAME}-manual-${RUN_ID}"
+JOB_NAME="$(manual_cronjob_job_name "${CRONJOB_NAME}" "${RUN_ID}")"
 
-# require_cmd fails fast when a required local CLI dependency is unavailable.
-#
-# Args:
-#   $1: Command name to look up on PATH.
-#
-# Returns:
-#   0: Command exists.
-#   2: Command is missing.
-require_cmd() {
-  local cmd="$1"
-  if ! command -v "$cmd" >/dev/null 2>&1; then
-    echo "Missing required command: ${cmd}" >&2
-    exit 2
-  fi
-}
-
-require_cmd kubectl
+require_cmd kubectl || exit 2
 
 echo "== Precheck =="
 kubectl -n "${NAMESPACE}" get cronjob "${CRONJOB_NAME}" >/dev/null
@@ -59,16 +49,32 @@ echo "Target deployment: ${DEPLOYMENT_NAME}"
 
 echo "== Trigger manual restart job =="
 # Reuse the CronJob template instead of duplicating restart spec or env in this script.
-kubectl -n "${NAMESPACE}" create job --from=cronjob/${CRONJOB_NAME} "${JOB_NAME}" >/dev/null
+create_manual_cronjob_job "${NAMESPACE}" "${CRONJOB_NAME}" "${JOB_NAME}" >/dev/null
 echo "Created job: ${JOB_NAME}"
 
 echo "== Wait for restart job completion =="
-kubectl -n "${NAMESPACE}" wait --for=condition=complete --timeout=240s "job/${JOB_NAME}" >/dev/null
+if ! kubectl -n "${NAMESPACE}" wait --for=condition=complete --timeout=240s "job/${JOB_NAME}" >/dev/null; then
+  persist_k8s_failure_logs_if_enabled \
+    "${persist_logs_helper}" \
+    "job" \
+    "${JOB_NAME}" \
+    "${NAMESPACE}" \
+    "manual restart job did not complete"
+  exit 1
+fi
 
 echo "== Validate rollout completed =="
 # The restart Job can succeed before the new Deployment pod is Ready, so check rollout status
 # separately to catch broken restarts that only fail after the Job exits.
-kubectl -n "${NAMESPACE}" rollout status "deployment/${DEPLOYMENT_NAME}" --timeout=240s >/dev/null
+if ! kubectl -n "${NAMESPACE}" rollout status "deployment/${DEPLOYMENT_NAME}" --timeout=240s >/dev/null; then
+  persist_k8s_failure_logs_if_enabled \
+    "${persist_logs_helper}" \
+    "deployment" \
+    "${DEPLOYMENT_NAME}" \
+    "${NAMESPACE}" \
+    "deployment rollout failed after restart validation"
+  exit 1
+fi
 
 echo "== Restart job logs (tail) =="
 kubectl -n "${NAMESPACE}" logs "job/${JOB_NAME}" --tail=100 || true

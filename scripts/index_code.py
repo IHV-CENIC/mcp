@@ -21,7 +21,7 @@ from indexer_cli_framework import (  # noqa: E402
     positive_int_or_none,
     run_indexer_cli,
 )
-from ihv.indexer import index_code_files  # noqa: E402
+from ihv.code_indexer import index_code_files  # noqa: E402
 
 
 def _build_parser() -> argparse.ArgumentParser:
