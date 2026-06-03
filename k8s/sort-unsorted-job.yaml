@@ -34,7 +34,7 @@ spec:
         - name: sort-unsorted
           image: __SORTER_IMAGE__
           imagePullPolicy: IfNotPresent
-          command: ["sh", "-lc"]
+          command: ["/scripts/run_with_rclone_failure_logging.sh", "sh", "-lc"]
           args:
             - |
               set -eu
@@ -199,6 +199,24 @@ spec:
                 secretKeyRef:
                   name: s3-credentials
                   key: S3_ENDPOINT_URL
+            - name: PERSIST_FAILURE_LOGS
+              value: "1"
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: LOG_S3_BUCKET
+              value: "__S3_BUCKET__"
+            - name: LOG_S3_PREFIX
+              value: "_logs"
+            - name: RESOURCE_TYPE
+              value: "job"
+            - name: RESOURCE_NAME
+              value: "__JOB_NAME__"
           resources:
             requests:
               cpu: "7"
@@ -212,6 +230,9 @@ spec:
             - name: cephfs-data
               mountPath: /cephfs
               readOnly: true
+            - name: scripts-volume
+              mountPath: /scripts
+              readOnly: true
       volumes:
         - name: sort-assets
           configMap:
@@ -219,3 +240,7 @@ spec:
         - name: cephfs-data
           persistentVolumeClaim:
             claimName: ihv-data-cephfs
+        - name: scripts-volume
+          configMap:
+            name: k8s-failure-logging-scripts
+            defaultMode: 493

@@ -174,8 +174,8 @@ python mcp/scripts/smoke_mcp_sse.py --base-url https://<your-hostname>
 
 For restart-CronJob validation, use `bash mcp/scripts/validate_mcp_restart_cronjob.sh`. The
 helper now persists failed restart-job and deployment-rollout triage bundles under
-`s3://ihv-cenic/_logs/job/...` or `s3://ihv-cenic/_logs/deployment/...` when the local shell
-has working AWS/S3 credentials.
+`s3://ihv-cenic/_logs/job/...`, `s3://ihv-cenic/_logs/deployment/...`, or
+`s3://ihv-cenic/_logs/statefulset/...` when the local shell has working AWS/S3 credentials.
 
 ## CephFS data plane (field upload infrastructure)
 

@@ -66,7 +66,15 @@ spec:
           containers:
             - name: safe-restart
               image: python:3.12-alpine
-              command: ["python", "-u", "-c"]
+              command:
+                [
+                  "python",
+                  "/scripts/run_with_python_failure_logging.py",
+                  "--",
+                  "python",
+                  "-u",
+                  "-c",
+                ]
               args:
                 - |
                   import json
@@ -196,17 +204,39 @@ spec:
                   wait_for_ready_pod()
                   print("Safe restart completed.")
               env:
+                - name: PERSIST_FAILURE_LOGS
+                  value: "1"
                 - name: POD_NAMESPACE
                   valueFrom:
                     fieldRef:
                       apiVersion: v1
                       fieldPath: metadata.namespace
+                - name: POD_NAME
+                  valueFrom:
+                    fieldRef:
+                      apiVersion: v1
+                      fieldPath: metadata.name
+                - name: LOG_S3_BUCKET
+                  value: "ihv-cenic"
+                - name: LOG_S3_PREFIX
+                  value: "_logs"
+                - name: RESOURCE_TYPE
+                  value: statefulset
+                - name: RESOURCE_NAME
+                  value: qdrant
                 - name: TARGET_RESOURCE_KIND
                   value: statefulsets
                 - name: TARGET_RESOURCE_NAME
                   value: qdrant
                 - name: TARGET_LABEL_SELECTOR
                   value: app=qdrant
+              envFrom:
+                - secretRef:
+                    name: s3-credentials
+              volumeMounts:
+                - name: scripts-volume
+                  mountPath: /scripts
+                  readOnly: true
               resources:
                 requests:
                   cpu: 100m
@@ -214,6 +244,11 @@ spec:
                 limits:
                   cpu: 100m
                   memory: 128Mi
+          volumes:
+            - name: scripts-volume
+              configMap:
+                name: k8s-failure-logging-scripts
+                defaultMode: 493
 ---
 apiVersion: apps/v1
 kind: StatefulSet
