@@ -127,11 +127,11 @@ spec:
                   readOnly: true
               resources:
                 requests:
-                  cpu: "100m"
-                  memory: "128Mi"
+                  cpu: "500m"
+                  memory: "512Mi"
                 limits:
-                  cpu: "120m"
-                  memory: "153Mi"
+                  cpu: "500m"
+                  memory: "512Mi"
           volumes:
             - name: scripts-volume
               configMap:

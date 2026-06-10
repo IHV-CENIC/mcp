@@ -125,11 +125,11 @@ spec:
                   readOnly: true
               resources:
                 requests:
-                  cpu: "100m"
-                  memory: "128Mi"
+                  cpu: "500m"
+                  memory: "512Mi"
                 limits:
-                  cpu: "120m"
-                  memory: "153Mi"
+                  cpu: "500m"
+                  memory: "512Mi"
           volumes:
             - name: scripts-volume
               configMap:
@@ -157,7 +157,7 @@ spec:
         kubernetes.io/arch: amd64
       containers:
         - name: ihv-mcp
-          image: joeording3/ihv-mcp-gpu:latest
+          image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-mcp-gpu:20260609-mcp-gpu-fix
           imagePullPolicy: Always
           ports:
             - name: http

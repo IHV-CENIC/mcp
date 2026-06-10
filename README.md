@@ -79,6 +79,13 @@ Build the GPU image when embedding workloads should use ONNX Runtime GPU:
 docker build -f mcp/Dockerfile.gpu -t ihv-mcp-gpu:latest .
 ```
 
+Build and push the GPU image inside Kubernetes when the deployment needs an amd64 image from
+the current repo context:
+
+```bash
+TAG=20260609-mcp-gpu-fix bash mcp/scripts/build_mcp_image_in_k8s.sh
+```
+
 Build the combined local image when you want Qdrant and the MCP server in one container:
 
 ```bash
@@ -157,6 +164,8 @@ kubectl apply -f mcp/k8s/ingress.yaml
 
 The manifests expect the image to contain `mcp/scripts/run_mcp_server.py`, so if you publish to
 your own registry update the image reference in the selected manifest before applying it.
+The live GPU deployment uses a pinned GitLab image tag rather than Docker Hub `latest` so the
+container layout matches the checked-in `mcp/Dockerfile.gpu` path expectations.
 
 ## Validate the deployment
 
