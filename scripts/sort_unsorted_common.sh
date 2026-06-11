@@ -46,16 +46,18 @@ sort_unsorted_resolve_repo_paths() {
 	SORT_UNSORTED_TEMPLATE_PATH="${SORT_UNSORTED_REPO_ROOT}/${manifest_relpath}"
 	SORT_UNSORTED_SORTER_PATH="${SORT_UNSORTED_REPO_ROOT}/scripts/ihv_sorter/sort_unsorted_media_by_block.py"
 	SORT_UNSORTED_HELPER_DIR="${SORT_UNSORTED_REPO_ROOT}/scripts/ihv_sorter"
+	SORT_UNSORTED_IHV_HELPER_DIR="${SORT_UNSORTED_REPO_ROOT}/mcp/src/ihv"
 }
 
 # sort_unsorted_validate_inputs checks that the required template file, sorter entrypoint,
-# and helper package directory all exist.
+# helper package directory, and shared ihv helper package directory all exist.
 #
 # Args:
 #   $1: Human-readable template label used in error messages.
 #   $2: Template file path.
 #   $3: Sorter entrypoint path.
 #   $4: Helper package directory path.
+#   $5: Shared ihv helper package directory path.
 #
 # Returns:
 #   0: All required sorter assets exist.
@@ -65,6 +67,7 @@ sort_unsorted_validate_inputs() {
 	local template_path="$2"
 	local sorter_path="$3"
 	local helper_dir="$4"
+	local ihv_helper_dir="$5"
 
 	if [[ ! -f "${template_path}" ]]; then
 		echo "Missing ${template_label} template: ${template_path}" >&2
@@ -78,6 +81,10 @@ sort_unsorted_validate_inputs() {
 		echo "Missing sorter helper package: ${helper_dir}" >&2
 		return 1
 	fi
+	if [[ ! -d "${ihv_helper_dir}" ]]; then
+		echo "Missing shared ihv helper package: ${ihv_helper_dir}" >&2
+		return 1
+	fi
 }
 
 # sort_unsorted_build_configmap_args populates SORT_UNSORTED_CONFIGMAP_ARGS with the
@@ -86,6 +93,7 @@ sort_unsorted_validate_inputs() {
 # Args:
 #   $1: Sorter entrypoint path.
 #   $2: Helper package directory containing Python modules to stage into the Job.
+#   $3: Shared ihv helper package directory containing Python modules to stage into the Job.
 #
 # Returns:
 #   0: ConfigMap arguments were assembled successfully.
@@ -93,6 +101,7 @@ sort_unsorted_validate_inputs() {
 sort_unsorted_build_configmap_args() {
 	local sorter_path="$1"
 	local helper_dir="$2"
+	local ihv_helper_dir="$3"
 	local helper_py
 	local base_name
 	local -a helper_py_files=()
@@ -117,6 +126,10 @@ sort_unsorted_build_configmap_args() {
 		base_name="$(basename "${helper_py}")"
 		SORT_UNSORTED_CONFIGMAP_ARGS+=("--from-file=ihv_sorter__${base_name}=${helper_py}")
 	done
+	SORT_UNSORTED_CONFIGMAP_ARGS+=(
+		--from-file="ihv____init__.py=${ihv_helper_dir}/__init__.py"
+		--from-file="ihv__subprocess_helpers.py=${ihv_helper_dir}/subprocess_helpers.py"
+	)
 }
 
 # sort_unsorted_stage_configmap creates or idempotently applies one sorter asset ConfigMap.
@@ -147,6 +160,67 @@ sort_unsorted_stage_configmap() {
 	esac
 }
 
+# sort_unsorted_patch_rendered_manifest optionally adds node-affinity exclusions to a rendered
+# sorter Job/CronJob manifest. Set SORT_UNSORTED_AVOID_NODES to a comma/space separated hostname
+# list when a manual retry needs to avoid nodes with known image-pull or S3 connectivity issues.
+# Args:
+#   $1: rendered manifest path to patch in place
+sort_unsorted_patch_rendered_manifest() {
+	local rendered_yaml="$1"
+	local avoid_nodes_raw="${SORT_UNSORTED_AVOID_NODES:-}"
+
+	if [[ -z "${avoid_nodes_raw//[[:space:],]/}" ]]; then
+		return 0
+	fi
+	sort_unsorted_require_cmd python3 || return 1
+
+	python3 - "${rendered_yaml}" "${avoid_nodes_raw}" <<'PY'
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+raw_nodes = sys.argv[2]
+nodes: list[str] = []
+for token in re.split(r"[\s,]+", raw_nodes.strip()):
+    if not token:
+        continue
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", token):
+        raise SystemExit(f"Invalid Kubernetes node hostname in SORT_UNSORTED_AVOID_NODES: {token}")
+    if token not in nodes:
+        nodes.append(token)
+
+if not nodes:
+    raise SystemExit(0)
+
+text = path.read_text(encoding="utf-8")
+pattern = re.compile(
+    r"(?m)^(?P<indent> *)nodeSelector:\n(?P=indent)  kubernetes\.io/arch: amd64\n"
+)
+match = pattern.search(text)
+if match is None:
+    raise SystemExit("Could not find sorter nodeSelector block to patch")
+
+indent = match.group("indent")
+values = "".join(f"{indent}                  - {node}\n" for node in nodes)
+affinity = (
+    f"{indent}affinity:\n"
+    f"{indent}  nodeAffinity:\n"
+    f"{indent}    requiredDuringSchedulingIgnoredDuringExecution:\n"
+    f"{indent}      nodeSelectorTerms:\n"
+    f"{indent}        - matchExpressions:\n"
+    f"{indent}            - key: kubernetes.io/hostname\n"
+    f"{indent}              operator: NotIn\n"
+    f"{indent}              values:\n"
+    f"{values}"
+)
+text = text[: match.end()] + affinity + text[match.end() :]
+path.write_text(text, encoding="utf-8")
+PY
+}
+
 # sort_unsorted_build_common_template_args populates SORT_UNSORTED_TEMPLATE_ARGS with the
 # placeholder/value pairs shared by the manual Job and nightly CronJob manifests.
 # Args:
@@ -175,24 +249,30 @@ sort_unsorted_build_common_template_args() {
 #   $2: template path
 #   $3: sorter entrypoint path
 #   $4: sorter helper directory path
-#   $5: namespace
-#   $6: ConfigMap name
-#   $7: ConfigMap staging mode (create|apply)
+#   $5: shared ihv helper directory path
+#   $6: namespace
+#   $7: ConfigMap name
+#   $8: ConfigMap staging mode (create|apply)
 sort_unsorted_prepare_manifest_assets() {
 	local template_label="$1"
 	local template_path="$2"
 	local sorter_path="$3"
 	local helper_dir="$4"
-	local namespace="$5"
-	local configmap_name="$6"
-	local configmap_mode="$7"
+	local ihv_helper_dir="$5"
+	local namespace="$6"
+	local configmap_name="$7"
+	local configmap_mode="$8"
 
 	sort_unsorted_validate_inputs \
 		"${template_label}" \
 		"${template_path}" \
 		"${sorter_path}" \
-		"${helper_dir}" || return 1
-	sort_unsorted_build_configmap_args "${sorter_path}" "${helper_dir}" || return 1
+		"${helper_dir}" \
+		"${ihv_helper_dir}" || return 1
+	sort_unsorted_build_configmap_args \
+		"${sorter_path}" \
+		"${helper_dir}" \
+		"${ihv_helper_dir}" || return 1
 	sort_unsorted_stage_configmap \
 		"${namespace}" \
 		"${configmap_name}" \
@@ -215,7 +295,10 @@ sort_unsorted_apply_rendered_manifest() {
 
 	rendered_yaml="$(mktemp)"
 	if render_placeholder_template "${template_path}" "$@" >"${rendered_yaml}"; then
-		kubectl -n "${namespace}" apply -f "${rendered_yaml}" >/dev/null || exit_code=$?
+		sort_unsorted_patch_rendered_manifest "${rendered_yaml}" || exit_code=$?
+		if [[ "${exit_code}" -eq 0 ]]; then
+			kubectl -n "${namespace}" apply -f "${rendered_yaml}" >/dev/null || exit_code=$?
+		fi
 	else
 		exit_code=$?
 	fi

@@ -80,7 +80,9 @@ docker build -f mcp/Dockerfile.gpu -t ihv-mcp-gpu:latest .
 ```
 
 Build and push the GPU image inside Kubernetes when the deployment needs an amd64 image from
-the current repo context:
+the current repo context. The helper uploads a minimal MCP build context to S3 and submits the
+rootless BuildKit Job template in [k8s/build-mcp-image.buildkit.job.yaml](k8s/build-mcp-image.buildkit.job.yaml);
+the Job writes a Docker archive locally and pushes it with retrying skopeo copy:
 
 ```bash
 TAG=20260609-mcp-gpu-fix bash mcp/scripts/build_mcp_image_in_k8s.sh
@@ -157,10 +159,14 @@ re-triggering a cross-node attach race.
 Typical CPU deployment flow:
 
 ```bash
-kubectl apply -f mcp/k8s/qdrant.yaml
-kubectl apply -f mcp/k8s/mcp.yaml
-kubectl apply -f mcp/k8s/ingress.yaml
+kubectl -n ihv-cenic apply -f mcp/k8s/qdrant.yaml
+kubectl -n ihv-cenic apply -f mcp/k8s/mcp.yaml
+kubectl -n ihv-cenic apply -f mcp/k8s/ingress.yaml
 ```
+
+The checked-in MCP/Qdrant manifests also set `metadata.namespace: ihv-cenic` on namespaced
+resources so applying them from a kubeconfig whose default namespace is `ordingj` cannot create
+a second Qdrant stack or stale MCP ingress in the wrong namespace.
 
 The manifests expect the image to contain `mcp/scripts/run_mcp_server.py`, so if you publish to
 your own registry update the image reference in the selected manifest before applying it.
@@ -234,6 +240,10 @@ includes the current unsorted file/directory tree plus added, changed, and delet
 since the previous scan. In `s3://` mode it also retains a `media_metadata` cache keyed by S3
 key plus ETag so unchanged objects can reuse previously derived capture-date metadata without a
 fresh download.
+For the legacy CephFS-backed nightly run, the sorter also fingerprints each logical set from
+the current and previous inventory. If a prior successful set record is unchanged, it is copied
+into the new text and JSON reports; new, changed, or previously failed sets are processed
+normally.
 
 The sorter pod loads block polygons from the newest `IHV*.kmz` object under `S3_KMZ_PREFIX`,
 which defaults to `IHV_UPLOAD/GIS/IHV`. If a newer KMZ export lands in S3, the pod prefers the
@@ -290,7 +300,10 @@ docker build -f mcp/Dockerfile.sort-unsorted -t ihv-sort-unsorted:latest .
 Then pass that tag through `SORTER_IMAGE` when launching the Job or installing the CronJob.
 
 The CronJob uses `schedule: "0 1 * * *"` with `timeZone: "America/Los_Angeles"`, which fires at
-01:00 Pacific local time and follows daylight-saving changes automatically.
+01:00 Pacific local time and follows daylight-saving changes automatically. The nightly Job has
+a 10-hour active deadline to match the one-shot sorter template; the June 9, 2026 run hit the
+old six-hour deadline before publishing a fresh heartbeat, leaving `_test/unsorted_media_progress.json`
+at the previous June 2, 2026 successful run.
 
 ## Ingestion and indexing
 

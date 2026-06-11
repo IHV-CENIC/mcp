@@ -15,7 +15,10 @@ set -euo pipefail
 #   S3_SECRET_NAME           Secret used for S3 build-context upload
 #   S3_CONTEXT_BUCKET        Bucket for the temporary build-context tarball
 #   S3_CONTEXT_KEY_PREFIX    S3 key prefix for the uploaded build-context tarball
-#   REGISTRY_SECRET_NAME     Registry Secret for skopeo push auth
+#   REGISTRY_SECRET_NAME     Registry Secret for BuildKit push auth
+#   BUILDKIT_IMAGE           Rootless BuildKit image
+#   SKOPEO_IMAGE             skopeo image used by the retrying push container
+#   SKIP_CONTEXT_UPLOAD      Set to 1 to reuse an existing S3 context object
 #   WAIT_FOR_COMPLETION      Set to 0 to submit the build and return immediately
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -33,9 +36,9 @@ source "${root}/splat/scripts/common_manifest_jobs.sh"
 : "${S3_CONTEXT_BUCKET:=ihv-cenic}"
 : "${S3_CONTEXT_KEY_PREFIX:=buildctx}"
 : "${REGISTRY_SECRET_NAME:=gitlab-registry-push}"
-: "${KANIKO_REGISTRY_MIRROR:=mirror.gcr.io}"
-: "${KANIKO_IMAGE_DOWNLOAD_RETRY:=3}"
+: "${BUILDKIT_IMAGE:=moby/buildkit:rootless}"
 : "${SKOPEO_IMAGE:=quay.io/skopeo/stable:v1.21.0}"
+: "${SKIP_CONTEXT_UPLOAD:=0}"
 : "${WAIT_FOR_COMPLETION:=1}"
 : "${UPLOAD_BUILDCTX_HELPER:=${root}/splat/scripts/upload_buildctx_from_archive.sh}"
 : "${WAIT_JOB_HELPER:=${root}/scripts/wait_job.sh}"
@@ -73,7 +76,7 @@ require_cmd tar
 [[ -f "${root}/${DOCKERFILE}" ]] || { echo "Missing Dockerfile: ${root}/${DOCKERFILE}" >&2; exit 2; }
 [[ -f "${root}/requirements.txt" ]] || { echo "Missing requirements.txt" >&2; exit 2; }
 [[ -d "${root}/mcp" ]] || { echo "Missing mcp directory" >&2; exit 2; }
-[[ -f "${root}/splat/k8s/jobs/build-train-image.job.yaml" ]] || { echo "Missing Kaniko Job template" >&2; exit 2; }
+[[ -f "${root}/mcp/k8s/build-mcp-image.buildkit.job.yaml" ]] || { echo "Missing BuildKit Job template" >&2; exit 2; }
 [[ -f "${UPLOAD_BUILDCTX_HELPER}" ]] || { echo "Missing upload helper: ${UPLOAD_BUILDCTX_HELPER}" >&2; exit 2; }
 
 TAG="$(sanitize_tag "${TAG}")"
@@ -97,43 +100,36 @@ find "${tmpdir}/context" -type d -name __pycache__ -prune -exec rm -rf {} +
 find "${tmpdir}/context" -type f -name '*.pyc' -delete
 tar -czf "${tmpdir}/mcp-context.tgz" -C "${tmpdir}/context" .
 
-ARCHIVE_PATH="${tmpdir}/mcp-context.tgz" \
-K8S_NAMESPACE="${K8S_NAMESPACE}" \
-S3_SECRET_NAME="${S3_SECRET_NAME}" \
-S3_CONTEXT_BUCKET="${S3_CONTEXT_BUCKET}" \
-S3_CONTEXT_KEY="${s3_context_key}" \
-bash "${UPLOAD_BUILDCTX_HELPER}"
+if [[ "${SKIP_CONTEXT_UPLOAD}" != "1" ]]; then
+	ARCHIVE_PATH="${tmpdir}/mcp-context.tgz" \
+	K8S_NAMESPACE="${K8S_NAMESPACE}" \
+	S3_SECRET_NAME="${S3_SECRET_NAME}" \
+	S3_CONTEXT_BUCKET="${S3_CONTEXT_BUCKET}" \
+	S3_CONTEXT_KEY="${s3_context_key}" \
+	bash "${UPLOAD_BUILDCTX_HELPER}"
+else
+	echo "Reusing existing S3 build context: s3://${S3_CONTEXT_BUCKET}/${s3_context_key}" >&2
+fi
 
 job_yaml="${tmpdir}/build-mcp-image.yaml"
-KANIKO_CONTEXT="/workspace" \
-IMAGE_TAR_PATH="/image-tar/${job_name}/image.tar" \
-IMAGE_TAR_VOLUME_BLOCK=$'        - name: image-tar\n          emptyDir: {}' \
-REGISTRY_SECRET_NAME="${REGISTRY_SECRET_NAME}" \
-GIT_CLONE_URL="" \
-GIT_CLONE_REF="" \
-GIT_AUTH_ENV_BLOCK="" \
-S3_SECRET_NAME="${S3_SECRET_NAME}" \
-S3_CONTEXT_BUCKET="${S3_CONTEXT_BUCKET}" \
-S3_CONTEXT_KEY="${s3_context_key}" \
-KANIKO_REGISTRY_MIRROR="${KANIKO_REGISTRY_MIRROR}" \
-KANIKO_IMAGE_DOWNLOAD_RETRY="${KANIKO_IMAGE_DOWNLOAD_RETRY}" \
-SKOPEO_IMAGE="${SKOPEO_IMAGE}" \
-GIT_SSH_ENV_BLOCK="" \
-GIT_SSH_VOLUME_BLOCK="" \
-GIT_SSH_VOLUME_MOUNT_BLOCK="" \
-KANIKO_BUILD_ARGS_BLOCK="" \
-render_kaniko_job_template \
-	"${root}/splat/k8s/jobs/build-train-image.job.yaml" \
-	"${job_name}" \
-	"${destination_image}" \
-	"${DOCKERFILE}" >"${job_yaml}"
+render_placeholder_template \
+	"${root}/mcp/k8s/build-mcp-image.buildkit.job.yaml" \
+	JOB_NAME "${job_name}" \
+	DESTINATION_IMAGE "${destination_image}" \
+	DOCKERFILE "${DOCKERFILE}" \
+	REGISTRY_SECRET_NAME "${REGISTRY_SECRET_NAME}" \
+	S3_SECRET_NAME "${S3_SECRET_NAME}" \
+	S3_CONTEXT_BUCKET "${S3_CONTEXT_BUCKET}" \
+	S3_CONTEXT_KEY "${s3_context_key}" \
+	BUILDKIT_IMAGE "${BUILDKIT_IMAGE}" \
+	SKOPEO_IMAGE "${SKOPEO_IMAGE}" >"${job_yaml}"
 
 kubectl -n "${K8S_NAMESPACE}" apply -f "${job_yaml}"
 
 if [[ "${WAIT_FOR_COMPLETION}" == "1" ]]; then
 	[[ -x "${WAIT_JOB_HELPER}" ]] || { echo "Missing wait helper: ${WAIT_JOB_HELPER}" >&2; exit 2; }
 	"${WAIT_JOB_HELPER}" "${job_name}" "${K8S_NAMESPACE}"
-	echo "Built & pushed in-cluster: ${destination_image}" >&2
+	echo "Built & pushed in-cluster with BuildKit: ${destination_image}" >&2
 else
 	echo "Submitted in-cluster MCP image build: ${job_name}" >&2
 	echo "Track it with: kubectl -n ${K8S_NAMESPACE} logs -l job-name=${job_name} --all-containers --tail=200" >&2

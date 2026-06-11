@@ -1,0 +1,161 @@
+# In-cluster rootless BuildKit Job for building the MCP image, then pushing it with skopeo.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: __JOB_NAME__
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 14400
+  template:
+    spec:
+      restartPolicy: Never
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: nvidia.com/gpu.present
+                    operator: DoesNotExist
+      initContainers:
+        - name: fetch-context
+          image: public.ecr.aws/aws-cli/aws-cli:2.15.57
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: S3_ENDPOINT_URL
+              valueFrom:
+                secretKeyRef:
+                  name: __S3_SECRET_NAME__
+                  key: S3_ENDPOINT_URL
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: __S3_SECRET_NAME__
+                  key: AWS_ACCESS_KEY_ID
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: __S3_SECRET_NAME__
+                  key: AWS_SECRET_ACCESS_KEY
+            - name: AWS_EC2_METADATA_DISABLED
+              value: "true"
+            - name: S3_CONTEXT_BUCKET
+              value: "__S3_CONTEXT_BUCKET__"
+            - name: S3_CONTEXT_KEY
+              value: "__S3_CONTEXT_KEY__"
+            - name: NVIDIA_VISIBLE_DEVICES
+              value: none
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -eu
+              endpoint_args=""
+              if [ -n "${S3_ENDPOINT_URL:-}" ]; then
+                endpoint_args="--endpoint-url ${S3_ENDPOINT_URL}"
+              fi
+              aws ${endpoint_args} s3 cp "s3://${S3_CONTEXT_BUCKET}/${S3_CONTEXT_KEY}" /src/context.tgz
+          volumeMounts:
+            - name: src
+              mountPath: /src
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "2Gi"
+            limits:
+              cpu: "200m"
+              memory: "2Gi"
+
+        - name: extract-context
+          image: alpine:3.19
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: NVIDIA_VISIBLE_DEVICES
+              value: none
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -eu
+              tar -xzf /src/context.tgz -C /src
+          volumeMounts:
+            - name: src
+              mountPath: /src
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "4Gi"
+            limits:
+              cpu: "200m"
+              memory: "4Gi"
+        - name: buildkit-build
+          image: __BUILDKIT_IMAGE__
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: BUILDKITD_FLAGS
+              value: "--oci-worker-no-process-sandbox"
+            - name: DOCKER_CONFIG
+              value: /docker-config
+            - name: NVIDIA_VISIBLE_DEVICES
+              value: none
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -eux
+              buildctl-daemonless.sh build \
+                --frontend dockerfile.v0 \
+                --local context=/workspace \
+                --local dockerfile=/workspace \
+                --opt filename=__DOCKERFILE__ \
+                --output type=docker,name=__DESTINATION_IMAGE__,dest=/image-tar/image.tar
+          securityContext:
+            seccompProfile:
+              type: Unconfined
+            appArmorProfile:
+              type: Unconfined
+          volumeMounts:
+            - name: docker-config
+              mountPath: /docker-config
+            - name: src
+              mountPath: /workspace
+            - name: image-tar
+              mountPath: /image-tar
+          resources:
+            requests:
+              cpu: "4"
+              memory: "32Gi"
+            limits:
+              cpu: "4"
+              memory: "32Gi"
+      containers:
+        - name: skopeo-push
+          image: __SKOPEO_IMAGE__
+          imagePullPolicy: IfNotPresent
+          command: ["skopeo"]
+          args:
+            - copy
+            - --debug
+            - --dest-authfile=/docker-config/config.json
+            - --retry-times=20
+            - docker-archive:/image-tar/image.tar:__DESTINATION_IMAGE__
+            - docker://__DESTINATION_IMAGE__
+          volumeMounts:
+            - name: docker-config
+              mountPath: /docker-config
+            - name: image-tar
+              mountPath: /image-tar
+          resources:
+            requests:
+              cpu: "2"
+              memory: "4Gi"
+            limits:
+              cpu: "2"
+              memory: "4Gi"
+      volumes:
+        - name: docker-config
+          secret:
+            secretName: __REGISTRY_SECRET_NAME__
+            items:
+              - key: .dockerconfigjson
+                path: config.json
+        - name: src
+          emptyDir: {}
+        - name: image-tar
+          emptyDir: {}

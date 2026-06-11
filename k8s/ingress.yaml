@@ -7,6 +7,7 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: ihv-mcp
+  namespace: ihv-cenic
   annotations:
     # Keep long-lived MCP SSE connections from being closed by HAProxy idle timeouts.
     # Different HAProxy ingress controllers support different annotation prefixes;

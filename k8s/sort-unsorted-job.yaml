@@ -45,12 +45,17 @@ spec:
               : "${AWS_ACCESS_KEY_ID:?Missing AWS_ACCESS_KEY_ID}"
               : "${AWS_SECRET_ACCESS_KEY:?Missing AWS_SECRET_ACCESS_KEY}"
 
-              mkdir -p /work/repo/scripts /work/repo/scripts/ihv_sorter /work/repo/GIS/BLOCKS /work/unsorted /work/out /work/tmp
+              mkdir -p /work/repo/ihv /work/repo/scripts /work/repo/scripts/ihv_sorter /work/repo/GIS/BLOCKS /work/unsorted /work/out /work/tmp
               cp /assets/sort_unsorted_media_by_block.py /work/repo/scripts/ihv_sorter/sort_unsorted_media_by_block.py
               for asset in /assets/ihv_sorter__*.py; do
                 [ -e "$asset" ] || continue
                 helper_name="${asset##*/ihv_sorter__}"
                 cp "$asset" "/work/repo/scripts/ihv_sorter/${helper_name}"
+              done
+              for asset in /assets/ihv__*.py; do
+                [ -e "$asset" ] || continue
+                helper_name="${asset##*/ihv__}"
+                cp "$asset" "/work/repo/ihv/${helper_name}"
               done
 
               cephfs_source_path="${CEPHFS_SOURCE_PATH:-IHV_UPLOAD/_unsorted}"
@@ -97,8 +102,13 @@ spec:
               progress_uploader_pid=""
               start_progress_uploader() {
                 (
+                  progress_sleep_pid=""
+                  trap 'kill "${progress_sleep_pid:-}" >/dev/null 2>&1 || true; exit 0' INT TERM
                   while true; do
-                    sleep "${progress_upload_interval}"
+                    sleep "${progress_upload_interval}" &
+                    progress_sleep_pid="$!"
+                    wait "${progress_sleep_pid}" || exit 0
+                    progress_sleep_pid=""
                     upload_progress_artifacts
                   done
                 ) &
@@ -107,8 +117,18 @@ spec:
 
               stop_progress_uploader() {
                 if [ -n "${progress_uploader_pid}" ]; then
-                  kill "${progress_uploader_pid}" >/dev/null 2>&1 || true
+                  for child_status in /proc/[0-9]*/status; do
+                    [ -r "${child_status}" ] || continue
+                    child_pid="${child_status%/status}"
+                    child_pid="${child_pid##*/}"
+                    child_ppid="$(awk '/^PPid:/ {print $2}' "${child_status}" 2>/dev/null || true)"
+                    if [ "${child_ppid}" = "${progress_uploader_pid}" ]; then
+                      kill "${child_pid}" >/dev/null 2>&1 || true
+                    fi
+                  done
+                  kill -TERM "${progress_uploader_pid}" >/dev/null 2>&1 || true
                   wait "${progress_uploader_pid}" >/dev/null 2>&1 || true
+                  progress_uploader_pid=""
                 fi
               }
 

@@ -7,6 +7,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: qdrant
+  namespace: ihv-cenic
 spec:
   selector:
     app: qdrant
@@ -22,11 +23,13 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: qdrant-restart
+  namespace: ihv-cenic
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: qdrant-restart
+  namespace: ihv-cenic
 rules:
   - apiGroups: ["apps"]
     resources: ["statefulsets"]
@@ -39,6 +42,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: qdrant-restart
+  namespace: ihv-cenic
 subjects:
   - kind: ServiceAccount
     name: qdrant-restart
@@ -51,6 +55,7 @@ apiVersion: batch/v1
 kind: CronJob
 metadata:
   name: qdrant-restart
+  namespace: ihv-cenic
 spec:
   schedule: "0 2 */2 * *"
   startingDeadlineSeconds: 3600
@@ -254,6 +259,7 @@ apiVersion: apps/v1
 kind: StatefulSet
 metadata:
   name: qdrant
+  namespace: ihv-cenic
 spec:
   serviceName: qdrant-headless
   replicas: 1
@@ -315,6 +321,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: qdrant-headless
+  namespace: ihv-cenic
 spec:
   clusterIP: None
   selector:
