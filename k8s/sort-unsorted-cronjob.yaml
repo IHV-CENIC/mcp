@@ -60,7 +60,7 @@ spec:
                   : "${AWS_ACCESS_KEY_ID:?Missing AWS_ACCESS_KEY_ID}"
                   : "${AWS_SECRET_ACCESS_KEY:?Missing AWS_SECRET_ACCESS_KEY}"
 
-                  mkdir -p /work/repo/ihv /work/repo/scripts /work/repo/scripts/ihv_sorter /work/repo/GIS/BLOCKS /work/unsorted /work/out /work/tmp
+                  mkdir -p /work/repo/ihv /work/repo/scripts /work/repo/scripts/ihv_sorter /work/repo/GIS/scripts /work/repo/GIS/BLOCKS /work/unsorted /work/out /work/tmp
                   cp /assets/sort_unsorted_media_by_block.py /work/repo/scripts/ihv_sorter/sort_unsorted_media_by_block.py
                   for asset in /assets/ihv_sorter__*.py; do
                     [ -e "$asset" ] || continue
@@ -71,6 +71,11 @@ spec:
                     [ -e "$asset" ] || continue
                     helper_name="${asset##*/ihv__}"
                     cp "$asset" "/work/repo/ihv/${helper_name}"
+                  done
+                  for asset in /assets/GIS_scripts__*.py; do
+                    [ -e "$asset" ] || continue
+                    helper_name="${asset##*/GIS_scripts__}"
+                    cp "$asset" "/work/repo/GIS/scripts/${helper_name}"
                   done
 
                   cephfs_source_path="${CEPHFS_SOURCE_PATH:-IHV_UPLOAD/_unsorted}"

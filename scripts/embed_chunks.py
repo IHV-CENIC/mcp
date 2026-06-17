@@ -57,7 +57,7 @@ def main() -> int:
     count = 0
     with out_path.open("w", encoding="utf-8") as out:
         for i in range(0, len(records), args.batch_size):
-            batch = records[i:i + args.batch_size]
+            batch = records[i : i + args.batch_size]
             texts = [r["text"] for r in batch]
             vectors = embed_texts(texts, model_name=args.model)
 

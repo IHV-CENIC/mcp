@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Build and push an MCP server image inside Kubernetes from a minimal repo context.
+# Build and push an MCP-family image inside Kubernetes from a minimal repo context.
 #
 # Usage:
 #   TAG=20260609-mcp-gpu bash mcp/scripts/build_mcp_image_in_k8s.sh
+#
+# Sorter runtime image example:
+#   IMAGE_NAME=ihv-sort-unsorted TAG=20260616-rclone2 \
+#     DOCKERFILE=mcp/Dockerfile.sort-unsorted bash mcp/scripts/build_mcp_image_in_k8s.sh
 #
 # Optional environment:
 #   K8S_NAMESPACE            Namespace for upload/build Jobs (default: ihv-cenic)
@@ -94,6 +98,8 @@ cp "${root}/requirements.txt" "${tmpdir}/context/requirements.txt"
 mkdir -p "${tmpdir}/context/mcp"
 cp "${root}/mcp/Dockerfile" "${tmpdir}/context/mcp/Dockerfile"
 cp "${root}/mcp/Dockerfile.gpu" "${tmpdir}/context/mcp/Dockerfile.gpu"
+mkdir -p "${tmpdir}/context/$(dirname "${DOCKERFILE}")"
+cp "${root}/${DOCKERFILE}" "${tmpdir}/context/${DOCKERFILE}"
 cp -R "${root}/mcp/src" "${tmpdir}/context/mcp/src"
 cp -R "${root}/mcp/scripts" "${tmpdir}/context/mcp/scripts"
 find "${tmpdir}/context" -type d -name __pycache__ -prune -exec rm -rf {} +

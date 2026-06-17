@@ -81,8 +81,9 @@ docker build -f mcp/Dockerfile.gpu -t ihv-mcp-gpu:latest .
 
 Build and push the GPU image inside Kubernetes when the deployment needs an amd64 image from
 the current repo context. The helper uploads a minimal MCP build context to S3 and submits the
-rootless BuildKit Job template in [k8s/build-mcp-image.buildkit.job.yaml](k8s/build-mcp-image.buildkit.job.yaml);
-the Job writes a Docker archive locally and pushes it with retrying skopeo copy:
+rootless BuildKit Job template in
+[k8s/build-mcp-image.buildkit.job.yaml](k8s/build-mcp-image.buildkit.job.yaml); the Job writes
+a Docker archive locally and pushes it with retrying skopeo copy:
 
 ```bash
 TAG=20260609-mcp-gpu-fix bash mcp/scripts/build_mcp_image_in_k8s.sh
@@ -169,8 +170,8 @@ resources so applying them from a kubeconfig whose default namespace is `ordingj
 a second Qdrant stack or stale MCP ingress in the wrong namespace.
 
 The manifests expect the image to contain `mcp/scripts/run_mcp_server.py`, so if you publish to
-your own registry update the image reference in the selected manifest before applying it.
-The live GPU deployment uses a pinned GitLab image tag rather than Docker Hub `latest` so the
+your own registry update the image reference in the selected manifest before applying it. The
+live GPU deployment uses a pinned GitLab image tag rather than Docker Hub `latest` so the
 container layout matches the checked-in `mcp/Dockerfile.gpu` path expectations.
 
 ## Validate the deployment
@@ -239,11 +240,10 @@ sorter for diffing, and then uploads the refreshed snapshot after the run. The J
 includes the current unsorted file/directory tree plus added, changed, and deleted entries
 since the previous scan. In `s3://` mode it also retains a `media_metadata` cache keyed by S3
 key plus ETag so unchanged objects can reuse previously derived capture-date metadata without a
-fresh download.
-For the legacy CephFS-backed nightly run, the sorter also fingerprints each logical set from
-the current and previous inventory. If a prior successful set record is unchanged, it is copied
-into the new text and JSON reports; new, changed, or previously failed sets are processed
-normally.
+fresh download. For the legacy CephFS-backed nightly run, the sorter also fingerprints each
+logical set from the current and previous inventory. If a prior successful set record is
+unchanged, it is copied into the new text and JSON reports; new, changed, or previously failed
+sets are processed normally.
 
 The sorter pod loads block polygons from the newest `IHV*.kmz` object under `S3_KMZ_PREFIX`,
 which defaults to `IHV_UPLOAD/GIS/IHV`. If a newer KMZ export lands in S3, the pod prefers the
@@ -297,13 +297,55 @@ installs a current `Image::ExifTool` via CPAN, so build it with a tag your clust
 docker build -f mcp/Dockerfile.sort-unsorted -t ihv-sort-unsorted:latest .
 ```
 
-Then pass that tag through `SORTER_IMAGE` when launching the Job or installing the CronJob.
+For the GitLab registry image used by the live cluster, prefer the in-cluster BuildKit/skopeo
+build path so the image is built as `linux/amd64` with the same push Secret used by the other
+cluster images:
+
+```bash
+IMAGE_NAME=ihv-sort-unsorted \
+TAG=20260616-rclone2 \
+DOCKERFILE=mcp/Dockerfile.sort-unsorted \
+bash mcp/scripts/build_mcp_image_in_k8s.sh
+```
+
+Then pass the pushed tag through `SORTER_IMAGE` when launching the Job or installing the
+CronJob. Before rolling out any GitLab tag, verify that the registry has a pullable manifest:
+
+```bash
+./.venv/bin/python scripts/dev/gitlab_registry_v2_probe.py \
+  --registry-repo ihv-cenic1/ihv/ihv-sort-unsorted \
+  --tag <tag> \
+  --layer-limit 0
+```
+
+Do not use `gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-sort-unsorted:20260602-rclone1`
+as an authoritative sorter image. Registry tag-list metadata still lists `20260417-rebuild1`
+and `20260602-rclone1` under the `ihv-sort-unsorted` repository, but the tag-detail endpoint,
+Docker registry v2 manifest endpoint, and the last observed cached digest all return `404`.
+That pattern means the tag metadata is stale or the underlying manifest was deleted or garbage
+collected; it is not a registry-auth failure, because the same push Secret can fetch current
+manifests for `ihv-map-dagster` and `ihv-mcp-gpu`.
+
+As of June 16, 2026, the live `ihv-sort-unsorted-nightly` CronJob is configured with
+`imagePullPolicy: IfNotPresent` and
+`gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-sort-unsorted:20260616-rclone2`. That tag
+was built and pushed in-cluster as `build-ihv-sort-unsorted-20260616-rclone2-160252`, verified
+with the registry v2 probe, and smoke-tested with `imagePullPolicy: Always` on
+`nautilusg01.sci.cwru.edu`; the smoke pod pulled digest
+`sha256:95b19712500192834e49289f33fca63b097ddf11ff7d6fd6dab3ec08288bbbf8` and confirmed
+`python`, `aws`, `rclone`, `exiftool`, and the `/scripts/run_with_rclone_failure_logging.sh`
+wrapper.
+
+The June 16, 2026 manual full run `ihv-sort-unsorted-manual-20260616-rclone2-gis1` completed on
+`k8s-haosu-22.sdsc.optiputer.net` from the same image digest, processed 324 sets, reused 324
+unchanged set records from the previous report, and uploaded `_test/SORTED_2026-06-16.txt`,
+`_test/unsorted_media_report.json`, and `_test/unsorted_media_progress.json`.
 
 The CronJob uses `schedule: "0 1 * * *"` with `timeZone: "America/Los_Angeles"`, which fires at
 01:00 Pacific local time and follows daylight-saving changes automatically. The nightly Job has
 a 10-hour active deadline to match the one-shot sorter template; the June 9, 2026 run hit the
-old six-hour deadline before publishing a fresh heartbeat, leaving `_test/unsorted_media_progress.json`
-at the previous June 2, 2026 successful run.
+old six-hour deadline before publishing a fresh heartbeat, leaving
+`_test/unsorted_media_progress.json` at the previous June 2, 2026 successful run.
 
 ## Ingestion and indexing
 

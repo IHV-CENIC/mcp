@@ -354,7 +354,7 @@ def upsert_embedded_chunks(
         return current_state
 
     for offset in range(0, len(chunks), batch_size):
-        batch_chunks = chunks[offset: offset + batch_size]
+        batch_chunks = chunks[offset : offset + batch_size]
         batch_vectors = embedder.embed([chunk.text for chunk in batch_chunks])
 
         points: list[PointStruct] = []

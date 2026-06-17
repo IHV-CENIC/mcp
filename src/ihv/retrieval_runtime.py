@@ -178,40 +178,6 @@ class RetrievalRuntime:
             deduped.append((combined_score, item))
         return deduped
 
-    def _query_points_with_fallback(
-        self,
-        *,
-        query_vector: list[float],
-        query_filter: Filter | None,
-        limit: int,
-    ) -> Any | None:
-        """Query Qdrant once with the preferred filter and then without it on failure.
-
-        Args:
-            query_vector: Dense embedding for the search query.
-            query_filter: Preferred Qdrant filter for the first query attempt.
-            limit: Maximum number of points to request.
-
-        Returns:
-            The first successful Qdrant query response, or `None` when both the
-            filtered and unfiltered attempts fail.
-        """
-        query_filters = (query_filter, None) if query_filter is not None else (None,)
-        for current_filter in query_filters:
-            query_kwargs: dict[str, Any] = {
-                "collection_name": self.config.collection,
-                "query": query_vector,
-                "limit": limit,
-                "with_payload": True,
-            }
-            if current_filter is not None:
-                query_kwargs["query_filter"] = current_filter
-            try:
-                return self.qdrant.query_points(**query_kwargs)
-            except Exception:
-                continue
-        return None
-
     def _combine_candidate_scores(
         self,
         candidates: dict[str, RetrievalSearchCandidate],
@@ -270,12 +236,18 @@ class RetrievalRuntime:
             hierarchical_use_child_filter=self.config.hierarchical_use_child_filter,
         )
 
-        response = self._query_points_with_fallback(
-            query_vector=query_vector,
-            query_filter=query_filter,
-            limit=limit,
-        )
-        if response is None:
+        query_kwargs: dict[str, Any] = {
+            "collection_name": self.config.collection,
+            "query": query_vector,
+            "limit": limit,
+            "with_payload": True,
+        }
+        if query_filter is not None:
+            query_kwargs["query_filter"] = query_filter
+
+        try:
+            response = self.qdrant.query_points(**query_kwargs)
+        except Exception:
             return []
 
         candidates: dict[str, RetrievalSearchCandidate] = {}

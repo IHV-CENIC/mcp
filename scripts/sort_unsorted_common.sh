@@ -47,10 +47,12 @@ sort_unsorted_resolve_repo_paths() {
 	SORT_UNSORTED_SORTER_PATH="${SORT_UNSORTED_REPO_ROOT}/scripts/ihv_sorter/sort_unsorted_media_by_block.py"
 	SORT_UNSORTED_HELPER_DIR="${SORT_UNSORTED_REPO_ROOT}/scripts/ihv_sorter"
 	SORT_UNSORTED_IHV_HELPER_DIR="${SORT_UNSORTED_REPO_ROOT}/mcp/src/ihv"
+	SORT_UNSORTED_GIS_HELPER_DIR="${SORT_UNSORTED_REPO_ROOT}/GIS/scripts"
 }
 
 # sort_unsorted_validate_inputs checks that the required template file, sorter entrypoint,
-# helper package directory, and shared ihv helper package directory all exist.
+# helper package directory, shared ihv helper package directory, and GIS helper package
+# directory all exist.
 #
 # Args:
 #   $1: Human-readable template label used in error messages.
@@ -58,6 +60,7 @@ sort_unsorted_resolve_repo_paths() {
 #   $3: Sorter entrypoint path.
 #   $4: Helper package directory path.
 #   $5: Shared ihv helper package directory path.
+#   $6: Shared GIS helper package directory path.
 #
 # Returns:
 #   0: All required sorter assets exist.
@@ -68,6 +71,7 @@ sort_unsorted_validate_inputs() {
 	local sorter_path="$3"
 	local helper_dir="$4"
 	local ihv_helper_dir="$5"
+	local gis_helper_dir="$6"
 
 	if [[ ! -f "${template_path}" ]]; then
 		echo "Missing ${template_label} template: ${template_path}" >&2
@@ -85,6 +89,18 @@ sort_unsorted_validate_inputs() {
 		echo "Missing shared ihv helper package: ${ihv_helper_dir}" >&2
 		return 1
 	fi
+	if [[ ! -d "${gis_helper_dir}" ]]; then
+		echo "Missing shared GIS helper package: ${gis_helper_dir}" >&2
+		return 1
+	fi
+	if [[ ! -f "${gis_helper_dir}/coordinate_parsing.py" ]]; then
+		echo "Missing shared GIS coordinate parser: ${gis_helper_dir}/coordinate_parsing.py" >&2
+		return 1
+	fi
+	if [[ ! -f "${gis_helper_dir}/text_normalization.py" ]]; then
+		echo "Missing shared GIS text normalizer: ${gis_helper_dir}/text_normalization.py" >&2
+		return 1
+	fi
 }
 
 # sort_unsorted_build_configmap_args populates SORT_UNSORTED_CONFIGMAP_ARGS with the
@@ -94,6 +110,7 @@ sort_unsorted_validate_inputs() {
 #   $1: Sorter entrypoint path.
 #   $2: Helper package directory containing Python modules to stage into the Job.
 #   $3: Shared ihv helper package directory containing Python modules to stage into the Job.
+#   $4: Shared GIS helper package directory containing Python modules to stage into the Job.
 #
 # Returns:
 #   0: ConfigMap arguments were assembled successfully.
@@ -102,6 +119,7 @@ sort_unsorted_build_configmap_args() {
 	local sorter_path="$1"
 	local helper_dir="$2"
 	local ihv_helper_dir="$3"
+	local gis_helper_dir="$4"
 	local helper_py
 	local base_name
 	local -a helper_py_files=()
@@ -129,6 +147,8 @@ sort_unsorted_build_configmap_args() {
 	SORT_UNSORTED_CONFIGMAP_ARGS+=(
 		--from-file="ihv____init__.py=${ihv_helper_dir}/__init__.py"
 		--from-file="ihv__subprocess_helpers.py=${ihv_helper_dir}/subprocess_helpers.py"
+		--from-file="GIS_scripts__coordinate_parsing.py=${gis_helper_dir}/coordinate_parsing.py"
+		--from-file="GIS_scripts__text_normalization.py=${gis_helper_dir}/text_normalization.py"
 	)
 }
 
@@ -149,9 +169,15 @@ sort_unsorted_stage_configmap() {
 			kubectl -n "${namespace}" create configmap "${configmap_name}" "$@" >/dev/null
 			;;
 		apply)
+			local rendered_configmap
+			rendered_configmap="$(mktemp)"
 			kubectl -n "${namespace}" create configmap "${configmap_name}" \
 				"$@" \
-				--dry-run=client -o yaml | kubectl apply -f - >/dev/null
+				--dry-run=client -o yaml >"${rendered_configmap}"
+			if ! kubectl -n "${namespace}" replace -f "${rendered_configmap}" >/dev/null 2>&1; then
+				kubectl -n "${namespace}" create -f "${rendered_configmap}" >/dev/null
+			fi
+			rm -f "${rendered_configmap}"
 			;;
 		*)
 			echo "Unsupported sorter ConfigMap staging mode: ${mode}" >&2
@@ -250,29 +276,33 @@ sort_unsorted_build_common_template_args() {
 #   $3: sorter entrypoint path
 #   $4: sorter helper directory path
 #   $5: shared ihv helper directory path
-#   $6: namespace
-#   $7: ConfigMap name
-#   $8: ConfigMap staging mode (create|apply)
+#   $6: shared GIS helper directory path
+#   $7: namespace
+#   $8: ConfigMap name
+#   $9: ConfigMap staging mode (create|apply)
 sort_unsorted_prepare_manifest_assets() {
 	local template_label="$1"
 	local template_path="$2"
 	local sorter_path="$3"
 	local helper_dir="$4"
 	local ihv_helper_dir="$5"
-	local namespace="$6"
-	local configmap_name="$7"
-	local configmap_mode="$8"
+	local gis_helper_dir="$6"
+	local namespace="$7"
+	local configmap_name="$8"
+	local configmap_mode="$9"
 
 	sort_unsorted_validate_inputs \
 		"${template_label}" \
 		"${template_path}" \
 		"${sorter_path}" \
 		"${helper_dir}" \
-		"${ihv_helper_dir}" || return 1
+		"${ihv_helper_dir}" \
+		"${gis_helper_dir}" || return 1
 	sort_unsorted_build_configmap_args \
 		"${sorter_path}" \
 		"${helper_dir}" \
-		"${ihv_helper_dir}" || return 1
+		"${ihv_helper_dir}" \
+		"${gis_helper_dir}" || return 1
 	sort_unsorted_stage_configmap \
 		"${namespace}" \
 		"${configmap_name}" \
