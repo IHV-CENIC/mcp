@@ -2,45 +2,23 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 from ihv import indexing_runtime
 from ihv.file_discovery import iter_files_by_extensions
 from ihv.indexing_state import make_index_config_builder
 
+PathDiscoverer = Callable[..., Iterable[Path]]
 
-def run_typed_indexer_entrypoint(
-    *,
-    root_dir: Path,
-    extensions: list[str] | None,
-    default_extensions: list[str],
-    state_path: Path,
-    qdrant_url: str,
-    collection: str,
-    embedding_model: str,
-    recreate_collection: bool,
-    force_reindex: bool,
-    max_files: int | None,
-    chunk_schema_version: int,
-    extra_config_fields: dict[str, object] | None = None,
-    include_extensions_in_config: bool = True,
-    discover_paths: Callable[..., Iterable[Path]] = iter_files_by_extensions,
-    process_path: Callable[
-        [indexing_runtime.IndexingRunContext, Path, str, str],
-        indexing_runtime.IndexingPathResult,
-    ],
-) -> dict[str, object]:
-    """Discover matching files and run one typed discovery-driven indexer.
 
-    This helper centralizes the common entrypoint flow used by the typed image, video, code,
-    and paper indexers: resolve the effective extension list, build the persisted runtime
-    configuration, discover candidate source paths, and then hand the resulting sequence to the
-    shared indexing loop.
+@dataclass(frozen=True)
+class TypedIndexerEntrypointRequest:
+    """Configuration bundle for one discovery-driven typed indexer run.
 
     Args:
         root_dir: Directory that will be searched for indexable artifacts.
-        extensions: Optional explicit extension override list.
         default_extensions: Default extension list when no override is supplied.
         state_path: Path to the persisted indexer state file.
         qdrant_url: Qdrant base URL.
@@ -50,37 +28,81 @@ def run_typed_indexer_entrypoint(
         force_reindex: Whether to skip unchanged-file checks.
         max_files: Optional limit on the number of discovered files to process.
         chunk_schema_version: Schema version recorded in the persisted index config.
+        process_path: Per-path indexing implementation for the typed entrypoint.
+        extensions: Optional explicit extension override list.
         extra_config_fields: Additional config fields to persist for the typed entrypoint.
         include_extensions_in_config: Whether resolved file extensions belong in config.
         discover_paths: Discovery helper used to enumerate source files.
-        process_path: Per-path indexing implementation for the typed entrypoint.
+    """
+
+    root_dir: Path
+    default_extensions: Sequence[str]
+    state_path: Path
+    qdrant_url: str
+    collection: str
+    embedding_model: str
+    recreate_collection: bool
+    force_reindex: bool
+    max_files: int | None
+    chunk_schema_version: int
+    process_path: indexing_runtime.IndexingPathProcessor
+    extensions: Sequence[str] | None = None
+    extra_config_fields: Mapping[str, object] | None = None
+    include_extensions_in_config: bool = True
+    discover_paths: PathDiscoverer = iter_files_by_extensions
+
+
+def run_typed_indexer_entrypoint(
+    request: TypedIndexerEntrypointRequest,
+) -> dict[str, object]:
+    """Discover matching files and run one typed discovery-driven indexer.
+
+    This helper centralizes the common entrypoint flow used by the typed image, video, code,
+    and paper indexers: resolve the effective extension list, build the persisted runtime
+    configuration, discover candidate source paths, and then hand the resulting sequence to the
+    shared indexing loop.
+
+    Args:
+        request: Typed request object describing discovery, config, and per-path processing.
 
     Returns:
         The standard indexing result payload from :func:`ihv.indexing_runtime.run_indexer`,
         including processed/skipped/failed counts and collection/state metadata.
     """
-    file_extensions = list(extensions) if extensions is not None else list(default_extensions)
-    build_current_config = make_index_config_builder(
-        chunk_schema_version=chunk_schema_version,
-        embedding_model=embedding_model,
-        extra_fields=extra_config_fields,
-        include_extensions=include_extensions_in_config,
+    file_extensions = (
+        list(request.extensions)
+        if request.extensions is not None
+        else list(request.default_extensions)
     )
-    paths: Iterable[Path] = discover_paths(root_dir, extensions=file_extensions)
+    build_current_config = make_index_config_builder(
+        chunk_schema_version=request.chunk_schema_version,
+        embedding_model=request.embedding_model,
+        extra_fields=(
+            dict(request.extra_config_fields) if request.extra_config_fields else None
+        ),
+        include_extensions=request.include_extensions_in_config,
+    )
+    paths: Iterable[Path] = request.discover_paths(
+        request.root_dir,
+        extensions=file_extensions,
+    )
     return indexing_runtime.run_indexer(
-        state_path=state_path,
-        current_config=build_current_config(file_extensions),
-        qdrant_url=qdrant_url,
-        collection=collection,
-        embedding_model=embedding_model,
-        recreate_collection=recreate_collection,
-        paths=paths,
-        force_reindex=force_reindex,
-        max_files=max_files,
-        process_path=process_path,
+        indexing_runtime.IndexingRunRequest(
+            state_path=request.state_path,
+            current_config=build_current_config(file_extensions),
+            qdrant_url=request.qdrant_url,
+            collection=request.collection,
+            embedding_model=request.embedding_model,
+            recreate_collection=request.recreate_collection,
+            paths=paths,
+            force_reindex=request.force_reindex,
+            max_files=request.max_files,
+            process_path=request.process_path,
+        )
     )
 
 
 __all__ = [
+    "TypedIndexerEntrypointRequest",
     "run_typed_indexer_entrypoint",
 ]

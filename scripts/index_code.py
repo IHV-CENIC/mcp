@@ -15,29 +15,35 @@ from __future__ import annotations
 import argparse
 from typing import Any
 
-from indexer_cli_framework import (  # noqa: E402
-    REPO_ROOT,
+from mcp_script_bootstrap import REPO_ROOT, ensure_mcp_src_on_path
+
+ensure_mcp_src_on_path()
+
+from ihv.code_indexer import index_code_files  # noqa: E402
+from ihv.indexer_cli_parser import (  # noqa: E402
+    IndexerCommandParserSpec,
     build_indexer_command_parser,
     positive_int_or_none,
-    run_indexer_cli,
 )
-from ihv.code_indexer import index_code_files  # noqa: E402
+from ihv.indexer_cli_runner import IndexerCliRunSpec, run_indexer_cli  # noqa: E402
 
 
 def _build_parser() -> argparse.ArgumentParser:
     """Build the CLI parser for the code indexing command."""
     return build_indexer_command_parser(
-        "Index code files into Qdrant",
-        path_flag="--repo-root",
-        path_help="Root directory of the repository to index",
-        path_default=REPO_ROOT,
-        collection_default="ihv_code",
-        embedding_model_default="BAAI/bge-small-en-v1.5",
-        state_flag="--state-path",
-        state_default=REPO_ROOT / "data" / "code_index_state.json",
-        state_help="Path to state file tracking indexed files",
-        extensions_default=[".py"],
-        extensions_help="File extensions to index (default: .py)",
+        IndexerCommandParserSpec(
+            description="Index code files into Qdrant",
+            path_flag="--repo-root",
+            path_help="Root directory of the repository to index",
+            path_default=REPO_ROOT,
+            collection_default="ihv_code",
+            embedding_model_default="BAAI/bge-small-en-v1.5",
+            state_flag="--state-path",
+            state_default=REPO_ROOT / "data" / "code_index_state.json",
+            state_help="Path to state file tracking indexed files",
+            extensions_default=(".py",),
+            extensions_help="File extensions to index (default: .py)",
+        )
     )
 
 
@@ -59,10 +65,12 @@ def _run_indexer(args: Any) -> dict[str, object]:
 def main() -> int:
     """CLI entrypoint: index repository code files into Qdrant."""
     return run_indexer_cli(
-        parser=_build_parser(),
-        run_indexer=_run_indexer,
-        summary_style="multiline",
-        summary_label="Indexing complete",
+        IndexerCliRunSpec(
+            parser=_build_parser(),
+            run_indexer=_run_indexer,
+            summary_style="multiline",
+            summary_label="Indexing complete",
+        )
     )
 
 

@@ -9,8 +9,11 @@ from ihv.artifact_chunking import chunk_code_symbols
 from ihv.chunk_models import CodeSymbolRecord
 from ihv.code_extract import extract_code_metadata, extract_python_symbols
 from ihv.file_discovery import iter_files_by_extensions
-from ihv.indexer_entrypoint_helpers import run_typed_indexer_entrypoint
-from ihv.qdrant_helpers import build_code_payload_factory
+from ihv.indexer_entrypoint_helpers import (
+    TypedIndexerEntrypointRequest,
+    run_typed_indexer_entrypoint,
+)
+from ihv.qdrant_payloads import build_code_payload_factory
 
 
 def index_code_files(
@@ -79,27 +82,31 @@ def index_code_files(
             chunk_id_kind="code",
         )
         result, _ = indexing_runtime.upsert_processed_chunks(
-            context,
-            collection=collection,
-            chunks=chunks,
-            build_payload=build_code_payload_factory(),
+            indexing_runtime.ProcessedChunkUpsertRequest(
+                context=context,
+                collection=collection,
+                chunks=chunks,
+                build_payload=build_code_payload_factory(),
+            )
         )
         return result
 
     return run_typed_indexer_entrypoint(
-        root_dir=repo_root,
-        extensions=extensions,
-        default_extensions=[".py"],
-        state_path=state_path,
-        qdrant_url=qdrant_url,
-        collection=collection,
-        embedding_model=embedding_model,
-        recreate_collection=recreate_collection,
-        force_reindex=force_reindex,
-        max_files=max_files,
-        chunk_schema_version=3,
-        discover_paths=iter_files_by_extensions,
-        process_path=_index_code_path,
+        TypedIndexerEntrypointRequest(
+            root_dir=repo_root,
+            extensions=extensions,
+            default_extensions=[".py"],
+            state_path=state_path,
+            qdrant_url=qdrant_url,
+            collection=collection,
+            embedding_model=embedding_model,
+            recreate_collection=recreate_collection,
+            force_reindex=force_reindex,
+            max_files=max_files,
+            chunk_schema_version=3,
+            discover_paths=iter_files_by_extensions,
+            process_path=_index_code_path,
+        )
     )
 
 

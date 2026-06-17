@@ -55,6 +55,105 @@ class IndexingPathResult:
     extra_fields: dict[str, object] | None = None
 
 
+IndexingPathProcessor = Callable[
+    [IndexingRunContext, Path, str, str],
+    IndexingPathResult,
+]
+IndexingLoopPathProcessor = Callable[[Path, str, str], IndexingPathResult]
+
+
+@dataclass(frozen=True)
+class IndexingContextRequest:
+    """Configuration bundle for shared indexing context setup.
+
+    Attributes:
+        state_path: JSON state file used to persist indexing progress.
+        current_config: Current config snapshot for change detection.
+        qdrant_url: Base URL for the target Qdrant instance.
+        collection: Qdrant collection used for upsert operations.
+        embedding_model: Embedding model identifier for text encoding.
+        recreate_collection: Whether to recreate the Qdrant collection before indexing.
+    """
+
+    state_path: Path
+    current_config: dict[str, Any]
+    qdrant_url: str
+    collection: str
+    embedding_model: str
+    recreate_collection: bool
+
+
+@dataclass(frozen=True)
+class IndexingRunRequest:
+    """Configuration bundle for one full shared indexing runtime invocation.
+
+    Attributes:
+        state_path: JSON state file used to persist indexing progress.
+        current_config: Current config snapshot for change detection.
+        qdrant_url: Base URL for the target Qdrant instance.
+        collection: Qdrant collection used for upsert operations.
+        embedding_model: Embedding model identifier for text encoding.
+        recreate_collection: Whether to recreate the Qdrant collection before indexing.
+        paths: Source paths discovered for the current run.
+        force_reindex: Whether unchanged files should still be reprocessed.
+        max_files: Optional limit on processed plus skipped paths.
+        process_path: Callback that indexes one path using the prepared run context.
+    """
+
+    state_path: Path
+    current_config: dict[str, Any]
+    qdrant_url: str
+    collection: str
+    embedding_model: str
+    recreate_collection: bool
+    paths: Iterable[Path]
+    force_reindex: bool
+    max_files: int | None
+    process_path: IndexingPathProcessor
+
+
+@dataclass(frozen=True)
+class IndexingLoopRequest:
+    """Configuration bundle for one shared per-file indexing loop.
+
+    Attributes:
+        context: Shared indexing runtime context.
+        paths: Source paths discovered for the current run.
+        force_reindex: Whether unchanged files should still be reprocessed.
+        max_files: Optional limit on processed plus skipped paths.
+        process_path: Per-path callback that performs extraction and indexing.
+    """
+
+    context: IndexingRunContext
+    paths: Iterable[Path]
+    force_reindex: bool
+    max_files: int | None
+    process_path: IndexingLoopPathProcessor
+
+
+@dataclass(frozen=True)
+class ProcessedChunkUpsertRequest:
+    """Configuration bundle for one processed chunk upsert operation.
+
+    Attributes:
+        context: Shared indexing runtime context.
+        collection: Qdrant collection to receive the chunks.
+        chunks: Generated chunks for the current source path.
+        build_payload: Callback that converts a chunk into a Qdrant payload.
+        doc_id: Optional explicit document identifier for the result.
+        extra_fields: Optional extra fields persisted to the state file.
+        upsert_state: Existing batched upsert state reused across files.
+    """
+
+    context: IndexingRunContext
+    collection: str
+    chunks: Sequence[Any]
+    build_payload: Callable[[Any], dict[str, object]]
+    doc_id: str | None = None
+    extra_fields: dict[str, object] | None = None
+    upsert_state: qdrant_helpers.QdrantUpsertState | None = None
+
+
 def build_processed_result(
     *,
     chunks: Sequence[Any],
@@ -109,99 +208,75 @@ def build_skipped_result(
 
 
 def upsert_processed_chunks(
-    context: IndexingRunContext,
-    *,
-    collection: str,
-    chunks: Sequence[Any],
-    build_payload: Callable[[Any], dict[str, object]],
-    doc_id: str | None = None,
-    extra_fields: dict[str, object] | None = None,
-    upsert_state: qdrant_helpers.QdrantUpsertState | None = None,
+    request: ProcessedChunkUpsertRequest,
 ) -> tuple[IndexingPathResult, qdrant_helpers.QdrantUpsertState | None]:
     """Build one processed result and upsert the chunk set when it is non-empty.
 
     Args:
-        context: Shared indexing runtime context.
-        collection: Qdrant collection to receive the chunks.
-        chunks: Generated chunks for the current source path.
-        build_payload: Callback that converts a chunk into a Qdrant payload.
-        doc_id: Optional explicit document identifier for the result.
-        extra_fields: Optional extra fields persisted to the state file.
-        upsert_state: Existing batched upsert state reused across files.
+        request: Typed processed-chunk upsert configuration for one source path.
 
     Returns:
         The processed-path result plus the updated Qdrant upsert state.
     """
     result = build_processed_result(
-        chunks=chunks,
-        doc_id=doc_id,
-        extra_fields=extra_fields,
+        chunks=request.chunks,
+        doc_id=request.doc_id,
+        extra_fields=request.extra_fields,
     )
-    if not chunks or result.doc_id is None:
-        return result, upsert_state
+    if not request.chunks or result.doc_id is None:
+        return result, request.upsert_state
 
     next_state = qdrant_helpers.upsert_embedded_chunks(
-        client=context.client,
-        collection=collection,
-        chunks=chunks,
-        embedder=context.embedder,
-        batch_size=context.embedding_batch_size,
-        build_payload=build_payload,
-        doc_id=result.doc_id,
-        state=upsert_state,
+        qdrant_helpers.QdrantEmbeddedUpsertRequest(
+            client=request.context.client,
+            collection=request.collection,
+            chunks=request.chunks,
+            embedder=request.context.embedder,
+            batch_size=request.context.embedding_batch_size,
+            build_payload=request.build_payload,
+            doc_id=result.doc_id,
+            state=request.upsert_state,
+        )
     )
     return result, next_state
 
 
-def build_indexing_context(
-    *,
-    state_path: Path,
-    current_config: dict[str, Any],
-    qdrant_url: str,
-    collection: str,
-    embedding_model: str,
-    recreate_collection: bool,
-) -> IndexingRunContext:
+def build_indexing_context(request: IndexingContextRequest) -> IndexingRunContext:
     """Prepare shared state, embedder, and Qdrant client for an indexer run.
 
     Args:
-        state_path: JSON state file used to persist indexing progress.
-        current_config: Current config snapshot for change detection.
-        qdrant_url: Base URL for the target Qdrant instance.
-        collection: Qdrant collection used for upsert operations.
-        embedding_model: Embedding model identifier for text encoding.
-        recreate_collection: Whether to drop and recreate the collection before indexing.
+        request: Typed indexing context setup configuration.
 
     Returns:
         The fully prepared indexing runtime context for the run.
     """
-    state = load_state(state_path)
+    state = load_state(request.state_path)
     docs = state.get("docs")
     if not isinstance(docs, dict):
         docs = {}
         state["docs"] = docs
 
     previous_config = state.get("index_config")
-    config_changed = previous_config != current_config
+    config_changed = previous_config != request.current_config
     if config_changed:
-        state["index_config"] = current_config
-        save_state(state_path, state)
+        state["index_config"] = request.current_config
+        save_state(request.state_path, state)
 
     embedding_config = load_embedding_runtime_config()
     embedder = create_text_embedder(
-        model_name=embedding_model,
+        model_name=request.embedding_model,
         runtime_config=embedding_config,
         retry_invalid_protobuf=True,
     )
-    client = qdrant_helpers.build_qdrant_client(qdrant_url=qdrant_url)
+    client = qdrant_helpers.build_qdrant_client(qdrant_url=request.qdrant_url)
     qdrant_helpers.recreate_collection_if_requested(
         client,
-        collection=collection,
-        recreate_collection=recreate_collection,
+        collection=request.collection,
+        recreate_collection=request.recreate_collection,
     )
 
     return IndexingRunContext(
-        state_path=state_path,
+        state_path=request.state_path,
         state=state,
         docs=docs,
         config_changed=config_changed,
@@ -274,22 +349,11 @@ def persist_doc_state(
     save_state(context.state_path, context.state)
 
 
-def run_indexing_loop(
-    context: IndexingRunContext,
-    *,
-    paths: Iterable[Path],
-    force_reindex: bool,
-    max_files: int | None,
-    process_path: Callable[[Path, str, str], IndexingPathResult],
-) -> dict[str, int]:
+def run_indexing_loop(request: IndexingLoopRequest) -> dict[str, int]:
     """Run the shared per-file indexing loop for one indexer invocation.
 
     Args:
-        context: Shared indexing runtime context.
-        paths: Source paths discovered for the current run.
-        force_reindex: Whether unchanged files should still be reprocessed.
-        max_files: Optional limit on processed plus skipped paths.
-        process_path: Per-path callback that performs extraction and indexing.
+        request: Typed per-file indexing loop configuration.
 
     Returns:
         Processed, skipped, and failed path counts for the run.
@@ -298,27 +362,27 @@ def run_indexing_loop(
     skipped = 0
     failed = 0
 
-    for path in paths:
-        if max_files is not None and processed + skipped >= max_files:
+    for path in request.paths:
+        if request.max_files is not None and processed + skipped >= request.max_files:
             break
 
         source_path = path.as_posix()
         mtime_iso = iso_utc_from_mtime(path.stat().st_mtime)
 
         if should_skip_indexing_path(
-            context,
+            request.context,
             source_path=source_path,
             mtime_iso=mtime_iso,
-            force_reindex=force_reindex,
+            force_reindex=request.force_reindex,
         ):
             skipped += 1
             continue
 
         try:
-            result = process_path(path, source_path, mtime_iso)
+            result = request.process_path(path, source_path, mtime_iso)
         except Exception as exc:
             persist_doc_state(
-                context,
+                request.context,
                 source_path=source_path,
                 mtime_iso=mtime_iso,
                 doc_id=None,
@@ -332,7 +396,7 @@ def run_indexing_loop(
             raise ValueError("failed indexing results require an error message")
 
         persist_doc_state(
-            context,
+            request.context,
             source_path=source_path,
             mtime_iso=mtime_iso,
             doc_id=result.doc_id,
@@ -350,7 +414,7 @@ def run_indexing_loop(
         else:
             raise ValueError(f"unknown indexing status: {result.status}")
 
-    save_state(context.state_path, context.state)
+    save_state(request.context.state_path, request.context.state)
     return {
         "processed": processed,
         "skipped": skipped,
@@ -358,59 +422,42 @@ def run_indexing_loop(
     }
 
 
-def run_indexer(
-    *,
-    state_path: Path,
-    current_config: dict[str, Any],
-    qdrant_url: str,
-    collection: str,
-    embedding_model: str,
-    recreate_collection: bool,
-    paths: Iterable[Path],
-    force_reindex: bool,
-    max_files: int | None,
-    process_path: Callable[[IndexingRunContext, Path, str, str], IndexingPathResult],
-) -> dict[str, object]:
+def run_indexer(request: IndexingRunRequest) -> dict[str, object]:
     """Run a full indexing entrypoint using the shared setup and loop helpers.
 
     Args:
-        state_path: JSON state file used to persist indexing progress.
-        current_config: Current config snapshot for change detection.
-        qdrant_url: Base URL for the target Qdrant instance.
-        collection: Qdrant collection used for upsert operations.
-        embedding_model: Embedding model identifier for text encoding.
-        recreate_collection: Whether to recreate the Qdrant collection before indexing.
-        paths: Source paths discovered for the current run.
-        force_reindex: Whether unchanged files should still be reprocessed.
-        max_files: Optional limit on processed plus skipped paths.
-        process_path: Callback that indexes one path using the prepared run context.
+        request: Typed runtime request describing setup, discovery, and per-path processing.
 
     Returns:
         Summary counts plus the persisted state path and target collection name.
     """
     context = build_indexing_context(
-        state_path=state_path,
-        current_config=current_config,
-        qdrant_url=qdrant_url,
-        collection=collection,
-        embedding_model=embedding_model,
-        recreate_collection=recreate_collection,
+        IndexingContextRequest(
+            state_path=request.state_path,
+            current_config=request.current_config,
+            qdrant_url=request.qdrant_url,
+            collection=request.collection,
+            embedding_model=request.embedding_model,
+            recreate_collection=request.recreate_collection,
+        )
     )
 
     counts = run_indexing_loop(
-        context,
-        paths=paths,
-        force_reindex=force_reindex,
-        max_files=max_files,
-        process_path=lambda path, source_path, mtime_iso: process_path(
-            context,
-            path,
-            source_path,
-            mtime_iso,
+        IndexingLoopRequest(
+            context=context,
+            paths=request.paths,
+            force_reindex=request.force_reindex,
+            max_files=request.max_files,
+            process_path=lambda path, source_path, mtime_iso: request.process_path(
+                context,
+                path,
+                source_path,
+                mtime_iso,
+            ),
         ),
     )
     return {
         **counts,
-        "state_path": str(state_path),
-        "collection": collection,
+        "state_path": str(request.state_path),
+        "collection": request.collection,
     }

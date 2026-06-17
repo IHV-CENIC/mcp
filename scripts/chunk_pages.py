@@ -12,7 +12,7 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
-from indexer_cli_framework import ensure_mcp_src_on_path
+from mcp_script_bootstrap import ensure_mcp_src_on_path
 
 
 ensure_mcp_src_on_path()

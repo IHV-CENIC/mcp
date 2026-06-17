@@ -58,9 +58,8 @@ from ihv.mcp_server_http import register_http_routes
 from ihv.qdrant_helpers import build_qdrant_client
 from ihv.retrieval_runtime import RetrievalRuntime
 from ihv.result_formatting import (
-    build_mcp_text_result,
-    format_mcp_fetch_result,
-    format_search_response,
+    build_mcp_fetch_response,
+    build_mcp_search_response,
 )
 
 _ALLOWED_MCP_TOOLS = {"search", "fetch"}
@@ -129,7 +128,7 @@ def build_server(*, config: MCPServerConfig | None = None) -> FastMCP:
         """
         # OpenAI MCP docs expect a single query string argument.
         results = retrieval_runtime.search_results(query, server_config.search_top_k_default)
-        return build_mcp_text_result(format_search_response(results), ensure_ascii=True)
+        return build_mcp_search_response(results)
 
     @mcp.tool()
     def fetch(id: str):
@@ -142,10 +141,7 @@ def build_server(*, config: MCPServerConfig | None = None) -> FastMCP:
             MCP text-content payload wrapping the shared fetch response shape.
         """
         result = retrieval_runtime.fetch_result(id)
-        return build_mcp_text_result(
-            format_mcp_fetch_result(result, chunk_id=id),
-            ensure_ascii=False,
-        )
+        return build_mcp_fetch_response(result, chunk_id=id)
 
     def _assert_allowed_tools(server: FastMCP) -> None:
         """Raise if any registered MCP tool name is not in the allow-list.

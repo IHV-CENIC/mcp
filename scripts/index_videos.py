@@ -18,31 +18,37 @@ from __future__ import annotations
 import argparse
 from typing import Any
 
-from indexer_cli_framework import (  # noqa: E402
-    REPO_ROOT,
+from mcp_script_bootstrap import REPO_ROOT, ensure_mcp_src_on_path
+
+ensure_mcp_src_on_path()
+
+from ihv.indexer_cli_parser import (  # noqa: E402
+    IndexerCommandParserSpec,
     add_chunking_args,
     add_toggle_arg_pair,
     build_indexer_command_parser,
     positive_int_or_none,
-    run_indexer_cli,
 )
+from ihv.indexer_cli_runner import IndexerCliRunSpec, run_indexer_cli  # noqa: E402
 from ihv.video_indexer import index_videos  # noqa: E402
 
 
 def _build_parser() -> argparse.ArgumentParser:
     """Build the CLI parser for the video indexing command."""
     parser = build_indexer_command_parser(
-        "Index videos into Qdrant",
-        path_flag="--videos-dir",
-        path_help="Directory containing videos to index",
-        path_required=True,
-        collection_default="ihv_videos",
-        embedding_model_default="BAAI/bge-small-en-v1.5",
-        state_flag="--state-path",
-        state_default=REPO_ROOT / "data" / "video_index_state.json",
-        state_help="Path to state file tracking indexed videos",
-        extensions_default=[".mp4", ".mov", ".mkv", ".avi", ".webm"],
-        extensions_help="Video file extensions to index",
+        IndexerCommandParserSpec(
+            description="Index videos into Qdrant",
+            path_flag="--videos-dir",
+            path_help="Directory containing videos to index",
+            path_required=True,
+            collection_default="ihv_videos",
+            embedding_model_default="BAAI/bge-small-en-v1.5",
+            state_flag="--state-path",
+            state_default=REPO_ROOT / "data" / "video_index_state.json",
+            state_help="Path to state file tracking indexed videos",
+            extensions_default=(".mp4", ".mov", ".mkv", ".avi", ".webm"),
+            extensions_help="Video file extensions to index",
+        )
     )
     add_chunking_args(parser, target_default=300, overlap_default=50)
     add_toggle_arg_pair(
@@ -119,10 +125,12 @@ def _run_indexer(args: Any) -> dict[str, object]:
 def main() -> int:
     """CLI entrypoint: index videos into Qdrant."""
     return run_indexer_cli(
-        parser=_build_parser(),
-        run_indexer=_run_indexer,
-        summary_style="multiline",
-        summary_label="Indexing complete",
+        IndexerCliRunSpec(
+            parser=_build_parser(),
+            run_indexer=_run_indexer,
+            summary_style="multiline",
+            summary_label="Indexing complete",
+        )
     )
 
 

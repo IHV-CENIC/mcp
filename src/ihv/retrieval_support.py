@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Sequence, TypedDict
 
@@ -50,6 +51,27 @@ class RetrievalSearchCandidate(TypedDict):
     vec_score: float
     kw_score: float
     parent_id: str | None
+
+
+@dataclass(frozen=True)
+class RetrievalRerankRequest:
+    """Configuration bundle for embedding-based retrieval reranking.
+
+    Attributes:
+        combined: Ranked candidate tuples before reranking.
+        query_vector: Dense query vector used for similarity scoring.
+        embedder: Embedding runtime used to embed candidate text.
+        limit: Requested result limit after clamping.
+        rerank_top_n_default: Minimum candidate window size to rerank.
+        rerank_text_chars: Maximum candidate text characters passed to the embedder.
+    """
+
+    combined: Sequence[tuple[float, RetrievalSearchCandidate]]
+    query_vector: Sequence[float]
+    embedder: Any
+    limit: int
+    rerank_top_n_default: int
+    rerank_text_chars: int
 
 
 def normalize_payload_fields(
@@ -173,7 +195,7 @@ def path_allowed(source_path: str, allowed_path_prefixes: Sequence[str]) -> bool
     return any(source_path.startswith(prefix) for prefix in allowed_path_prefixes)
 
 
-def cosine_similarity(a: list[float], b: list[float]) -> float:
+def cosine_similarity(a: Sequence[float], b: Sequence[float]) -> float:
     """Compute cosine similarity between two vectors.
 
     Args:
@@ -209,14 +231,108 @@ def normalized_score_map(ids: Sequence[str], scores: Sequence[float]) -> dict[st
     return dict(zip(ids, minmax_normalize(list(scores)), strict=False))
 
 
+def combine_candidate_scores(
+    candidates: Mapping[str, RetrievalSearchCandidate],
+    *,
+    vec_ids: Sequence[str],
+    vec_scores: Sequence[float],
+    kw_ids: Sequence[str],
+    kw_scores: Sequence[float],
+    keyword_weight: float,
+) -> list[tuple[float, RetrievalSearchCandidate]]:
+    """Fuse normalized vector and keyword scores into one ranked candidate list.
+
+    Args:
+        candidates: Candidate records keyed by chunk ID.
+        vec_ids: Candidate IDs returned by vector search.
+        vec_scores: Raw vector scores aligned with `vec_ids`.
+        kw_ids: Candidate IDs returned by BM25 search.
+        kw_scores: Raw keyword scores aligned with `kw_ids`.
+        keyword_weight: Relative weight applied to normalized BM25 scores.
+
+    Returns:
+        Ranked candidate tuples sorted by fused score descending.
+    """
+    vec_norm_by_id = normalized_score_map(vec_ids, vec_scores)
+    kw_norm_by_id = normalized_score_map(kw_ids, kw_scores)
+
+    combined: list[tuple[float, RetrievalSearchCandidate]] = []
+    for chunk_id, item in candidates.items():
+        vec_n = float(vec_norm_by_id.get(chunk_id, 0.0))
+        kw_n = float(kw_norm_by_id.get(chunk_id, 0.0))
+        combined_score = (1.0 - keyword_weight) * vec_n + (keyword_weight * kw_n)
+        combined.append((combined_score, item))
+
+    combined.sort(key=lambda item: item[0], reverse=True)
+    return combined
+
+
+def dedupe_ranked_candidates_by_parent(
+    combined: Sequence[tuple[float, RetrievalSearchCandidate]],
+) -> list[tuple[float, RetrievalSearchCandidate]]:
+    """Keep only the highest-scoring child per parent context.
+
+    Args:
+        combined: Ranked candidate tuples of fused score and candidate payload.
+
+    Returns:
+        The first candidate for each parent or standalone chunk identifier.
+    """
+    deduped: list[tuple[float, RetrievalSearchCandidate]] = []
+    seen_parent_keys: set[str] = set()
+    for combined_score, item in combined:
+        parent_key = str(item.get("parent_id") or item.get("id"))
+        if parent_key in seen_parent_keys:
+            continue
+        seen_parent_keys.add(parent_key)
+        deduped.append((combined_score, item))
+    return deduped
+
+
+def rerank_candidates(
+    request: RetrievalRerankRequest,
+) -> list[tuple[float, RetrievalSearchCandidate]]:
+    """Rerank the configured candidate window with query/document vector similarity.
+
+    Args:
+        request: Typed rerank configuration for one search result set.
+
+    Returns:
+        Reranked candidates, or the original candidate order when embedding fails.
+    """
+    combined = list(request.combined)
+    rerank_n = max(request.limit, request.limit * 3, request.rerank_top_n_default)
+    top = combined[:rerank_n]
+    texts = [
+        str(item.get("text") or "")[: max(0, request.rerank_text_chars)]
+        for _, item in top
+    ]
+    try:
+        doc_vectors = [vector.tolist() for vector in request.embedder.embed(texts)]
+        similarities = [
+            cosine_similarity(request.query_vector, document_vector)
+            for document_vector in doc_vectors
+        ]
+        similarity_scores = minmax_normalize(similarities)
+        reranked = list(zip(similarity_scores, top, strict=True))
+        reranked.sort(key=lambda item: item[0], reverse=True)
+        return [item[1] for item in reranked] + combined[rerank_n:]
+    except Exception:
+        return combined
+
+
 __all__ = [
     "RetrievalPayloadFields",
+    "RetrievalRerankRequest",
     "RetrievalSearchCandidate",
     "build_bm25_doc_from_payload",
     "build_search_candidate",
+    "combine_candidate_scores",
     "cosine_similarity",
+    "dedupe_ranked_candidates_by_parent",
     "normalize_payload_fields",
     "normalized_score_map",
     "path_allowed",
     "payload_result_url",
+    "rerank_candidates",
 ]

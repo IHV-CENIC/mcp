@@ -17,14 +17,23 @@ import tempfile
 from pathlib import Path
 
 from ihv import indexing_runtime
-from ihv import video_extract as VIDEO_EXTRACT
 from ihv.artifact_chunking import chunk_video_segments
 from ihv.chunk_models import (
     VideoTextSegment,
 )
 from ihv.file_discovery import iter_files_by_extensions
-from ihv.indexer_entrypoint_helpers import run_typed_indexer_entrypoint
-from ihv.qdrant_helpers import build_video_payload_factory
+from ihv.indexer_entrypoint_helpers import (
+    TypedIndexerEntrypointRequest,
+    run_typed_indexer_entrypoint,
+)
+from ihv.qdrant_payloads import VideoPayloadFactoryRequest, build_video_payload_factory
+from ihv.video_extract import (
+    build_keyframe_segments,
+    build_transcript_segments,
+    extract_audio,
+    extract_keyframes,
+    transcribe_with_whisper,
+)
 
 
 def index_videos(
@@ -110,19 +119,19 @@ def index_videos(
             temp_path = Path(temp_dir)
             if use_asr:
                 audio_path = temp_path / "audio.wav"
-                VIDEO_EXTRACT.extract_audio(video_path, audio_path)
-                transcript_segments = VIDEO_EXTRACT.transcribe_with_whisper(
+                extract_audio(video_path, audio_path)
+                transcript_segments = transcribe_with_whisper(
                     audio_path,
                     whisper_model,
                 )
                 segments.extend(
-                    VIDEO_EXTRACT.build_transcript_segments(
+                    build_transcript_segments(
                         source_path=source_path,
                         transcript_segments=transcript_segments,
                     )
                 )
 
-            frames = VIDEO_EXTRACT.extract_keyframes(
+            frames = extract_keyframes(
                 video_path=video_path,
                 output_dir=temp_path,
                 mode=keyframe_mode,
@@ -130,7 +139,7 @@ def index_videos(
                 max_frames=max_keyframes,
             )
             segments.extend(
-                VIDEO_EXTRACT.build_keyframe_segments(
+                build_keyframe_segments(
                     source_path=source_path,
                     frames=frames,
                     use_ocr=use_ocr,
@@ -150,39 +159,45 @@ def index_videos(
             overlap_tokens=overlap_tokens,
             chunk_id_kind="video",
         )
-        build_payload = build_video_payload_factory(video_url=source_path)
+        build_payload = build_video_payload_factory(
+            VideoPayloadFactoryRequest(video_url=source_path)
+        )
 
         result, _ = indexing_runtime.upsert_processed_chunks(
-            context,
-            collection=collection,
-            chunks=chunks,
-            build_payload=build_payload,
+            indexing_runtime.ProcessedChunkUpsertRequest(
+                context=context,
+                collection=collection,
+                chunks=chunks,
+                build_payload=build_payload,
+            )
         )
         return result
 
     return run_typed_indexer_entrypoint(
-        root_dir=videos_dir,
-        extensions=extensions,
-        default_extensions=[".mp4", ".mov", ".mkv", ".avi", ".webm"],
-        state_path=state_path,
-        qdrant_url=qdrant_url,
-        collection=collection,
-        embedding_model=embedding_model,
-        recreate_collection=recreate_collection,
-        force_reindex=force_reindex,
-        max_files=max_files,
-        chunk_schema_version=1,
-        extra_config_fields={
-            "target_tokens": int(target_tokens),
-            "overlap_tokens": int(overlap_tokens),
-            "use_asr": use_asr,
-            "whisper_model": whisper_model,
-            "keyframe_mode": keyframe_mode,
-            "keyframe_interval": keyframe_interval,
-            "max_keyframes": max_keyframes,
-            "use_ocr": use_ocr,
-            "use_caption": use_caption,
-        },
-        discover_paths=iter_files_by_extensions,
-        process_path=_index_video_path,
+        TypedIndexerEntrypointRequest(
+            root_dir=videos_dir,
+            extensions=extensions,
+            default_extensions=[".mp4", ".mov", ".mkv", ".avi", ".webm"],
+            state_path=state_path,
+            qdrant_url=qdrant_url,
+            collection=collection,
+            embedding_model=embedding_model,
+            recreate_collection=recreate_collection,
+            force_reindex=force_reindex,
+            max_files=max_files,
+            chunk_schema_version=1,
+            extra_config_fields={
+                "target_tokens": int(target_tokens),
+                "overlap_tokens": int(overlap_tokens),
+                "use_asr": use_asr,
+                "whisper_model": whisper_model,
+                "keyframe_mode": keyframe_mode,
+                "keyframe_interval": keyframe_interval,
+                "max_keyframes": max_keyframes,
+                "use_ocr": use_ocr,
+                "use_caption": use_caption,
+            },
+            discover_paths=iter_files_by_extensions,
+            process_path=_index_video_path,
+        )
     )

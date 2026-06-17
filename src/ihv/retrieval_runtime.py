@@ -16,18 +16,19 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
-from qdrant_client.http.models import FieldCondition, Filter, MatchValue
-
-from ihv.bm25 import BM25Doc, BM25Index, minmax_normalize
+from ihv.bm25 import BM25Doc, BM25Index
+from ihv.retrieval_filters import build_child_chunk_filter
 from ihv.retrieval_support import (
+    RetrievalRerankRequest,
     RetrievalSearchCandidate,
     build_bm25_doc_from_payload,
     build_search_candidate,
-    cosine_similarity,
+    combine_candidate_scores,
+    dedupe_ranked_candidates_by_parent,
     normalize_payload_fields,
-    normalized_score_map,
     path_allowed,
     payload_result_url,
+    rerank_candidates,
 )
 from ihv.result_formatting import format_fetch_result, format_search_result
 
@@ -59,33 +60,6 @@ class RetrievalRuntimeConfig:
     hierarchical_enabled: bool = True
     hierarchical_use_child_filter: bool = True
     allowed_path_prefixes: tuple[str, ...] = ()
-
-
-def build_child_chunk_filter(
-    *,
-    hierarchical_enabled: bool,
-    hierarchical_use_child_filter: bool,
-) -> Filter | None:
-    """Build the optional child-only filter for hierarchical retrieval.
-
-    Args:
-        hierarchical_enabled: Whether parent-child retrieval mode is enabled overall.
-        hierarchical_use_child_filter: Whether the initial query should target child chunks.
-
-    Returns:
-        A Qdrant filter that limits results to child chunks, or `None` when the
-        caller should search without that restriction.
-    """
-    if not hierarchical_enabled or not hierarchical_use_child_filter:
-        return None
-    return Filter(
-        must=[
-            FieldCondition(
-                key="chunk_level",
-                match=MatchValue(value="child"),
-            )
-        ]
-    )
 
 
 @dataclass
@@ -155,64 +129,6 @@ class RetrievalRuntime:
         self.bm25_index = BM25Index(docs)
         self.bm25_built_at = now
         return self.bm25_index
-
-    def _dedupe_by_parent(
-        self,
-        combined: list[tuple[float, RetrievalSearchCandidate]],
-    ) -> list[tuple[float, RetrievalSearchCandidate]]:
-        """Keep only the highest-scoring child per parent context.
-
-        Args:
-            combined: Ranked candidate tuples of fused score and candidate payload.
-
-        Returns:
-            The first candidate for each parent or standalone chunk identifier.
-        """
-        deduped: list[tuple[float, RetrievalSearchCandidate]] = []
-        seen_parent_keys: set[str] = set()
-        for combined_score, item in combined:
-            parent_key = str(item.get("parent_id") or item.get("id"))
-            if parent_key in seen_parent_keys:
-                continue
-            seen_parent_keys.add(parent_key)
-            deduped.append((combined_score, item))
-        return deduped
-
-    def _combine_candidate_scores(
-        self,
-        candidates: dict[str, RetrievalSearchCandidate],
-        *,
-        vec_ids: list[str],
-        vec_scores: list[float],
-        kw_ids: list[str],
-        kw_scores: list[float],
-    ) -> list[tuple[float, RetrievalSearchCandidate]]:
-        """Fuse normalized vector and keyword scores into one ranked candidate list.
-
-        Args:
-            candidates: Candidate records keyed by chunk ID.
-            vec_ids: Candidate IDs returned by vector search.
-            vec_scores: Raw vector scores aligned with `vec_ids`.
-            kw_ids: Candidate IDs returned by BM25 search.
-            kw_scores: Raw keyword scores aligned with `kw_ids`.
-
-        Returns:
-            Ranked candidate tuples sorted by the configured fused score.
-        """
-        vec_norm_by_id = normalized_score_map(vec_ids, vec_scores)
-        kw_norm_by_id = normalized_score_map(kw_ids, kw_scores)
-
-        combined: list[tuple[float, RetrievalSearchCandidate]] = []
-        for chunk_id, item in candidates.items():
-            vec_n = float(vec_norm_by_id.get(chunk_id, 0.0))
-            kw_n = float(kw_norm_by_id.get(chunk_id, 0.0))
-            combined_score = (1.0 - self.config.keyword_weight) * vec_n + (
-                self.config.keyword_weight * kw_n
-            )
-            combined.append((combined_score, item))
-
-        combined.sort(key=lambda item: item[0], reverse=True)
-        return combined
 
     def search_results(self, query: str, top_k: int) -> list[dict[str, str]]:
         """Run the configured retrieval pipeline and return lightweight results.
@@ -294,36 +210,29 @@ class RetrievalRuntime:
                 kw_ids.append(chunk_id)
                 kw_scores.append(float(score))
 
-        combined = self._combine_candidate_scores(
+        combined = combine_candidate_scores(
             candidates,
             vec_ids=vec_ids,
             vec_scores=vec_scores,
             kw_ids=kw_ids,
             kw_scores=kw_scores,
+            keyword_weight=self.config.keyword_weight,
         )
 
         if self.config.hierarchical_enabled and combined:
-            combined = self._dedupe_by_parent(combined)
+            combined = dedupe_ranked_candidates_by_parent(combined)
 
         if self.config.rerank_enabled and combined:
-            rerank_n = max(limit, limit * 3, self.config.rerank_top_n_default)
-            top = combined[:rerank_n]
-            texts = [
-                str(item.get("text") or "")[: max(0, self.config.rerank_text_chars)]
-                for _, item in top
-            ]
-            try:
-                doc_vectors = [vector.tolist() for vector in self.embedder.embed(texts)]
-                similarities = [
-                    cosine_similarity(query_vector, document_vector)
-                    for document_vector in doc_vectors
-                ]
-                similarity_scores = minmax_normalize(similarities)
-                reranked = list(zip(similarity_scores, top, strict=True))
-                reranked.sort(key=lambda item: item[0], reverse=True)
-                combined = [item[1] for item in reranked] + combined[rerank_n:]
-            except Exception:
-                pass
+            combined = rerank_candidates(
+                RetrievalRerankRequest(
+                    combined=combined,
+                    query_vector=query_vector,
+                    embedder=self.embedder,
+                    limit=limit,
+                    rerank_top_n_default=self.config.rerank_top_n_default,
+                    rerank_text_chars=self.config.rerank_text_chars,
+                )
+            )
 
         return [
             format_search_result(

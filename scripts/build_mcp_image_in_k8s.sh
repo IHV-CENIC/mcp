@@ -30,6 +30,8 @@ root="$(cd "${here}/../.." && pwd)"
 
 # shellcheck source=../../splat/scripts/common_manifest_jobs.sh
 source "${root}/splat/scripts/common_manifest_jobs.sh"
+# shellcheck source=../../scripts/k8s_image_build_common.sh
+source "${root}/scripts/k8s_image_build_common.sh"
 
 : "${K8S_NAMESPACE:=ihv-cenic}"
 : "${REGISTRY_REPO:=gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv}"
@@ -47,35 +49,9 @@ source "${root}/splat/scripts/common_manifest_jobs.sh"
 : "${UPLOAD_BUILDCTX_HELPER:=${root}/splat/scripts/upload_buildctx_from_archive.sh}"
 : "${WAIT_JOB_HELPER:=${root}/scripts/wait_job.sh}"
 
-require_cmd() {
-	local name="$1"
-	if ! command -v "${name}" >/dev/null 2>&1; then
-		echo "Missing required command: ${name}" >&2
-		exit 2
-	fi
-}
-
-sanitize_tag() {
-	local raw="$1"
-	raw="${raw//\//-}"
-	raw="${raw//:/-}"
-	raw="${raw//@/-}"
-	raw="${raw// /-}"
-	printf '%s\n' "${raw}" | tr -cd 'A-Za-z0-9_.-'
-}
-
-sanitize_k8s_name() {
-	local raw="$1"
-	raw="${raw,,}"
-	raw="${raw//[^a-z0-9-]/-}"
-	raw="${raw#-}"
-	raw="${raw%-}"
-	printf '%s\n' "${raw}"
-}
-
-require_cmd kubectl
-require_cmd python3
-require_cmd tar
+k8s_image_require_cmd kubectl
+k8s_image_require_cmd python3
+k8s_image_require_cmd tar
 
 [[ -f "${root}/${DOCKERFILE}" ]] || { echo "Missing Dockerfile: ${root}/${DOCKERFILE}" >&2; exit 2; }
 [[ -f "${root}/requirements.txt" ]] || { echo "Missing requirements.txt" >&2; exit 2; }
@@ -83,11 +59,11 @@ require_cmd tar
 [[ -f "${root}/mcp/k8s/build-mcp-image.buildkit.job.yaml" ]] || { echo "Missing BuildKit Job template" >&2; exit 2; }
 [[ -f "${UPLOAD_BUILDCTX_HELPER}" ]] || { echo "Missing upload helper: ${UPLOAD_BUILDCTX_HELPER}" >&2; exit 2; }
 
-TAG="$(sanitize_tag "${TAG}")"
+TAG="$(k8s_image_sanitize_tag "${TAG}")"
 [[ -n "${TAG}" ]] || { echo "Resolved empty tag after sanitization." >&2; exit 2; }
 
 destination_image="${REGISTRY_REPO}/${IMAGE_NAME}:${TAG}"
-job_name="$(sanitize_k8s_name "build-${IMAGE_NAME}-${TAG}-$(date +%H%M%S)")"
+job_name="$(k8s_image_sanitize_k8s_name "build-${IMAGE_NAME}-${TAG}-$(date +%H%M%S)")"
 s3_context_key="${S3_CONTEXT_KEY_PREFIX%/}/${IMAGE_NAME}-${TAG}.tgz"
 
 tmpdir="$(mktemp -d)"

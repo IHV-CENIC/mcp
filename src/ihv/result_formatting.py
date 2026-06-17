@@ -136,6 +136,40 @@ def format_mcp_fetch_result(
     }
 
 
+def build_mcp_search_response(results: list[dict[str, str]]) -> list[dict[str, str]]:
+    """Build the MCP text-content envelope for search results.
+
+    Args:
+        results: Search results already normalized by the retrieval runtime.
+
+    Returns:
+        MCP text-content envelope containing the shared search response payload.
+    """
+
+    return build_mcp_text_result(format_search_response(results), ensure_ascii=True)
+
+
+def build_mcp_fetch_response(
+    result: Mapping[str, Any] | None,
+    *,
+    chunk_id: str,
+) -> list[dict[str, str]]:
+    """Build the MCP text-content envelope for one fetch result.
+
+    Args:
+        result: Raw fetch result payload, or ``None`` when no chunk matched.
+        chunk_id: Retrieval chunk identifier requested by the caller.
+
+    Returns:
+        MCP text-content envelope containing the MCP-shaped fetch payload.
+    """
+
+    return build_mcp_text_result(
+        format_mcp_fetch_result(result, chunk_id=chunk_id),
+        ensure_ascii=False,
+    )
+
+
 def build_mcp_text_result(
     payload: Mapping[str, Any],
     *,
@@ -155,6 +189,8 @@ def build_mcp_text_result(
 
 
 __all__ = [
+    "build_mcp_fetch_response",
+    "build_mcp_search_response",
     "build_mcp_text_result",
     "format_fetch_result",
     "format_mcp_fetch_result",

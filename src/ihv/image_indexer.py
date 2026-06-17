@@ -20,8 +20,11 @@ from ihv.artifact_chunking import chunk_images
 from ihv.chunk_models import ImageTextChunk
 from ihv.file_discovery import iter_files_by_extensions
 from ihv.image_extract import extract_image_text
-from ihv.indexer_entrypoint_helpers import run_typed_indexer_entrypoint
-from ihv.qdrant_helpers import build_image_payload_factory
+from ihv.indexer_entrypoint_helpers import (
+    TypedIndexerEntrypointRequest,
+    run_typed_indexer_entrypoint,
+)
+from ihv.qdrant_payloads import ImagePayloadFactoryRequest, build_image_payload_factory
 
 
 def index_images(
@@ -105,36 +108,42 @@ def index_images(
             chunk_id_kind="image",
         )
         build_payload = build_image_payload_factory(
-            image_url=source_path,
-            width=image_text.width,
-            height=image_text.height,
-            image_format=image_text.format,
+            ImagePayloadFactoryRequest(
+                image_url=source_path,
+                width=image_text.width,
+                height=image_text.height,
+                image_format=image_text.format,
+            )
         )
 
         result, _ = indexing_runtime.upsert_processed_chunks(
-            context,
-            collection=collection,
-            chunks=chunks,
-            build_payload=build_payload,
+            indexing_runtime.ProcessedChunkUpsertRequest(
+                context=context,
+                collection=collection,
+                chunks=chunks,
+                build_payload=build_payload,
+            )
         )
         return result
 
     return run_typed_indexer_entrypoint(
-        root_dir=images_dir,
-        extensions=extensions,
-        default_extensions=[".jpg", ".jpeg", ".png"],
-        state_path=state_path,
-        qdrant_url=qdrant_url,
-        collection=collection,
-        embedding_model=embedding_model,
-        recreate_collection=recreate_collection,
-        force_reindex=force_reindex,
-        max_files=max_files,
-        chunk_schema_version=4,
-        extra_config_fields={
-            "use_ocr": use_ocr,
-            "use_caption": use_caption,
-        },
-        discover_paths=iter_files_by_extensions,
-        process_path=_index_image_path,
+        TypedIndexerEntrypointRequest(
+            root_dir=images_dir,
+            extensions=extensions,
+            default_extensions=[".jpg", ".jpeg", ".png"],
+            state_path=state_path,
+            qdrant_url=qdrant_url,
+            collection=collection,
+            embedding_model=embedding_model,
+            recreate_collection=recreate_collection,
+            force_reindex=force_reindex,
+            max_files=max_files,
+            chunk_schema_version=4,
+            extra_config_fields={
+                "use_ocr": use_ocr,
+                "use_caption": use_caption,
+            },
+            discover_paths=iter_files_by_extensions,
+            process_path=_index_image_path,
+        )
     )

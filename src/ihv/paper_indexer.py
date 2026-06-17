@@ -8,10 +8,13 @@ from ihv import indexing_runtime
 from ihv.chunk_models import ChunkRecord, PageRecord
 from ihv.chunk_utils import title_from_source_path
 from ihv.file_discovery import iter_files_by_extensions
-from ihv.indexer_entrypoint_helpers import run_typed_indexer_entrypoint
+from ihv.indexer_entrypoint_helpers import (
+    TypedIndexerEntrypointRequest,
+    run_typed_indexer_entrypoint,
+)
 from ihv.page_chunking import chunk_pages
 from ihv.pdf_extract import extract_pdf_metadata, extract_pdf_pages
-from ihv.qdrant_helpers import build_paper_payload_factory
+from ihv.qdrant_payloads import PaperPayloadFactoryRequest, build_paper_payload_factory
 
 
 def _assign_parent_chunk_id(
@@ -177,64 +180,74 @@ def index_papers(
             else (parent_chunks[0].doc_id if parent_chunks else None)
         )
         parent_payload = build_paper_payload_factory(
-            level="parent",
-            target_tokens=target_tokens,
-            parent_target_tokens=parent_target_tokens,
+            PaperPayloadFactoryRequest(
+                level="parent",
+                target_tokens=target_tokens,
+                parent_target_tokens=parent_target_tokens,
+            )
         )
         _, upsert_state = indexing_runtime.upsert_processed_chunks(
-            context,
-            collection=collection,
-            chunks=parent_chunks,
-            build_payload=parent_payload,
-            doc_id=doc_id,
+            indexing_runtime.ProcessedChunkUpsertRequest(
+                context=context,
+                collection=collection,
+                chunks=parent_chunks,
+                build_payload=parent_payload,
+                doc_id=doc_id,
+            )
         )
 
         child_payload = build_paper_payload_factory(
-            level="child",
-            target_tokens=target_tokens,
-            parent_target_tokens=parent_target_tokens,
-            resolve_parent_chunk_id=lambda chunk: (
-                _assign_parent_chunk_id(
-                    child_page_start=chunk.page_start,
-                    child_page_end=chunk.page_end,
-                    parents=parent_chunks,
+            PaperPayloadFactoryRequest(
+                level="child",
+                target_tokens=target_tokens,
+                parent_target_tokens=parent_target_tokens,
+                resolve_parent_chunk_id=lambda chunk: (
+                    _assign_parent_chunk_id(
+                        child_page_start=chunk.page_start,
+                        child_page_end=chunk.page_end,
+                        parents=parent_chunks,
+                    )
+                    if parent_chunks
+                    else None
                 )
-                if parent_chunks
-                else None
             ),
         )
         result, _ = indexing_runtime.upsert_processed_chunks(
-            context,
-            collection=collection,
-            chunks=child_chunks,
-            build_payload=child_payload,
-            doc_id=doc_id,
-            extra_fields={"parent_chunks": len(parent_chunks)},
-            upsert_state=upsert_state,
+            indexing_runtime.ProcessedChunkUpsertRequest(
+                context=context,
+                collection=collection,
+                chunks=child_chunks,
+                build_payload=child_payload,
+                doc_id=doc_id,
+                extra_fields={"parent_chunks": len(parent_chunks)},
+                upsert_state=upsert_state,
+            )
         )
         return result
 
     return run_typed_indexer_entrypoint(
-        root_dir=papers_dir,
-        extensions=None,
-        default_extensions=[".pdf"],
-        state_path=state_path,
-        qdrant_url=qdrant_url,
-        collection=collection,
-        embedding_model=embedding_model,
-        recreate_collection=recreate_collection,
-        force_reindex=force_reindex,
-        max_files=max_files,
-        chunk_schema_version=2,
-        extra_config_fields={
-            "target_tokens": int(target_tokens),
-            "overlap_tokens": int(overlap_tokens),
-            "parent_target_tokens": int(parent_target_tokens or 0),
-            "parent_overlap_tokens": int(parent_overlap_tokens or 0),
-        },
-        include_extensions_in_config=False,
-        discover_paths=iter_files_by_extensions,
-        process_path=_index_paper_path,
+        TypedIndexerEntrypointRequest(
+            root_dir=papers_dir,
+            extensions=None,
+            default_extensions=[".pdf"],
+            state_path=state_path,
+            qdrant_url=qdrant_url,
+            collection=collection,
+            embedding_model=embedding_model,
+            recreate_collection=recreate_collection,
+            force_reindex=force_reindex,
+            max_files=max_files,
+            chunk_schema_version=2,
+            extra_config_fields={
+                "target_tokens": int(target_tokens),
+                "overlap_tokens": int(overlap_tokens),
+                "parent_target_tokens": int(parent_target_tokens or 0),
+                "parent_overlap_tokens": int(parent_overlap_tokens or 0),
+            },
+            include_extensions_in_config=False,
+            discover_paths=iter_files_by_extensions,
+            process_path=_index_paper_path,
+        )
     )
 
 
