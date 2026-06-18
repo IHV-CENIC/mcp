@@ -7,7 +7,6 @@ a target Qdrant collection.
 from __future__ import annotations
 
 import argparse
-import json
 from pathlib import Path
 
 from mcp_script_bootstrap import ensure_mcp_src_on_path
@@ -20,6 +19,7 @@ ensure_mcp_src_on_path()
 def main() -> int:
     """Upsert JSONL point records into Qdrant (creating the collection if needed)."""
     # Import after the repo-local path bootstrap so this script still runs directly.
+    from ihv.jsonl_records import load_jsonl_records
     from ihv.qdrant_helpers import build_qdrant_client, ensure_collection
 
     parser = argparse.ArgumentParser(description="Upsert JSONL points into Qdrant")
@@ -38,12 +38,7 @@ def main() -> int:
 
     client = build_qdrant_client(qdrant_url=args.qdrant_url)
 
-    raw_points: list[dict] = []
-    with points_path.open("r", encoding="utf-8") as f:
-        for line in f:
-            if not line.strip():
-                continue
-            raw_points.append(json.loads(line))
+    raw_points = load_jsonl_records(points_path)
 
     if not raw_points:
         print("No points found; nothing to upsert")

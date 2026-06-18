@@ -1,8 +1,9 @@
 """Embed chunk JSONL into Qdrant-ready point JSONL.
 
-This CLI reads chunk records produced by the indexing pipeline, batches the
-chunk text through the embedding backend, and writes JSONL point payloads that
-`mcp/scripts/upsert_points.py` can send to Qdrant.
+This CLI reads chunk records produced by the paper indexing pipeline, batches the chunk text
+through the embedding backend, and writes JSONL point records that
+``mcp/scripts/upsert_points.py`` can send to Qdrant. Payload defaults are delegated to
+``ihv.qdrant_payloads`` so point-file generation stays aligned with direct indexer upserts.
 """
 
 from __future__ import annotations
@@ -16,12 +17,19 @@ from mcp_script_bootstrap import ensure_mcp_src_on_path
 
 ensure_mcp_src_on_path()
 
+from ihv.jsonl_records import load_jsonl_records  # noqa: E402
+from ihv.qdrant_payloads import ChunkPayloadRequest, build_chunk_payload  # noqa: E402
+
 
 def main() -> int:
     """Embed chunk records into vectors and write Qdrant point JSONL.
 
+    The command reads ``--chunks`` as newline-delimited chunk dictionaries, skips blank lines,
+    embeds text in ``--batch-size`` groups, and writes one point dictionary per embedded chunk
+    to ``--out``.
+
     Returns:
-        Process exit code for the CLI invocation.
+        Zero after all input records are embedded and written.
     """
     from ihv.embeddings import embed_texts
 
@@ -47,12 +55,7 @@ def main() -> int:
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
-    records: list[dict] = []
-    with chunks_path.open("r", encoding="utf-8") as f:
-        for line in f:
-            if not line.strip():
-                continue
-            records.append(json.loads(line))
+    records = load_jsonl_records(chunks_path)
 
     count = 0
     with out_path.open("w", encoding="utf-8") as out:
@@ -63,12 +66,13 @@ def main() -> int:
 
             for record, vector in zip(batch, vectors, strict=True):
                 chunk_id = record["chunk_id"]
-                payload = dict(record)
-                payload.pop("chunk_id", None)
-                payload.setdefault("doc_type", "paper")
-                payload.setdefault("path", payload.get("source_path", ""))
-
-                point = {"id": chunk_id, "vector": vector, "payload": payload}
+                point = {
+                    "id": chunk_id,
+                    "vector": vector,
+                    "payload": build_chunk_payload(
+                        ChunkPayloadRequest(chunk=record, doc_type="paper")
+                    ),
+                }
                 out.write(json.dumps(point, ensure_ascii=False) + "\n")
                 count += 1
 

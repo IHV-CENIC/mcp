@@ -6,6 +6,7 @@ This is a thin command-line wrapper around `ihv.paper_indexer.index_papers`.
 from __future__ import annotations
 
 import argparse
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -67,7 +68,7 @@ def _run_indexer(args: Any) -> dict[str, object]:
     )
 
 
-def main() -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     """CLI entrypoint: incrementally index PDFs into Qdrant for retrieval."""
     return run_indexer_cli(
         IndexerCliRunSpec(
@@ -76,7 +77,8 @@ def main() -> int:
             summary_style="single-line",
             summary_label="Indexed PDFs",
             include_failed=False,
-        )
+        ),
+        argv=argv,
     )
 
 

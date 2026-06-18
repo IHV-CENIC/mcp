@@ -17,6 +17,11 @@ from mcp_script_bootstrap import ensure_mcp_src_on_path
 
 ensure_mcp_src_on_path()
 
+from ihv.chunk_models import PageRecord  # noqa: E402
+from ihv.chunk_utils import iso_utc_from_mtime, title_from_source_path  # noqa: E402
+from ihv.jsonl_records import iter_jsonl_records  # noqa: E402
+from ihv.page_chunking import chunk_pages  # noqa: E402
+
 
 def main() -> int:
     """Chunk extracted PDF pages into overlapping text chunks.
@@ -24,12 +29,6 @@ def main() -> int:
     Reads JSONL page records (from mcp/scripts/extract_papers.py), groups by source PDF, and
     writes JSONL chunk records suitable for embedding/upsert.
     """
-    from ihv.chunking import (
-        PageRecord,
-        chunk_pages,
-        iso_utc_from_mtime,
-        title_from_source_path,
-    )
 
     parser = argparse.ArgumentParser(
         description=("Chunk extracted PDF pages into overlapping text chunks.")
@@ -54,22 +53,18 @@ def main() -> int:
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     grouped: dict[str, list[PageRecord]] = defaultdict(list)
-    with pages_path.open("r", encoding="utf-8") as f:
-        for line in f:
-            if not line.strip():
-                continue
-            record = json.loads(line)
-            grouped[record["source_path"]].append(
-                PageRecord(
-                    source_path=record["source_path"],
-                    page_number=int(record["page_number"]),
-                    text=record.get("text", ""),
-                    title=record.get("title"),
-                    authors=record.get("authors"),
-                    year=record.get("year"),
-                    language=record.get("language"),
-                )
+    for record in iter_jsonl_records(pages_path):
+        grouped[record["source_path"]].append(
+            PageRecord(
+                source_path=record["source_path"],
+                page_number=int(record["page_number"]),
+                text=record.get("text", ""),
+                title=record.get("title"),
+                authors=record.get("authors"),
+                year=record.get("year"),
+                language=record.get("language"),
             )
+        )
 
     count_chunks = 0
     count_docs = 0

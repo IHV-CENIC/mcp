@@ -1,9 +1,15 @@
-"""Qdrant payload builders for indexed content chunks."""
+"""Qdrant payload builders for indexed content chunks.
+
+The helpers in this module own the shared payload defaults used by both direct indexers and
+JSONL point generation. They accept dataclass chunk records emitted by runtime indexers and
+mapping records loaded from chunk JSONL so every path writes the same ``doc_type`` and ``path``
+fields before content-specific metadata is added.
+"""
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import asdict, dataclass, is_dataclass
 from typing import Any, Literal
 
 
@@ -57,8 +63,13 @@ class VideoPayloadFactoryRequest:
 class ChunkPayloadRequest:
     """Configuration bundle for one shared base chunk payload.
 
+    The base builder accepts the two chunk shapes used by the MCP indexing flow: dataclass
+    records emitted by direct runtime indexers and JSONL mapping records loaded by point-file
+    generation scripts. The caller supplies the retrieval document type and any path or
+    metadata overrides that should be merged after the chunk's own fields.
+
     Attributes:
-        chunk: Normalized chunk record or chunk-like object.
+        chunk: Normalized dataclass, mapping, or object with public attributes.
         doc_type: Retrieval document type label written into the payload.
         path: Optional override for the payload path field.
         extra_fields: Optional extra payload fields to merge on top of the base chunk data.
@@ -73,13 +84,27 @@ class ChunkPayloadRequest:
 def build_chunk_payload(request: ChunkPayloadRequest) -> dict[str, object]:
     """Build the shared base payload for one indexed chunk.
 
+    The returned payload drops the Qdrant point ID field because point identifiers are passed
+    separately to Qdrant. It then fills missing ``doc_type`` and ``path`` defaults and applies
+    caller-specific extra fields last, which lets image, video, paper, and JSONL point writers
+    share one payload contract.
+
     Args:
         request: Typed base payload configuration.
 
     Returns:
-        Payload dictionary ready to send to Qdrant.
+        Mutable payload dictionary ready to send to Qdrant.
+
+    Examples:
+        >>> build_chunk_payload(
+        ...     ChunkPayloadRequest(
+        ...         chunk={"chunk_id": "c1", "source_path": "papers/a.pdf", "text": "x"},
+        ...         doc_type="paper",
+        ...     )
+        ... )["path"]
+        'papers/a.pdf'
     """
-    payload = asdict(request.chunk)
+    payload = _chunk_payload_dict(request.chunk)
     payload.pop("chunk_id", None)
     payload.setdefault("doc_type", request.doc_type)
     payload.setdefault("path", request.path or payload.get("source_path", ""))
@@ -88,10 +113,33 @@ def build_chunk_payload(request: ChunkPayloadRequest) -> dict[str, object]:
     return payload
 
 
+def _chunk_payload_dict(chunk: Any) -> dict[str, object]:
+    """Return a mutable payload dictionary for supported chunk record shapes.
+
+    Mapping records are copied as-is for JSONL inputs, dataclass records are converted with
+    ``asdict()``, and object chunks fall back to their public instance attributes.
+
+    Args:
+        chunk: Chunk-like record from a direct indexer or JSONL point-generation input.
+
+    Returns:
+        Mutable payload field dictionary copied from the supplied chunk record.
+    """
+    if isinstance(chunk, Mapping):
+        return dict(chunk)
+    if is_dataclass(chunk) and not isinstance(chunk, type):
+        return asdict(chunk)
+    return dict(vars(chunk))
+
+
 def build_paper_payload_factory(
     request: PaperPayloadFactoryRequest,
 ) -> Callable[[Any], dict[str, object]]:
     """Build paper-specific payloads for parent or child chunks.
+
+    Direct paper indexers use this factory when writing parent or child chunks directly to
+    Qdrant. JSONL point generation uses :func:`build_chunk_payload` instead because its input
+    records already contain flattened chunk fields and do not need hierarchy resolution.
 
     Args:
         request: Typed paper payload configuration.

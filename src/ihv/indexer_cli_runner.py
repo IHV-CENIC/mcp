@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -29,16 +29,20 @@ class IndexerCliRunSpec:
     include_failed: bool = True
 
 
-def run_indexer_cli(spec: IndexerCliRunSpec) -> int:
+def run_indexer_cli(
+    spec: IndexerCliRunSpec,
+    argv: Sequence[str] | None = None,
+) -> int:
     """Run one indexer CLI using a shared parse, dispatch, and summary-print flow.
 
     Args:
         spec: Typed run configuration for one indexer CLI.
+        argv: Optional argument vector to parse instead of process-level ``sys.argv``.
 
     Returns:
         ``0`` after successful argument parsing, execution, and summary printing.
     """
-    args = spec.parser.parse_args()
+    args = spec.parser.parse_args(argv)
     result = spec.run_indexer(args)
     print_index_summary(
         result,

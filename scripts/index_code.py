@@ -13,6 +13,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+from collections.abc import Sequence
 from typing import Any
 
 from mcp_script_bootstrap import REPO_ROOT, ensure_mcp_src_on_path
@@ -62,7 +63,7 @@ def _run_indexer(args: Any) -> dict[str, object]:
     )
 
 
-def main() -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     """CLI entrypoint: index repository code files into Qdrant."""
     return run_indexer_cli(
         IndexerCliRunSpec(
@@ -70,7 +71,8 @@ def main() -> int:
             run_indexer=_run_indexer,
             summary_style="multiline",
             summary_label="Indexing complete",
-        )
+        ),
+        argv=argv,
     )
 
 
