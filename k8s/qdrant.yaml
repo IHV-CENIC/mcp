@@ -238,6 +238,9 @@ spec:
               envFrom:
                 - secretRef:
                     name: s3-credentials
+                - secretRef:
+                    name: jhub-hub-restart-email
+                    optional: true
               volumeMounts:
                 - name: scripts-volume
                   mountPath: /scripts

@@ -212,6 +212,9 @@ spec:
               envFrom:
                 - secretRef:
                     name: __S3_SECRET_NAME__
+                - secretRef:
+                    name: jhub-hub-restart-email
+                    optional: true
               env:
                 - name: S3_BUCKET
                   value: "__S3_BUCKET__"

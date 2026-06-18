@@ -69,6 +69,12 @@ spec:
                   value: "deployment"
                 - name: RESOURCE_NAME
                   value: "ihv-mcp"
+              envFrom:
+                - secretRef:
+                    name: s3-credentials
+                - secretRef:
+                    name: jhub-hub-restart-email
+                    optional: true
               resources:
                 requests:
                   cpu: "500m"

@@ -206,6 +206,12 @@ spec:
                   value: qdrant
                 - name: TARGET_LABEL_SELECTOR
                   value: app=qdrant
+              envFrom:
+                - secretRef:
+                    name: s3-credentials
+                - secretRef:
+                    name: jhub-hub-restart-email
+                    optional: true
               resources:
                 requests:
                   cpu: 100m
