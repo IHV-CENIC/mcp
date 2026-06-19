@@ -16,7 +16,7 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
-from ihv import indexing_runtime, indexing_upsert
+from ihv import indexing_results, indexing_runtime, indexing_upsert
 from ihv.artifact_chunking import chunk_video_segments
 from ihv.chunk_models import (
     VideoTextSegment,
@@ -101,7 +101,7 @@ def index_videos(
         video_path: Path,
         source_path: str,
         mtime_iso: str,
-    ) -> indexing_runtime.IndexingPathResult:
+    ) -> indexing_results.IndexingPathResult:
         """Extract searchable text from one video and upsert its chunks.
 
         Args:
@@ -148,7 +148,7 @@ def index_videos(
             )
 
         if not segments:
-            return indexing_runtime.build_skipped_result(
+            return indexing_results.build_skipped_result(
                 error="No transcript or keyframe text extracted"
             )
 

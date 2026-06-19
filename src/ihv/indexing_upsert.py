@@ -7,10 +7,12 @@ from dataclasses import dataclass
 from typing import Any
 
 from ihv import qdrant_helpers
-from ihv.indexing_runtime import (
+from ihv.indexing_results import (
     IndexingPathResult,
-    IndexingRunContext,
     build_processed_result,
+)
+from ihv.indexing_runtime import (
+    IndexingRunContext,
 )
 
 

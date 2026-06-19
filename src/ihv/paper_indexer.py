@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ihv import indexing_runtime, indexing_upsert
+from ihv import indexing_results, indexing_runtime, indexing_upsert
 from ihv.chunk_models import ChunkRecord, PageRecord
 from ihv.chunk_utils import title_from_source_path
 from ihv.file_discovery import iter_files_by_extensions
@@ -114,18 +114,18 @@ def index_papers(
         pdf_path: Path,
         source_path: str,
         mtime_iso: str,
-    ) -> indexing_runtime.IndexingPathResult:
+    ) -> indexing_results.IndexingPathResult:
         """Validate, extract, and upsert one PDF paper into Qdrant."""
         try:
             with pdf_path.open("rb") as handle:
                 header = handle.read(5)
         except Exception as exc:
-            return indexing_runtime.build_failed_result(
+            return indexing_results.build_failed_result(
                 error=f"Unreadable file: {type(exc).__name__}: {exc}",
             )
 
         if not header.startswith(b"%PDF-"):
-            return indexing_runtime.build_failed_result(
+            return indexing_results.build_failed_result(
                 error="Invalid PDF header (missing %PDF-)",
             )
         meta = extract_pdf_metadata(pdf_path)

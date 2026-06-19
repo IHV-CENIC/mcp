@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ihv import indexing_runtime, indexing_upsert
+from ihv import indexing_results, indexing_runtime, indexing_upsert
 from ihv.artifact_chunking import chunk_images
 from ihv.chunk_models import ImageTextChunk
 from ihv.file_discovery import iter_files_by_extensions
@@ -76,7 +76,7 @@ def index_images(
         image_path: Path,
         source_path: str,
         mtime_iso: str,
-    ) -> indexing_runtime.IndexingPathResult:
+    ) -> indexing_results.IndexingPathResult:
         """Extract text from one image and upsert its chunks into Qdrant."""
         image_text = extract_image_text(
             image_path,
@@ -92,7 +92,7 @@ def index_images(
 
         combined_text = "\n\n".join(text_parts).strip()
         if not combined_text:
-            return indexing_runtime.build_skipped_result(error="No text extracted")
+            return indexing_results.build_skipped_result(error="No text extracted")
 
         image_chunk = ImageTextChunk(
             source_path=source_path,

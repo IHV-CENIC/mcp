@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Iterable, Literal
+from typing import Any, Callable, Iterable
 
 from ihv.chunk_utils import iso_utc_from_mtime
 from ihv.embeddings import create_text_embedder, load_embedding_runtime_config
+from ihv.indexing_results import IndexingPathResult, build_failed_result
 from ihv.indexing_state import load_state, save_state
 from ihv import qdrant_helpers
 
@@ -34,25 +34,6 @@ class IndexingRunContext:
     embedder: Any
     embedding_batch_size: int
     client: Any
-
-
-@dataclass(frozen=True)
-class IndexingPathResult:
-    """Result of indexing one discovered source path.
-
-    Attributes:
-        status: Final disposition for the source path.
-        doc_id: Persisted document identifier when one was produced.
-        chunks: Number of chunks generated for the source path.
-        error: Optional failure or skip reason stored in state.
-        extra_fields: Additional state fields persisted alongside the standard result.
-    """
-
-    status: Literal["processed", "skipped", "failed"]
-    doc_id: str | None
-    chunks: int
-    error: str | None = None
-    extra_fields: dict[str, object] | None = None
 
 
 IndexingPathProcessor = Callable[
@@ -129,84 +110,6 @@ class IndexingLoopRequest:
     force_reindex: bool
     max_files: int | None
     process_path: IndexingLoopPathProcessor
-
-
-def build_processed_result(
-    *,
-    chunks: Sequence[Any],
-    doc_id: str | None = None,
-    extra_fields: dict[str, object] | None = None,
-) -> IndexingPathResult:
-    """Convert indexed chunks into the standard processed-path result.
-
-    Args:
-        chunks: Generated chunk objects for one source path.
-        doc_id: Optional explicit document identifier.
-        extra_fields: Optional extra fields persisted to the state file.
-
-    Returns:
-        A processed result that derives `doc_id` from the first chunk when needed.
-    """
-    resolved_doc_id = doc_id
-    if resolved_doc_id is None and chunks:
-        resolved_doc_id = getattr(chunks[0], "doc_id", None)
-
-    return IndexingPathResult(
-        status="processed",
-        doc_id=resolved_doc_id,
-        chunks=len(chunks),
-        extra_fields=extra_fields,
-    )
-
-
-def build_skipped_result(
-    *,
-    error: str,
-    doc_id: str | None = None,
-    extra_fields: dict[str, object] | None = None,
-) -> IndexingPathResult:
-    """Build the standard skipped-path result for extraction or discovery short-circuits.
-
-    Args:
-        error: Human-readable reason the path was skipped.
-        doc_id: Optional existing document identifier for the skipped path.
-        extra_fields: Optional extra fields persisted to the state file.
-
-    Returns:
-        A standardized skipped result with zero generated chunks.
-    """
-    return IndexingPathResult(
-        status="skipped",
-        doc_id=doc_id,
-        chunks=0,
-        error=error,
-        extra_fields=extra_fields,
-    )
-
-
-def build_failed_result(
-    *,
-    error: str,
-    doc_id: str | None = None,
-    extra_fields: dict[str, object] | None = None,
-) -> IndexingPathResult:
-    """Build the standard failed-path result for unrecoverable per-file errors.
-
-    Args:
-        error: Human-readable reason the path failed.
-        doc_id: Optional existing document identifier for the failed path.
-        extra_fields: Optional extra fields persisted to the state file.
-
-    Returns:
-        A standardized failed result with zero generated chunks.
-    """
-    return IndexingPathResult(
-        status="failed",
-        doc_id=doc_id,
-        chunks=0,
-        error=error,
-        extra_fields=extra_fields,
-    )
 
 
 def build_indexing_context(request: IndexingContextRequest) -> IndexingRunContext:
