@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ihv import indexing_runtime
+from ihv import indexing_runtime, indexing_upsert
 from ihv.artifact_chunking import chunk_code_symbols
 from ihv.chunk_models import CodeSymbolRecord
 from ihv.code_extract import extract_code_metadata, extract_python_symbols
@@ -54,10 +54,7 @@ def index_code_files(
         """Extract Python symbols from one source file and upsert their chunks into Qdrant."""
         meta = extract_code_metadata(code_path, repo_root=repo_root)
         if meta.language != "python":
-            return indexing_runtime.IndexingPathResult(
-                status="skipped",
-                doc_id=None,
-                chunks=0,
+            return indexing_runtime.build_skipped_result(
                 error=f"Unsupported language: {meta.language}",
             )
 
@@ -81,15 +78,14 @@ def index_code_files(
             last_modified=mtime_iso,
             chunk_id_kind="code",
         )
-        result, _ = indexing_runtime.upsert_processed_chunks(
-            indexing_runtime.ProcessedChunkUpsertRequest(
+        return indexing_upsert.upsert_processed_chunk_result(
+            indexing_upsert.ProcessedChunkUpsertRequest(
                 context=context,
                 collection=collection,
                 chunks=chunks,
                 build_payload=build_code_payload_factory(),
             )
         )
-        return result
 
     return run_typed_indexer_entrypoint(
         TypedIndexerEntrypointRequest(

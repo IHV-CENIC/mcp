@@ -16,7 +16,7 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
-from ihv import indexing_runtime
+from ihv import indexing_runtime, indexing_upsert
 from ihv.artifact_chunking import chunk_video_segments
 from ihv.chunk_models import (
     VideoTextSegment,
@@ -163,15 +163,14 @@ def index_videos(
             VideoPayloadFactoryRequest(video_url=source_path)
         )
 
-        result, _ = indexing_runtime.upsert_processed_chunks(
-            indexing_runtime.ProcessedChunkUpsertRequest(
+        return indexing_upsert.upsert_processed_chunk_result(
+            indexing_upsert.ProcessedChunkUpsertRequest(
                 context=context,
                 collection=collection,
                 chunks=chunks,
                 build_payload=build_payload,
             )
         )
-        return result
 
     return run_typed_indexer_entrypoint(
         TypedIndexerEntrypointRequest(

@@ -131,29 +131,6 @@ class IndexingLoopRequest:
     process_path: IndexingLoopPathProcessor
 
 
-@dataclass(frozen=True)
-class ProcessedChunkUpsertRequest:
-    """Configuration bundle for one processed chunk upsert operation.
-
-    Attributes:
-        context: Shared indexing runtime context.
-        collection: Qdrant collection to receive the chunks.
-        chunks: Generated chunks for the current source path.
-        build_payload: Callback that converts a chunk into a Qdrant payload.
-        doc_id: Optional explicit document identifier for the result.
-        extra_fields: Optional extra fields persisted to the state file.
-        upsert_state: Existing batched upsert state reused across files.
-    """
-
-    context: IndexingRunContext
-    collection: str
-    chunks: Sequence[Any]
-    build_payload: Callable[[Any], dict[str, object]]
-    doc_id: str | None = None
-    extra_fields: dict[str, object] | None = None
-    upsert_state: qdrant_helpers.QdrantUpsertState | None = None
-
-
 def build_processed_result(
     *,
     chunks: Sequence[Any],
@@ -207,38 +184,29 @@ def build_skipped_result(
     )
 
 
-def upsert_processed_chunks(
-    request: ProcessedChunkUpsertRequest,
-) -> tuple[IndexingPathResult, qdrant_helpers.QdrantUpsertState | None]:
-    """Build one processed result and upsert the chunk set when it is non-empty.
+def build_failed_result(
+    *,
+    error: str,
+    doc_id: str | None = None,
+    extra_fields: dict[str, object] | None = None,
+) -> IndexingPathResult:
+    """Build the standard failed-path result for unrecoverable per-file errors.
 
     Args:
-        request: Typed processed-chunk upsert configuration for one source path.
+        error: Human-readable reason the path failed.
+        doc_id: Optional existing document identifier for the failed path.
+        extra_fields: Optional extra fields persisted to the state file.
 
     Returns:
-        The processed-path result plus the updated Qdrant upsert state.
+        A standardized failed result with zero generated chunks.
     """
-    result = build_processed_result(
-        chunks=request.chunks,
-        doc_id=request.doc_id,
-        extra_fields=request.extra_fields,
+    return IndexingPathResult(
+        status="failed",
+        doc_id=doc_id,
+        chunks=0,
+        error=error,
+        extra_fields=extra_fields,
     )
-    if not request.chunks or result.doc_id is None:
-        return result, request.upsert_state
-
-    next_state = qdrant_helpers.upsert_embedded_chunks(
-        qdrant_helpers.QdrantEmbeddedUpsertRequest(
-            client=request.context.client,
-            collection=request.collection,
-            chunks=request.chunks,
-            embedder=request.context.embedder,
-            batch_size=request.context.embedding_batch_size,
-            build_payload=request.build_payload,
-            doc_id=result.doc_id,
-            state=request.upsert_state,
-        )
-    )
-    return result, next_state
 
 
 def build_indexing_context(request: IndexingContextRequest) -> IndexingRunContext:
@@ -358,12 +326,13 @@ def run_indexing_loop(request: IndexingLoopRequest) -> dict[str, int]:
     Returns:
         Processed, skipped, and failed path counts for the run.
     """
-    processed = 0
-    skipped = 0
-    failed = 0
+    counts = {"processed": 0, "skipped": 0, "failed": 0}
 
     for path in request.paths:
-        if request.max_files is not None and processed + skipped >= request.max_files:
+        if (
+            request.max_files is not None
+            and counts["processed"] + counts["skipped"] >= request.max_files
+        ):
             break
 
         source_path = path.as_posix()
@@ -375,51 +344,56 @@ def run_indexing_loop(request: IndexingLoopRequest) -> dict[str, int]:
             mtime_iso=mtime_iso,
             force_reindex=request.force_reindex,
         ):
-            skipped += 1
+            counts["skipped"] += 1
             continue
 
         try:
             result = request.process_path(path, source_path, mtime_iso)
         except Exception as exc:
-            persist_doc_state(
-                request.context,
-                source_path=source_path,
-                mtime_iso=mtime_iso,
-                doc_id=None,
-                chunks=0,
+            result = build_failed_result(
                 error=f"{type(exc).__name__}: {exc}",
             )
-            failed += 1
-            continue
 
-        if result.status == "failed" and result.error is None:
-            raise ValueError("failed indexing results require an error message")
-
-        persist_doc_state(
+        _persist_indexing_result(
             request.context,
             source_path=source_path,
             mtime_iso=mtime_iso,
-            doc_id=result.doc_id,
-            chunks=result.chunks,
-            error=result.error,
-            extra_fields=result.extra_fields,
+            result=result,
         )
-
-        if result.status == "processed":
-            processed += 1
-        elif result.status == "skipped":
-            skipped += 1
-        elif result.status == "failed":
-            failed += 1
-        else:
-            raise ValueError(f"unknown indexing status: {result.status}")
+        _increment_indexing_count(counts, result.status)
 
     save_state(request.context.state_path, request.context.state)
-    return {
-        "processed": processed,
-        "skipped": skipped,
-        "failed": failed,
-    }
+    return counts
+
+
+def _persist_indexing_result(
+    context: IndexingRunContext,
+    *,
+    source_path: str,
+    mtime_iso: str,
+    result: IndexingPathResult,
+) -> None:
+    """Persist one path result after validating its state payload."""
+
+    if result.status == "failed" and result.error is None:
+        raise ValueError("failed indexing results require an error message")
+    persist_doc_state(
+        context,
+        source_path=source_path,
+        mtime_iso=mtime_iso,
+        doc_id=result.doc_id,
+        chunks=result.chunks,
+        error=result.error,
+        extra_fields=result.extra_fields,
+    )
+
+
+def _increment_indexing_count(counts: dict[str, int], status: str) -> None:
+    """Increment one indexing status counter."""
+
+    if status not in counts:
+        raise ValueError(f"unknown indexing status: {status}")
+    counts[status] += 1
 
 
 def run_indexer(request: IndexingRunRequest) -> dict[str, object]:

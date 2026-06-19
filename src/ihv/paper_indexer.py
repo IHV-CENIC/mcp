@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ihv import indexing_runtime
+from ihv import indexing_runtime, indexing_upsert
 from ihv.chunk_models import ChunkRecord, PageRecord
 from ihv.chunk_utils import title_from_source_path
 from ihv.file_discovery import iter_files_by_extensions
@@ -120,18 +120,12 @@ def index_papers(
             with pdf_path.open("rb") as handle:
                 header = handle.read(5)
         except Exception as exc:
-            return indexing_runtime.IndexingPathResult(
-                status="failed",
-                doc_id=None,
-                chunks=0,
+            return indexing_runtime.build_failed_result(
                 error=f"Unreadable file: {type(exc).__name__}: {exc}",
             )
 
         if not header.startswith(b"%PDF-"):
-            return indexing_runtime.IndexingPathResult(
-                status="failed",
-                doc_id=None,
-                chunks=0,
+            return indexing_runtime.build_failed_result(
                 error="Invalid PDF header (missing %PDF-)",
             )
         meta = extract_pdf_metadata(pdf_path)
@@ -186,8 +180,8 @@ def index_papers(
                 parent_target_tokens=parent_target_tokens,
             )
         )
-        _, upsert_state = indexing_runtime.upsert_processed_chunks(
-            indexing_runtime.ProcessedChunkUpsertRequest(
+        _, upsert_state = indexing_upsert.upsert_processed_chunks(
+            indexing_upsert.ProcessedChunkUpsertRequest(
                 context=context,
                 collection=collection,
                 chunks=parent_chunks,
@@ -212,8 +206,8 @@ def index_papers(
                 )
             ),
         )
-        result, _ = indexing_runtime.upsert_processed_chunks(
-            indexing_runtime.ProcessedChunkUpsertRequest(
+        return indexing_upsert.upsert_processed_chunk_result(
+            indexing_upsert.ProcessedChunkUpsertRequest(
                 context=context,
                 collection=collection,
                 chunks=child_chunks,
@@ -223,7 +217,6 @@ def index_papers(
                 upsert_state=upsert_state,
             )
         )
-        return result
 
     return run_typed_indexer_entrypoint(
         TypedIndexerEntrypointRequest(

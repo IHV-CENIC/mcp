@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ihv import indexing_runtime
+from ihv import indexing_runtime, indexing_upsert
 from ihv.artifact_chunking import chunk_images
 from ihv.chunk_models import ImageTextChunk
 from ihv.file_discovery import iter_files_by_extensions
@@ -116,15 +116,14 @@ def index_images(
             )
         )
 
-        result, _ = indexing_runtime.upsert_processed_chunks(
-            indexing_runtime.ProcessedChunkUpsertRequest(
+        return indexing_upsert.upsert_processed_chunk_result(
+            indexing_upsert.ProcessedChunkUpsertRequest(
                 context=context,
                 collection=collection,
                 chunks=chunks,
                 build_payload=build_payload,
             )
         )
-        return result
 
     return run_typed_indexer_entrypoint(
         TypedIndexerEntrypointRequest(
