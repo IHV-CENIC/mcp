@@ -34,7 +34,7 @@ sort_unsorted_load_common_env_defaults() {
 	: "${SAMPLE_DENSITY:=10}"
 	: "${FOLDER_DENSITY:=10}"
 	: "${NO_EXIFTOOL:=0}"
-	: "${SORTER_IMAGE:=ihv-sort-unsorted:latest}"
+	: "${SORTER_IMAGE:=gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-sort-unsorted:20260616-rclone2}"
 	: "${S3_KMZ_PREFIX:=IHV_UPLOAD/GIS/IHV}"
 }
 
@@ -48,11 +48,13 @@ sort_unsorted_resolve_repo_paths() {
 	SORT_UNSORTED_HELPER_DIR="${SORT_UNSORTED_REPO_ROOT}/scripts/ihv_sorter"
 	SORT_UNSORTED_IHV_HELPER_DIR="${SORT_UNSORTED_REPO_ROOT}/mcp/src/ihv"
 	SORT_UNSORTED_GIS_HELPER_DIR="${SORT_UNSORTED_REPO_ROOT}/GIS/scripts"
+	SORT_UNSORTED_MAP_INGESTION_DIR="${SORT_UNSORTED_REPO_ROOT}/map/ingestion"
+	SORT_UNSORTED_GIS_KMZ_DIR="${SORT_UNSORTED_REPO_ROOT}/GIS/kmz"
 }
 
 # sort_unsorted_validate_inputs checks that the required template file, sorter entrypoint,
 # helper package directory, shared ihv helper package directory, and GIS helper package
-# directory all exist.
+# directories all exist.
 #
 # Args:
 #   $1: Human-readable template label used in error messages.
@@ -61,6 +63,8 @@ sort_unsorted_resolve_repo_paths() {
 #   $4: Helper package directory path.
 #   $5: Shared ihv helper package directory path.
 #   $6: Shared GIS helper package directory path.
+#   $7: Shared map ingestion helper directory path.
+#   $8: Shared GIS KMZ helper directory path.
 #
 # Returns:
 #   0: All required sorter assets exist.
@@ -72,6 +76,8 @@ sort_unsorted_validate_inputs() {
 	local helper_dir="$4"
 	local ihv_helper_dir="$5"
 	local gis_helper_dir="$6"
+	local map_ingestion_dir="$7"
+	local gis_kmz_dir="$8"
 
 	if [[ ! -f "${template_path}" ]]; then
 		echo "Missing ${template_label} template: ${template_path}" >&2
@@ -93,12 +99,32 @@ sort_unsorted_validate_inputs() {
 		echo "Missing shared GIS helper package: ${gis_helper_dir}" >&2
 		return 1
 	fi
+	if [[ ! -d "${map_ingestion_dir}" ]]; then
+		echo "Missing shared map ingestion helper package: ${map_ingestion_dir}" >&2
+		return 1
+	fi
+	if [[ ! -d "${gis_kmz_dir}" ]]; then
+		echo "Missing shared GIS KMZ helper package: ${gis_kmz_dir}" >&2
+		return 1
+	fi
 	if [[ ! -f "${gis_helper_dir}/coordinate_parsing.py" ]]; then
 		echo "Missing shared GIS coordinate parser: ${gis_helper_dir}/coordinate_parsing.py" >&2
 		return 1
 	fi
 	if [[ ! -f "${gis_helper_dir}/text_normalization.py" ]]; then
 		echo "Missing shared GIS text normalizer: ${gis_helper_dir}/text_normalization.py" >&2
+		return 1
+	fi
+	if [[ ! -f "${map_ingestion_dir}/__init__.py" ]]; then
+		echo "Missing shared map ingestion package initializer: ${map_ingestion_dir}/__init__.py" >&2
+		return 1
+	fi
+	if [[ ! -f "${map_ingestion_dir}/spatial_kml.py" ]]; then
+		echo "Missing shared map ingestion KML helper: ${map_ingestion_dir}/spatial_kml.py" >&2
+		return 1
+	fi
+	if [[ ! -f "${gis_kmz_dir}/kml_tree_helpers.py" ]]; then
+		echo "Missing shared GIS KMZ KML tree helper: ${gis_kmz_dir}/kml_tree_helpers.py" >&2
 		return 1
 	fi
 }
@@ -111,6 +137,8 @@ sort_unsorted_validate_inputs() {
 #   $2: Helper package directory containing Python modules to stage into the Job.
 #   $3: Shared ihv helper package directory containing Python modules to stage into the Job.
 #   $4: Shared GIS helper package directory containing Python modules to stage into the Job.
+#   $5: Shared map ingestion helper directory containing Python modules to stage into the Job.
+#   $6: Shared GIS KMZ helper directory containing Python modules to stage into the Job.
 #
 # Returns:
 #   0: ConfigMap arguments were assembled successfully.
@@ -120,6 +148,8 @@ sort_unsorted_build_configmap_args() {
 	local helper_dir="$2"
 	local ihv_helper_dir="$3"
 	local gis_helper_dir="$4"
+	local map_ingestion_dir="$5"
+	local gis_kmz_dir="$6"
 	local helper_py
 	local base_name
 	local -a helper_py_files=()
@@ -149,6 +179,9 @@ sort_unsorted_build_configmap_args() {
 		--from-file="ihv__subprocess_helpers.py=${ihv_helper_dir}/subprocess_helpers.py"
 		--from-file="GIS_scripts__coordinate_parsing.py=${gis_helper_dir}/coordinate_parsing.py"
 		--from-file="GIS_scripts__text_normalization.py=${gis_helper_dir}/text_normalization.py"
+		--from-file="map_ingestion____init__.py=${map_ingestion_dir}/__init__.py"
+		--from-file="map_ingestion__spatial_kml.py=${map_ingestion_dir}/spatial_kml.py"
+		--from-file="GIS_kmz__kml_tree_helpers.py=${gis_kmz_dir}/kml_tree_helpers.py"
 	)
 }
 
@@ -277,9 +310,11 @@ sort_unsorted_build_common_template_args() {
 #   $4: sorter helper directory path
 #   $5: shared ihv helper directory path
 #   $6: shared GIS helper directory path
-#   $7: namespace
-#   $8: ConfigMap name
-#   $9: ConfigMap staging mode (create|apply)
+#   $7: shared map ingestion helper directory path
+#   $8: shared GIS KMZ helper directory path
+#   $9: namespace
+#   $10: ConfigMap name
+#   $11: ConfigMap staging mode (create|apply)
 sort_unsorted_prepare_manifest_assets() {
 	local template_label="$1"
 	local template_path="$2"
@@ -287,9 +322,11 @@ sort_unsorted_prepare_manifest_assets() {
 	local helper_dir="$4"
 	local ihv_helper_dir="$5"
 	local gis_helper_dir="$6"
-	local namespace="$7"
-	local configmap_name="$8"
-	local configmap_mode="$9"
+	local map_ingestion_dir="$7"
+	local gis_kmz_dir="$8"
+	local namespace="$9"
+	local configmap_name="${10}"
+	local configmap_mode="${11}"
 
 	sort_unsorted_validate_inputs \
 		"${template_label}" \
@@ -297,12 +334,16 @@ sort_unsorted_prepare_manifest_assets() {
 		"${sorter_path}" \
 		"${helper_dir}" \
 		"${ihv_helper_dir}" \
-		"${gis_helper_dir}" || return 1
+		"${gis_helper_dir}" \
+		"${map_ingestion_dir}" \
+		"${gis_kmz_dir}" || return 1
 	sort_unsorted_build_configmap_args \
 		"${sorter_path}" \
 		"${helper_dir}" \
 		"${ihv_helper_dir}" \
-		"${gis_helper_dir}" || return 1
+		"${gis_helper_dir}" \
+		"${map_ingestion_dir}" \
+		"${gis_kmz_dir}" || return 1
 	sort_unsorted_stage_configmap \
 		"${namespace}" \
 		"${configmap_name}" \

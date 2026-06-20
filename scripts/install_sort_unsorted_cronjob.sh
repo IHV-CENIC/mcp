@@ -35,6 +35,8 @@ sort_unsorted_prepare_manifest_assets \
 	"${SORT_UNSORTED_HELPER_DIR}" \
 	"${SORT_UNSORTED_IHV_HELPER_DIR}" \
 	"${SORT_UNSORTED_GIS_HELPER_DIR}" \
+	"${SORT_UNSORTED_MAP_INGESTION_DIR}" \
+	"${SORT_UNSORTED_GIS_KMZ_DIR}" \
 	"${NAMESPACE}" \
 	"${ASSET_CONFIGMAP}" \
 	"apply" || exit 1
