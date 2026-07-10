@@ -27,11 +27,10 @@ from ihv.indexer_entrypoint_helpers import (
     run_typed_indexer_entrypoint,
 )
 from ihv.qdrant_payloads import VideoPayloadFactoryRequest, build_video_payload_factory
-from ihv.video_extract import (
-    build_keyframe_segments,
+from ihv.video_extract import build_keyframe_segments, extract_keyframes
+from ihv.video_transcription import (
     build_transcript_segments,
     extract_audio,
-    extract_keyframes,
     transcribe_with_whisper,
 )
 

@@ -25,8 +25,10 @@ ensure_mcp_src_on_path()
 from ihv.image_indexer import index_images  # noqa: E402
 from ihv.indexer_cli_parser import (  # noqa: E402
     IndexerCommandParserSpec,
-    add_toggle_arg_pair,
     build_indexer_command_parser,
+)
+from ihv.indexer_cli_arguments import (  # noqa: E402
+    add_toggle_arg_pair,
     positive_int_or_none,
 )
 from ihv.indexer_cli_runner import IndexerCliRunSpec, run_indexer_cli  # noqa: E402

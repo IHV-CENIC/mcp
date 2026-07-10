@@ -11,9 +11,7 @@ from ihv.indexing_results import (
     IndexingPathResult,
     build_processed_result,
 )
-from ihv.indexing_runtime import (
-    IndexingRunContext,
-)
+from ihv.indexing_progress import IndexingRunContext
 
 
 @dataclass(frozen=True)

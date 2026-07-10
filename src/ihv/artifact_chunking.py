@@ -2,9 +2,9 @@
 
 These helpers adapt source-specific records into the shared ``ChunkRecord`` envelope
 used by the indexers and retrieval stack. Each builder is responsible only for
-source preparation and field
-mapping; document-level chunk ID generation and common context assembly stay in
-``ihv.chunk_utils``.
+source preparation and field mapping; document-level chunk ID generation and common context
+assembly stay in ``ihv.chunk_utils``, while token-window grouping lives in
+``ihv.chunk_windowing``.
 """
 
 from __future__ import annotations
@@ -22,9 +22,9 @@ from ihv.chunk_utils import (
     ChunkDocumentContext,
     build_chunk_records_for_document,
     prepare_source_chunk_items,
-    sliding_window_chunks_with_overlap,
     title_from_source_path,
 )
+from ihv.chunk_windowing import sliding_window_chunks_with_overlap
 
 
 ChunkItemT = TypeVar("ChunkItemT")

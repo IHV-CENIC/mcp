@@ -1,4 +1,4 @@
-"""Shared runtime helpers for retrieval indexers."""
+"""Set up shared indexer context and orchestrate per-file processing."""
 
 from __future__ import annotations
 
@@ -9,31 +9,14 @@ from typing import Any, Callable, Iterable
 from ihv.chunk_utils import iso_utc_from_mtime
 from ihv.embeddings import create_text_embedder, load_embedding_runtime_config
 from ihv.indexing_results import IndexingPathResult, build_failed_result
+from ihv.indexing_progress import (
+    IndexingRunContext,
+    increment_indexing_count,
+    persist_indexing_result,
+    should_skip_indexing_path,
+)
 from ihv.indexing_state import load_state, save_state
 from ihv import qdrant_helpers
-
-
-@dataclass
-class IndexingRunContext:
-    """Shared runtime state for a single indexer invocation.
-
-    Attributes:
-        state_path: Path to the persisted indexer state file.
-        state: Loaded mutable state dictionary for the current run.
-        docs: Convenience reference to `state["docs"]`.
-        config_changed: Whether the current index config differs from persisted state.
-        embedder: Text embedding runtime used for upsert operations.
-        embedding_batch_size: Batch size forwarded to the embedding runtime.
-        client: Qdrant client configured for the current indexing run.
-    """
-
-    state_path: Path
-    state: dict[str, Any]
-    docs: dict[str, Any]
-    config_changed: bool
-    embedder: Any
-    embedding_batch_size: int
-    client: Any
 
 
 IndexingPathProcessor = Callable[
@@ -157,69 +140,6 @@ def build_indexing_context(request: IndexingContextRequest) -> IndexingRunContex
     )
 
 
-def should_skip_indexing_path(
-    context: IndexingRunContext,
-    *,
-    source_path: str,
-    mtime_iso: str,
-    force_reindex: bool,
-) -> bool:
-    """Return whether an unchanged source can be skipped for this run.
-
-    Args:
-        context: Shared indexing runtime context.
-        source_path: Source path being considered for indexing.
-        mtime_iso: Current source modification time in normalized UTC form.
-        force_reindex: Whether the caller requested a full reindex regardless of state.
-
-    Returns:
-        `True` when persisted state shows the source is unchanged and error-free.
-    """
-    previous = context.docs.get(source_path)
-    return (
-        not force_reindex
-        and not context.config_changed
-        and isinstance(previous, dict)
-        and previous.get("mtime") == mtime_iso
-        and not previous.get("error")
-    )
-
-
-def persist_doc_state(
-    context: IndexingRunContext,
-    *,
-    source_path: str,
-    mtime_iso: str,
-    doc_id: str | None,
-    chunks: int,
-    error: str | None = None,
-    extra_fields: dict[str, object] | None = None,
-) -> None:
-    """Write one document's state entry and persist the state file.
-
-    Args:
-        context: Shared indexing runtime context.
-        source_path: Source path being recorded.
-        mtime_iso: Current source modification time in normalized UTC form.
-        doc_id: Persisted document identifier, if one exists.
-        chunks: Number of generated chunks for the source path.
-        error: Optional failure or skip reason.
-        extra_fields: Optional extra state fields for this document.
-    """
-    doc_state: dict[str, object] = {
-        "mtime": mtime_iso,
-        "doc_id": doc_id,
-        "chunks": chunks,
-    }
-    if extra_fields:
-        doc_state.update(extra_fields)
-    if error is not None:
-        doc_state["error"] = error
-
-    context.docs[source_path] = doc_state
-    save_state(context.state_path, context.state)
-
-
 def run_indexing_loop(request: IndexingLoopRequest) -> dict[str, int]:
     """Run the shared per-file indexing loop for one indexer invocation.
 
@@ -257,46 +177,16 @@ def run_indexing_loop(request: IndexingLoopRequest) -> dict[str, int]:
                 error=f"{type(exc).__name__}: {exc}",
             )
 
-        _persist_indexing_result(
+        persist_indexing_result(
             request.context,
             source_path=source_path,
             mtime_iso=mtime_iso,
             result=result,
         )
-        _increment_indexing_count(counts, result.status)
+        increment_indexing_count(counts, result.status)
 
     save_state(request.context.state_path, request.context.state)
     return counts
-
-
-def _persist_indexing_result(
-    context: IndexingRunContext,
-    *,
-    source_path: str,
-    mtime_iso: str,
-    result: IndexingPathResult,
-) -> None:
-    """Persist one path result after validating its state payload."""
-
-    if result.status == "failed" and result.error is None:
-        raise ValueError("failed indexing results require an error message")
-    persist_doc_state(
-        context,
-        source_path=source_path,
-        mtime_iso=mtime_iso,
-        doc_id=result.doc_id,
-        chunks=result.chunks,
-        error=result.error,
-        extra_fields=result.extra_fields,
-    )
-
-
-def _increment_indexing_count(counts: dict[str, int], status: str) -> None:
-    """Increment one indexing status counter."""
-
-    if status not in counts:
-        raise ValueError(f"unknown indexing status: {status}")
-    counts[status] += 1
 
 
 def run_indexer(request: IndexingRunRequest) -> dict[str, object]:

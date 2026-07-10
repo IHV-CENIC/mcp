@@ -24,8 +24,8 @@ from ihv.code_indexer import index_code_files  # noqa: E402
 from ihv.indexer_cli_parser import (  # noqa: E402
     IndexerCommandParserSpec,
     build_indexer_command_parser,
-    positive_int_or_none,
 )
+from ihv.indexer_cli_arguments import positive_int_or_none  # noqa: E402
 from ihv.indexer_cli_runner import IndexerCliRunSpec, run_indexer_cli  # noqa: E402
 
 

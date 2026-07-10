@@ -16,19 +16,21 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
-from ihv.bm25 import BM25Doc, BM25Index
+from ihv.bm25 import BM25Index
 from ihv.retrieval_filters import build_child_chunk_filter
-from ihv.retrieval_support import (
+from ihv.retrieval_bm25 import refresh_bm25_index
+from ihv.retrieval_ranking import (
     RetrievalRerankRequest,
-    RetrievalSearchCandidate,
-    build_bm25_doc_from_payload,
-    build_search_candidate,
     combine_candidate_scores,
     dedupe_ranked_candidates_by_parent,
+    rerank_candidates,
+)
+from ihv.retrieval_support import (
+    RetrievalSearchCandidate,
+    build_search_candidate,
     normalize_payload_fields,
     path_allowed,
     payload_result_url,
-    rerank_candidates,
 )
 from ihv.result_formatting import format_fetch_result, format_search_result
 
@@ -96,38 +98,16 @@ class RetrievalRuntime:
         ):
             return self.bm25_index
 
-        docs: list[BM25Doc] = []
-        try:
-            offset: Any = None
-            scroll_filter = build_child_chunk_filter(
-                hierarchical_enabled=self.config.hierarchical_enabled,
-                hierarchical_use_child_filter=self.config.hierarchical_use_child_filter,
-            )
-            while True:
-                points, next_offset = self.qdrant.scroll(
-                    collection_name=self.config.collection,
-                    limit=256,
-                    with_payload=["text", "title", "source_path"],
-                    with_vectors=False,
-                    scroll_filter=scroll_filter,
-                    offset=offset,
-                )
-                for point in points:
-                    doc = build_bm25_doc_from_payload(
-                        point_id=point.id,
-                        payload=point.payload or {},
-                    )
-                    if doc is None:
-                        continue
-                    docs.append(doc)
-                if next_offset is None:
-                    break
-                offset = next_offset
-        except Exception:
-            return self.bm25_index
-
-        self.bm25_index = BM25Index(docs)
-        self.bm25_built_at = now
+        refresh = refresh_bm25_index(
+            self.qdrant,
+            collection=self.config.collection,
+            hierarchical_enabled=self.config.hierarchical_enabled,
+            hierarchical_use_child_filter=self.config.hierarchical_use_child_filter,
+            fallback=self.bm25_index,
+        )
+        self.bm25_index = refresh.index
+        if refresh.refreshed:
+            self.bm25_built_at = now
         return self.bm25_index
 
     def search_results(self, query: str, top_k: int) -> list[dict[str, str]]:

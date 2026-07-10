@@ -17,26 +17,35 @@ flat server config surface.
 Shared retrieval helpers under [src/ihv/embeddings.py](src/ihv/embeddings.py),
 [src/ihv/chunk_models.py](src/ihv/chunk_models.py),
 [src/ihv/chunk_utils.py](src/ihv/chunk_utils.py),
+[src/ihv/chunk_windowing.py](src/ihv/chunk_windowing.py),
 [src/ihv/page_chunking.py](src/ihv/page_chunking.py),
 [src/ihv/artifact_chunking.py](src/ihv/artifact_chunking.py),
 [src/ihv/env_helpers.py](src/ihv/env_helpers.py),
 [src/ihv/file_discovery.py](src/ihv/file_discovery.py),
+[src/ihv/indexer_cli_arguments.py](src/ihv/indexer_cli_arguments.py),
+[src/ihv/indexer_cli_parser.py](src/ihv/indexer_cli_parser.py),
+[src/ihv/indexer_cli_runner.py](src/ihv/indexer_cli_runner.py),
 [src/ihv/qdrant_helpers.py](src/ihv/qdrant_helpers.py), and
 [src/ihv/subprocess_helpers.py](src/ihv/subprocess_helpers.py),
 [src/ihv/indexing_state.py](src/ihv/indexing_state.py),
-[src/ihv/indexing_runtime.py](src/ihv/indexing_runtime.py), and
-[src/ihv/retrieval_support.py](src/ihv/retrieval_support.py), and
+[src/ihv/indexing_runtime.py](src/ihv/indexing_runtime.py),
+[src/ihv/retrieval_support.py](src/ihv/retrieval_support.py),
+[src/ihv/retrieval_ranking.py](src/ihv/retrieval_ranking.py), and
 [src/ihv/retrieval_runtime.py](src/ihv/retrieval_runtime.py) keep the embedding runtime, Qdrant
 client/bootstrap behavior, shared chunk schema + chunk-builder behavior, shared boolean/int/
 float/CSV env parsing semantics, shared persisted index state and config-signature assembly,
 shared subprocess execution behavior, the per-file indexing framework, processed-result
-shaping, the shared indexing entrypoint factory, file-discovery rules, and hierarchical
+shaping, the shared indexing entrypoint factory, indexer CLI argument/parser/runner helpers,
+file-discovery rules, and hierarchical
 retrieval orchestration aligned across the MCP server and indexing entrypoints, including the
 shared batched embed-and-upsert path, base chunk-payload builder, per-path upsert handoff, and
 per-type payload factories reused by the papers/code/image/video indexers, along with the
 shared normalized chunk-document context and `ChunkRecord` builders under `chunk_utils.py`,
-plus the config-aware child-filter helper in `retrieval_runtime.py` and the normalized payload,
-candidate, and score helpers in `retrieval_support.py`.
+plus the config-aware child-filter helper in `retrieval_runtime.py`, normalized payload and
+candidate helpers in `retrieval_support.py`, and score fusion, parent deduplication, and
+embedding-reranking helpers in `retrieval_ranking.py`. BM25 cache refresh and Qdrant scroll
+fallback behavior live in `retrieval_bm25.py`, while `retrieval_runtime.py` keeps the hybrid
+search and fetch orchestration.
 
 ## Layout
 
@@ -138,9 +147,9 @@ All modules, classes, and public functions under `mcp/src/ihv/` carry Sphinx/Goo
 docstrings with full Args/Returns/Raises sections. The coverage includes the server
 entrypoints, retrieval/auth helpers, chunk-building and request-authorization behavior, page
 segmentation and embedding-runtime helpers, shared chunk dataclasses in
-`mcp/src/ihv/chunk_models.py`, Qdrant payload-factory and collection-setup helpers, and chunk
-utility helpers (path normalization, ID generation, chunk-record assembly, sliding-window
-grouping).
+`mcp/src/ihv/chunk_models.py`, Qdrant payload-factory and collection-setup helpers, chunk
+utility helpers (path normalization, ID generation, and chunk-record assembly), and generic
+token estimation and sliding-window grouping under `chunk_windowing.py`.
 
 ## Deploy on Kubernetes
 
@@ -362,6 +371,10 @@ The typed indexing implementations now live under `mcp/src/ihv/` as `paper_index
 `code_indexer.py`, `image_indexer.py`, and `video_indexer.py`, with the shared state/config and
 runtime orchestration split between `indexing_state.py`, `indexing_runtime.py`, and
 `indexer_entrypoint_helpers.py`.
+
+Video media extraction is split by concern: `video_extract.py` owns ffmpeg/ffprobe frame work and
+keyframe segments, while `video_transcription.py` owns audio extraction, Whisper integration, and
+transcript segment normalization.
 
 For in-cluster paper ingestion, the repo includes
 [k8s/ingest-gpu-job.yaml](k8s/ingest-gpu-job.yaml).

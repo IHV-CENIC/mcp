@@ -6,11 +6,10 @@ from dataclasses import dataclass
 from typing import Iterable
 
 from ihv.chunk_models import ChunkRecord, PageRecord
+from ihv.chunk_windowing import estimate_tokens, sliding_window_chunks_with_overlap
 from ihv.chunk_utils import (
     build_chunk_records_for_document,
-    estimate_tokens,
     prepare_source_chunk_items,
-    sliding_window_chunks_with_overlap,
 )
 
 
