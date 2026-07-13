@@ -2,6 +2,8 @@
 #
 # Notes:
 # - Configured for long-lived SSE connections (`/sse/`).
+# - The selected MCP Deployment requires the `ihv-mcp-api-key` Secret before this
+#   public ingress can serve authorized requests.
 # - Hostname should be customized per deployment/namespace.
 apiVersion: networking.k8s.io/v1
 kind: Ingress

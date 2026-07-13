@@ -186,15 +186,15 @@ spec:
               value: "0.0.0.0"
             - name: MCP_PORT
               value: "9291"
-            # Optional access control
-            # - name: MCP_API_KEY
-            #   value: "replace-me"
-            # - name: MCP_API_KEY_HEADER
-            #   value: "x-api-key"
-            # - name: MCP_ALLOWED_CIDRS
-            #   value: "10.0.0.0/8,192.168.0.0/16"
-            # - name: MCP_ALLOWED_PATH_PREFIXES
-            #   value: "papers/,images/"
+            # The public ingress must always have a shared API key. Keep the key in a
+            # Kubernetes Secret rather than putting it in this manifest.
+            - name: MCP_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: ihv-mcp-api-key
+                  key: MCP_API_KEY
+            - name: MCP_API_KEY_HEADER
+              value: "x-api-key"
             - name: QDRANT_URL
               value: "http://qdrant:6333"
             - name: QDRANT_COLLECTION
@@ -225,16 +225,14 @@ spec:
             - name: EMBEDDING_BATCH_SIZE
               value: "64"
           readinessProbe:
-            httpGet:
-              path: /health
+            tcpSocket:
               port: http
             initialDelaySeconds: 3
             periodSeconds: 10
             timeoutSeconds: 2
             failureThreshold: 6
           livenessProbe:
-            httpGet:
-              path: /health
+            tcpSocket:
               port: http
             initialDelaySeconds: 10
             periodSeconds: 10

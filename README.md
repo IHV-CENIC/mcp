@@ -138,7 +138,8 @@ Useful environment variables:
 - `MCP_HOST` - listen address, default `0.0.0.0`
 - `MCP_PORT` - listen port, default `9291`
 - `MCP_SSE_PATH` - SSE endpoint path, default `/sse/`
-- `MCP_API_KEY` - optional API key requirement
+- `MCP_API_KEY` - API key required by the public Kubernetes deployment; optional only for local
+  loopback development
 - `MCP_API_KEY_HEADER` - header name for API key auth, default `x-api-key`
 - `MCP_ALLOWED_CIDRS` - optional client network allowlist
 - `MCP_ALLOWED_PATH_PREFIXES` - optional retrieval scoping by path prefix
@@ -169,9 +170,14 @@ re-triggering a cross-node attach race.
 Typical CPU deployment flow:
 
 ```bash
+export MCP_API_KEY="$(openssl rand -hex 32)"
+kubectl -n ihv-cenic create secret generic ihv-mcp-api-key \
+  --from-literal=MCP_API_KEY="$MCP_API_KEY" \
+  --dry-run=client -o yaml | kubectl apply -f -
 kubectl -n ihv-cenic apply -f mcp/k8s/qdrant.yaml
 kubectl -n ihv-cenic apply -f mcp/k8s/mcp.yaml
 kubectl -n ihv-cenic apply -f mcp/k8s/ingress.yaml
+unset MCP_API_KEY
 ```
 
 The checked-in MCP/Qdrant manifests also set `metadata.namespace: ihv-cenic` on namespaced
@@ -188,7 +194,7 @@ container layout matches the checked-in `mcp/Dockerfile.gpu` path expectations.
 Health check:
 
 ```bash
-curl -fsS -i https://<your-hostname>/health
+curl -fsS -i -H "x-api-key: <MCP_API_KEY>" https://<your-hostname>/health
 ```
 
 SSE smoke test:
