@@ -141,8 +141,7 @@ def rerank_candidates(
     rerank_n = max(request.limit, request.limit * 3, request.rerank_top_n_default)
     top = combined[:rerank_n]
     texts = [
-        str(item.get("text") or "")[: max(0, request.rerank_text_chars)]
-        for _, item in top
+        str(item.get("text") or "")[: max(0, request.rerank_text_chars)] for _, item in top
     ]
     try:
         doc_vectors = [vector.tolist() for vector in request.embedder.embed(texts)]

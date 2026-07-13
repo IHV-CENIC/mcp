@@ -203,7 +203,7 @@ def index_papers(
                     )
                     if parent_chunks
                     else None
-                )
+                ),
             ),
         )
         return indexing_upsert.upsert_processed_chunk_result(

@@ -32,8 +32,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser = build_indexer_command_parser(
         IndexerCommandParserSpec(
             description=(
-                "Incrementally index PDFs into Qdrant "
-                "(extract -> chunk -> embed -> upsert)."
+                "Incrementally index PDFs into Qdrant (extract -> chunk -> embed -> upsert)."
             ),
             path_flag="--papers-dir",
             path_help="Directory containing PDFs to index",
