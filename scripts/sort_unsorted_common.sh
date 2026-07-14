@@ -35,7 +35,10 @@ sort_unsorted_load_common_env_defaults() {
 	: "${FOLDER_DENSITY:=10}"
 	: "${NO_EXIFTOOL:=0}"
 	: "${SORTER_IMAGE:=gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-sort-unsorted:20260616-rclone2}"
-	: "${S3_KMZ_PREFIX:=IHV_UPLOAD/GIS/IHV}"
+	: "${POSTGRES_HOST:=map-postgis}"
+	: "${POSTGRES_PORT:=5432}"
+	: "${POSTGIS_SCHEMA:=gis}"
+	: "${POSTGIS_BOUNDARY_TYPE:=vineyard_block}"
 }
 
 # sort_unsorted_resolve_repo_paths populates the shared checked-in template and sorter paths.
@@ -49,7 +52,7 @@ sort_unsorted_resolve_repo_paths() {
 	SORT_UNSORTED_IHV_HELPER_DIR="${SORT_UNSORTED_REPO_ROOT}/mcp/src/ihv"
 	SORT_UNSORTED_GIS_HELPER_DIR="${SORT_UNSORTED_REPO_ROOT}/GIS/scripts"
 	SORT_UNSORTED_MAP_INGESTION_DIR="${SORT_UNSORTED_REPO_ROOT}/map/ingestion"
-	SORT_UNSORTED_GIS_KMZ_DIR="${SORT_UNSORTED_REPO_ROOT}/GIS/kmz"
+	SORT_UNSORTED_GIS_KML_DIR="${SORT_UNSORTED_REPO_ROOT}/GIS/kmz"
 }
 
 # sort_unsorted_validate_inputs checks that the required template file, sorter entrypoint,
@@ -64,7 +67,7 @@ sort_unsorted_resolve_repo_paths() {
 #   $5: Shared ihv helper package directory path.
 #   $6: Shared GIS helper package directory path.
 #   $7: Shared map ingestion helper directory path.
-#   $8: Shared GIS KMZ helper directory path.
+#   $8: Shared GIS KML helper directory path.
 #
 # Returns:
 #   0: All required sorter assets exist.
@@ -77,7 +80,7 @@ sort_unsorted_validate_inputs() {
 	local ihv_helper_dir="$5"
 	local gis_helper_dir="$6"
 	local map_ingestion_dir="$7"
-	local gis_kmz_dir="$8"
+	local gis_kml_dir="$8"
 
 	if [[ ! -f "${template_path}" ]]; then
 		echo "Missing ${template_label} template: ${template_path}" >&2
@@ -103,8 +106,8 @@ sort_unsorted_validate_inputs() {
 		echo "Missing shared map ingestion helper package: ${map_ingestion_dir}" >&2
 		return 1
 	fi
-	if [[ ! -d "${gis_kmz_dir}" ]]; then
-		echo "Missing shared GIS KMZ helper package: ${gis_kmz_dir}" >&2
+	if [[ ! -d "${gis_kml_dir}" ]]; then
+		echo "Missing shared GIS KML helper package: ${gis_kml_dir}" >&2
 		return 1
 	fi
 	if [[ ! -f "${gis_helper_dir}/coordinate_parsing.py" ]]; then
@@ -123,8 +126,8 @@ sort_unsorted_validate_inputs() {
 		echo "Missing shared map ingestion KML helper: ${map_ingestion_dir}/spatial_kml.py" >&2
 		return 1
 	fi
-	if [[ ! -f "${gis_kmz_dir}/kml_tree_helpers.py" ]]; then
-		echo "Missing shared GIS KMZ KML tree helper: ${gis_kmz_dir}/kml_tree_helpers.py" >&2
+	if [[ ! -f "${gis_kml_dir}/kml_tree_helpers.py" ]]; then
+		echo "Missing shared GIS KML tree helper: ${gis_kml_dir}/kml_tree_helpers.py" >&2
 		return 1
 	fi
 }
@@ -138,7 +141,7 @@ sort_unsorted_validate_inputs() {
 #   $3: Shared ihv helper package directory containing Python modules to stage into the Job.
 #   $4: Shared GIS helper package directory containing Python modules to stage into the Job.
 #   $5: Shared map ingestion helper directory containing Python modules to stage into the Job.
-#   $6: Shared GIS KMZ helper directory containing Python modules to stage into the Job.
+#   $6: Shared GIS KML helper directory containing Python modules to stage into the Job.
 #
 # Returns:
 #   0: ConfigMap arguments were assembled successfully.
@@ -149,7 +152,7 @@ sort_unsorted_build_configmap_args() {
 	local ihv_helper_dir="$3"
 	local gis_helper_dir="$4"
 	local map_ingestion_dir="$5"
-	local gis_kmz_dir="$6"
+	local gis_kml_dir="$6"
 	local helper_py
 	local base_name
 	local -a helper_py_files=()
@@ -172,6 +175,9 @@ sort_unsorted_build_configmap_args() {
 	# package layout deterministically without relying on the original local directory structure.
 	for helper_py in "${helper_py_files[@]}"; do
 		base_name="$(basename "${helper_py}")"
+		if [[ "${base_name}" == "kmz_source.py" ]]; then
+			continue
+		fi
 		SORT_UNSORTED_CONFIGMAP_ARGS+=("--from-file=ihv_sorter__${base_name}=${helper_py}")
 	done
 	SORT_UNSORTED_CONFIGMAP_ARGS+=(
@@ -180,8 +186,9 @@ sort_unsorted_build_configmap_args() {
 		--from-file="GIS_scripts__coordinate_parsing.py=${gis_helper_dir}/coordinate_parsing.py"
 		--from-file="GIS_scripts__text_normalization.py=${gis_helper_dir}/text_normalization.py"
 		--from-file="map_ingestion____init__.py=${map_ingestion_dir}/__init__.py"
+		--from-file="map_ingestion__dji_capture_keys.py=${map_ingestion_dir}/dji_capture_keys.py"
 		--from-file="map_ingestion__spatial_kml.py=${map_ingestion_dir}/spatial_kml.py"
-		--from-file="GIS_kmz__kml_tree_helpers.py=${gis_kmz_dir}/kml_tree_helpers.py"
+		--from-file="GIS_kmz__kml_tree_helpers.py=${gis_kml_dir}/kml_tree_helpers.py"
 	)
 }
 
@@ -293,7 +300,10 @@ sort_unsorted_build_common_template_args() {
 		"S3_BUCKET" "${S3_BUCKET}"
 		"CEPHFS_SOURCE_PATH" "${CEPHFS_SOURCE_PATH}"
 		"S3_OUTPUT_PREFIX" "${S3_OUTPUT_PREFIX}"
-		"S3_KMZ_PREFIX" "${S3_KMZ_PREFIX}"
+		"POSTGRES_HOST" "${POSTGRES_HOST}"
+		"POSTGRES_PORT" "${POSTGRES_PORT}"
+		"POSTGIS_SCHEMA" "${POSTGIS_SCHEMA}"
+		"POSTGIS_BOUNDARY_TYPE" "${POSTGIS_BOUNDARY_TYPE}"
 		"SORTER_IMAGE" "${SORTER_IMAGE}"
 		"SAMPLE_DENSITY" "${SAMPLE_DENSITY}"
 		"FOLDER_DENSITY" "${FOLDER_DENSITY}"
@@ -311,7 +321,7 @@ sort_unsorted_build_common_template_args() {
 #   $5: shared ihv helper directory path
 #   $6: shared GIS helper directory path
 #   $7: shared map ingestion helper directory path
-#   $8: shared GIS KMZ helper directory path
+#   $8: shared GIS KML helper directory path
 #   $9: namespace
 #   $10: ConfigMap name
 #   $11: ConfigMap staging mode (create|apply)
@@ -323,7 +333,7 @@ sort_unsorted_prepare_manifest_assets() {
 	local ihv_helper_dir="$5"
 	local gis_helper_dir="$6"
 	local map_ingestion_dir="$7"
-	local gis_kmz_dir="$8"
+	local gis_kml_dir="$8"
 	local namespace="$9"
 	local configmap_name="${10}"
 	local configmap_mode="${11}"
@@ -336,14 +346,14 @@ sort_unsorted_prepare_manifest_assets() {
 		"${ihv_helper_dir}" \
 		"${gis_helper_dir}" \
 		"${map_ingestion_dir}" \
-		"${gis_kmz_dir}" || return 1
+		"${gis_kml_dir}" || return 1
 	sort_unsorted_build_configmap_args \
 		"${sorter_path}" \
 		"${helper_dir}" \
 		"${ihv_helper_dir}" \
 		"${gis_helper_dir}" \
 		"${map_ingestion_dir}" \
-		"${gis_kmz_dir}" || return 1
+		"${gis_kml_dir}" || return 1
 	sort_unsorted_stage_configmap \
 		"${namespace}" \
 		"${configmap_name}" \

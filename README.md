@@ -260,9 +260,9 @@ logical set from the current and previous inventory. If a prior successful set r
 unchanged, it is copied into the new text and JSON reports; new, changed, or previously failed
 sets are processed normally.
 
-The sorter pod loads block polygons from the newest `IHV*.kmz` object under `S3_KMZ_PREFIX`,
-which defaults to `IHV_UPLOAD/GIS/IHV`. If a newer KMZ export lands in S3, the pod prefers the
-latest object by `LastModified` before extracting the KML placemarks.
+The sorter pod loads block polygons from the live PostGIS `gis.map_catalog_boundaries` table,
+filtered to `POSTGIS_BOUNDARY_TYPE=vineyard_block` by default. It writes transient per-block KML
+files inside the pod for the existing sorter parser; it does not download or stage a KMZ archive.
 
 When a folder-set has a sidecar GPS track, the sorter now aligns that track across every media
 file in the folder instead of sampling a few files and projecting nearest-sample guesses across

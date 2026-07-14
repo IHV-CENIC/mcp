@@ -1,15 +1,18 @@
 # Nightly Kubernetes CronJob for sorting IHV_UPLOAD/_unsorted in-cluster.
 #
 # This CronJob mounts the ihv-data-cephfs PVC at /cephfs and reads source media directly
-# from there instead of syncing from S3. S3 is still used for KMZ download and output
-# report upload.
+# from there instead of syncing from S3. Block geometry comes from the live PostGIS catalog;
+# S3 is used for report state and artifact upload.
 #
 # Template placeholders replaced by mcp/scripts/install_sort_unsorted_cronjob.sh:
 # - __CRONJOB_NAME__
 # - __NAMESPACE__
 # - __ASSET_CONFIGMAP__
 # - __SORTER_IMAGE__
-# - __S3_KMZ_PREFIX__
+# - __POSTGRES_HOST__
+# - __POSTGRES_PORT__
+# - __POSTGIS_SCHEMA__
+# - __POSTGIS_BOUNDARY_TYPE__
 # - __S3_BUCKET__
 # - __CEPHFS_SOURCE_PATH__
 # - __S3_OUTPUT_PREFIX__
@@ -59,6 +62,9 @@ spec:
                   : "${S3_ENDPOINT_URL:?Missing S3_ENDPOINT_URL}"
                   : "${AWS_ACCESS_KEY_ID:?Missing AWS_ACCESS_KEY_ID}"
                   : "${AWS_SECRET_ACCESS_KEY:?Missing AWS_SECRET_ACCESS_KEY}"
+                  : "${POSTGRES_DB:?Missing POSTGRES_DB}"
+                  : "${POSTGRES_USER:?Missing POSTGRES_USER}"
+                  : "${POSTGRES_PASSWORD:?Missing POSTGRES_PASSWORD}"
 
                   mkdir -p /work/repo/ihv /work/repo/scripts /work/repo/scripts/ihv_sorter /work/repo/map/ingestion /work/repo/GIS/scripts /work/repo/GIS/kmz /work/repo/GIS/BLOCKS /work/unsorted /work/out /work/tmp
                   cp /assets/sort_unsorted_media_by_block.py /work/repo/scripts/ihv_sorter/sort_unsorted_media_by_block.py
@@ -93,14 +99,11 @@ spec:
                   sample_density="${SAMPLE_DENSITY:-10}"
                   folder_density="${FOLDER_DENSITY:-10}"
                   no_exiftool="${NO_EXIFTOOL:-0}"
-                  kmz_prefix="${S3_KMZ_PREFIX:-IHV_UPLOAD/GIS/IHV}"
-                  kmz_helper="/work/repo/scripts/ihv_sorter/kmz_source.py"
+                  postgis_helper="/work/repo/scripts/ihv_sorter/postgis_boundaries.py"
                   endpoint_args=""
                   if [ -n "${S3_ENDPOINT_URL:-}" ]; then
                     endpoint_args="--endpoint-url ${S3_ENDPOINT_URL}"
                   fi
-
-                  temp_kmz_dir="$(mktemp -d)"
 
                   run_date="$(date -u +%F)"
                   out_name="SORTED_${run_date}.txt"
@@ -164,69 +167,15 @@ spec:
 
                   cleanup_tmp() {
                     stop_progress_uploader
-                    if [ -n "${temp_kmz_dir:-}" ]; then
-                      rm -rf "${temp_kmz_dir}"
-                    fi
                   }
 
                   trap cleanup_tmp EXIT INT TERM
 
-                  latest_kmz_key="$(python "${kmz_helper}" select "${S3_BUCKET}" "${kmz_prefix}" "${S3_ENDPOINT_URL:-}")"
-                  if [ -z "${latest_kmz_key:-}" ]; then
-                    echo "No KMZ objects found under ${kmz_prefix}" >&2
+                  rm -f /work/repo/GIS/BLOCKS/*.kml
+                  if ! python "${postgis_helper}" export --output-dir /work/repo/GIS/BLOCKS; then
+                    echo "Failed to export block polygons from PostGIS" >&2
                     exit 1
                   fi
-
-                  kmz_path="${temp_kmz_dir}/latest.kmz"
-                  echo "Downloading KMZ source from s3://${S3_BUCKET}/${latest_kmz_key}"
-                  kmz_download_attempts="${S3_KMZ_DOWNLOAD_ATTEMPTS:-5}"
-                  kmz_download_retry_delay_seconds="${S3_KMZ_DOWNLOAD_RETRY_DELAY_SECONDS:-15}"
-                  kmz_download_succeeded=0
-                  kmz_download_attempt=1
-                  while [ "${kmz_download_attempt}" -le "${kmz_download_attempts}" ]; do
-                    rm -f "${kmz_path}"
-                    if aws ${endpoint_args} s3 cp --no-progress \
-                      "s3://${S3_BUCKET}/${latest_kmz_key}" "${kmz_path}"; then
-                      if python - "${kmz_path}" <<'PY'
-                  import sys
-                  import zipfile
-
-                  path = sys.argv[1]
-                  try:
-                      with zipfile.ZipFile(path) as archive:
-                          if "doc.kml" not in archive.namelist():
-                              raise ValueError("missing doc.kml")
-                          bad_member = archive.testzip()
-                          if bad_member is not None:
-                              raise ValueError(f"CRC validation failed for {bad_member}")
-                  except (OSError, ValueError, zipfile.BadZipFile) as exc:
-                      print(f"KMZ integrity validation failed: {exc}", file=sys.stderr)
-                      raise SystemExit(1)
-                  PY
-                      then
-                        kmz_download_succeeded=1
-                        break
-                      fi
-                    else
-                      echo "KMZ download attempt ${kmz_download_attempt}/${kmz_download_attempts} failed" >&2
-                    fi
-                    rm -f "${kmz_path}"
-                    if [ "${kmz_download_attempt}" -lt "${kmz_download_attempts}" ]; then
-                      sleep "${kmz_download_retry_delay_seconds}"
-                    fi
-                    kmz_download_attempt=$((kmz_download_attempt + 1))
-                  done
-                  if [ "${kmz_download_succeeded}" -ne 1 ]; then
-                    echo "Failed to download and validate KMZ source after ${kmz_download_attempts} attempts: ${latest_kmz_key}" >&2
-                    exit 1
-                  fi
-
-                  if ! python "${kmz_helper}" extract "${kmz_path}" "${temp_kmz_dir}"; then
-                    echo "Failed to extract block polygons from ${latest_kmz_key}" >&2
-                    exit 1
-                  fi
-
-                  cp "${temp_kmz_dir}"/*.kml /work/repo/GIS/BLOCKS/
 
                   set -- \
                     python /work/repo/scripts/ihv_sorter/sort_unsorted_media_by_block.py \
@@ -263,6 +212,8 @@ spec:
                 - secretRef:
                     name: __S3_SECRET_NAME__
                 - secretRef:
+                    name: map-postgis-credentials
+                - secretRef:
                     name: jhub-hub-restart-email
                     optional: true
               env:
@@ -272,18 +223,20 @@ spec:
                   value: "__CEPHFS_SOURCE_PATH__"
                 - name: S3_OUTPUT_PREFIX
                   value: "__S3_OUTPUT_PREFIX__"
-                - name: S3_KMZ_PREFIX
-                  value: "__S3_KMZ_PREFIX__"
+                - name: POSTGRES_HOST
+                  value: "__POSTGRES_HOST__"
+                - name: POSTGRES_PORT
+                  value: "__POSTGRES_PORT__"
+                - name: POSTGIS_SCHEMA
+                  value: "__POSTGIS_SCHEMA__"
+                - name: POSTGIS_BOUNDARY_TYPE
+                  value: "__POSTGIS_BOUNDARY_TYPE__"
                 - name: SAMPLE_DENSITY
                   value: "__SAMPLE_DENSITY__"
                 - name: FOLDER_DENSITY
                   value: "__FOLDER_DENSITY__"
                 - name: NO_EXIFTOOL
                   value: "__NO_EXIFTOOL__"
-                - name: S3_KMZ_DOWNLOAD_ATTEMPTS
-                  value: "5"
-                - name: S3_KMZ_DOWNLOAD_RETRY_DELAY_SECONDS
-                  value: "15"
                 - name: SORTER_EXIFTOOL_TIMEOUT_SECONDS
                   value: "900"
                 - name: AWS_ACCESS_KEY_ID
