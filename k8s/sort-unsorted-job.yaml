@@ -17,7 +17,7 @@ metadata:
   name: __JOB_NAME__
   namespace: __NAMESPACE__
 spec:
-  backoffLimit: 0
+  backoffLimit: 1
   ttlSecondsAfterFinished: 86400
   activeDeadlineSeconds: 36000
   template:
@@ -164,7 +164,47 @@ spec:
 
               kmz_path="${temp_kmz_dir}/latest.kmz"
               echo "Downloading KMZ source from s3://${S3_BUCKET}/${latest_kmz_key}"
-              aws ${endpoint_args} s3 cp --no-progress "s3://${S3_BUCKET}/${latest_kmz_key}" "${kmz_path}"
+              kmz_download_attempts="${S3_KMZ_DOWNLOAD_ATTEMPTS:-5}"
+              kmz_download_retry_delay_seconds="${S3_KMZ_DOWNLOAD_RETRY_DELAY_SECONDS:-15}"
+              kmz_download_succeeded=0
+              kmz_download_attempt=1
+              while [ "${kmz_download_attempt}" -le "${kmz_download_attempts}" ]; do
+                rm -f "${kmz_path}"
+                if aws ${endpoint_args} s3 cp --no-progress \
+                  "s3://${S3_BUCKET}/${latest_kmz_key}" "${kmz_path}"; then
+                  if python - "${kmz_path}" <<'PY'
+              import sys
+              import zipfile
+
+              path = sys.argv[1]
+              try:
+                  with zipfile.ZipFile(path) as archive:
+                      if "doc.kml" not in archive.namelist():
+                          raise ValueError("missing doc.kml")
+                      bad_member = archive.testzip()
+                      if bad_member is not None:
+                          raise ValueError(f"CRC validation failed for {bad_member}")
+              except (OSError, ValueError, zipfile.BadZipFile) as exc:
+                  print(f"KMZ integrity validation failed: {exc}", file=sys.stderr)
+                  raise SystemExit(1)
+              PY
+                  then
+                    kmz_download_succeeded=1
+                    break
+                  fi
+                else
+                  echo "KMZ download attempt ${kmz_download_attempt}/${kmz_download_attempts} failed" >&2
+                fi
+                rm -f "${kmz_path}"
+                if [ "${kmz_download_attempt}" -lt "${kmz_download_attempts}" ]; then
+                  sleep "${kmz_download_retry_delay_seconds}"
+                fi
+                kmz_download_attempt=$((kmz_download_attempt + 1))
+              done
+              if [ "${kmz_download_succeeded}" -ne 1 ]; then
+                echo "Failed to download and validate KMZ source after ${kmz_download_attempts} attempts: ${latest_kmz_key}" >&2
+                exit 1
+              fi
 
               if ! python "${kmz_helper}" extract "${kmz_path}" "${temp_kmz_dir}"; then
                 echo "Failed to extract block polygons from ${latest_kmz_key}" >&2
@@ -219,6 +259,12 @@ spec:
               value: "__FOLDER_DENSITY__"
             - name: NO_EXIFTOOL
               value: "__NO_EXIFTOOL__"
+            - name: S3_KMZ_DOWNLOAD_ATTEMPTS
+              value: "5"
+            - name: S3_KMZ_DOWNLOAD_RETRY_DELAY_SECONDS
+              value: "15"
+            - name: SORTER_EXIFTOOL_TIMEOUT_SECONDS
+              value: "900"
             - name: AWS_ACCESS_KEY_ID
               valueFrom:
                 secretKeyRef:

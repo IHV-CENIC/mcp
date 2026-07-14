@@ -34,6 +34,7 @@ def run_text_command(
     *,
     check: bool = False,
     input_text: str | None = None,
+    timeout: float | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Run a command with captured UTF-8 text output.
 
@@ -41,6 +42,7 @@ def run_text_command(
         args: Command vector to execute.
         check: Whether to raise on a non-zero exit status.
         input_text: Optional stdin payload passed to the command.
+        timeout: Optional maximum runtime in seconds.
 
     Returns:
         The completed process with stdout and stderr captured as text.
@@ -55,6 +57,7 @@ def run_text_command(
         capture_output=True,
         text=True,
         input=input_text,
+        timeout=timeout,
         encoding="utf-8",
         errors="replace",
     )
