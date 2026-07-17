@@ -244,6 +244,12 @@ There is also a nightly CronJob installer for unattended runs at 01:00 Pacific t
 - Installer:
   [scripts/install_sort_unsorted_cronjob.sh](scripts/install_sort_unsorted_cronjob.sh)
 
+Both launchers source direct helper owners: `sort_unsorted_common.sh` provides defaults and
+checked-in paths, `sort_unsorted_asset_configmap.sh` validates and stages the source bundle, and
+`sort_unsorted_manifest.sh` renders, patches, and applies the Job or CronJob manifest. This keeps
+the temporary ConfigMap lifecycle separate from deployment-template behavior without changing the
+manual or nightly command interfaces.
+
 Each run publishes two artifacts under the configured output prefix, `_test/` by default:
 
 - `SORTED_<date>.txt` for the human-readable routing report

@@ -13,8 +13,12 @@
 #   CRON_SCHEDULE, CRON_TIME_ZONE, SORTER_IMAGE, S3_SECRET_NAME
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=./sort_unsorted_common.sh
+# shellcheck source=mcp/scripts/sort_unsorted_common.sh
 source "${HERE}/sort_unsorted_common.sh"
+# shellcheck source=mcp/scripts/sort_unsorted_asset_configmap.sh
+source "${HERE}/sort_unsorted_asset_configmap.sh"
+# shellcheck source=mcp/scripts/sort_unsorted_manifest.sh
+source "${HERE}/sort_unsorted_manifest.sh"
 
 sort_unsorted_load_common_env_defaults
 : "${CRONJOB_NAME:=ihv-sort-unsorted-nightly}"
@@ -27,9 +31,8 @@ sort_unsorted_require_cmd kubectl || exit 1
 
 sort_unsorted_resolve_repo_paths "mcp/k8s/sort-unsorted-cronjob.yaml"
 
-# Validate the checked-in sorter assets, stage the ConfigMap, and populate the shared manifest
-# argument bundle through the common helper instead of maintaining the setup sequence locally.
-sort_unsorted_prepare_manifest_assets \
+# Validate and stage checked-in sorter assets before building the manifest argument bundle.
+sort_unsorted_stage_assets \
 	"CronJob" \
 	"${SORT_UNSORTED_TEMPLATE_PATH}" \
 	"${SORT_UNSORTED_SORTER_PATH}" \
@@ -41,9 +44,10 @@ sort_unsorted_prepare_manifest_assets \
 	"${NAMESPACE}" \
 	"${ASSET_CONFIGMAP}" \
 	"apply" || exit 1
+sort_unsorted_build_template_args "${ASSET_CONFIGMAP}"
 
-# Render the CronJob template through the shared sorter helper instead of maintaining one more
-# local sed pipeline for the same placeholder substitution path.
+# Render the CronJob template through the manifest owner instead of maintaining a local sed
+# pipeline for placeholder substitution or node-avoidance patching.
 sort_unsorted_apply_rendered_manifest \
 	"${NAMESPACE}" \
 	"${SORT_UNSORTED_TEMPLATE_PATH}" \

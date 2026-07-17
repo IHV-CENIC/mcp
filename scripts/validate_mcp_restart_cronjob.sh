@@ -26,15 +26,15 @@ CRONJOB_NAME="${2:-ihv-mcp-restart}"
 DEPLOYMENT_NAME="${3:-ihv-mcp}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 persist_logs_helper="${PERSIST_K8S_LOGS_HELPER:-${HERE}/../../scripts/persist_k8s_failure_logs.sh}"
-# shellcheck source=../../scripts/cronjob_manual_trigger_common.sh
+# shellcheck source=scripts/cronjob_manual_trigger_common.sh
 source "${HERE}/../../scripts/cronjob_manual_trigger_common.sh"
-# shellcheck source=../../scripts/job_failure_logging_common.sh
+# shellcheck source=scripts/job_failure_logging_common.sh
 source "${HERE}/../../scripts/job_failure_logging_common.sh"
 # Stamp the manual validation job so repeated runs preserve earlier evidence for inspection.
 RUN_ID="$(date +%Y%m%d-%H%M%S)"
 JOB_NAME="$(manual_cronjob_job_name "${CRONJOB_NAME}" "${RUN_ID}")"
 
-require_cmd kubectl || exit 2
+failure_log_require_command kubectl || exit 2
 
 echo "== Precheck =="
 kubectl -n "${NAMESPACE}" get cronjob "${CRONJOB_NAME}" >/dev/null
