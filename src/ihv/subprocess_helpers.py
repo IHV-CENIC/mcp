@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 import shutil
 import subprocess
+from typing import Any as _Any
 
 
 def require_binary(name: str) -> str:
@@ -51,13 +52,17 @@ def run_text_command(
         subprocess.CalledProcessError: Raised when ``check`` is ``True`` and the command exits
             non-zero.
     """
+    run_kwargs: dict[str, _Any] = {
+        "check": check,
+        "capture_output": True,
+        "text": True,
+        "input": input_text,
+        "encoding": "utf-8",
+        "errors": "replace",
+    }
+    if timeout is not None:
+        run_kwargs["timeout"] = timeout
     return subprocess.run(
         list(args),
-        check=check,
-        capture_output=True,
-        text=True,
-        input=input_text,
-        timeout=timeout,
-        encoding="utf-8",
-        errors="replace",
+        **run_kwargs,
     )
