@@ -1,15 +1,8 @@
-#!/usr/bin/env python3
-"""
-Index image files into Qdrant for RAG search.
+"""Run the package-owned CLI for indexing images into Qdrant.
 
-Extracts text from images via OCR and optionally generates captions.
-
-Usage:
-    PYTHONPATH=mcp/src python mcp/scripts/index_images.py \\
-        --images-dir /path/to/images \\
-        --qdrant-url http://localhost:6333 \\
-        --collection ihv_images \\
-        --state-path data/image_index_state.json
+The :mod:`ihv.image_indexer` module owns OCR and caption processing. This module owns
+command-line argument parsing and summary rendering for the supported
+``python -m ihv.index_images`` entrypoint.
 """
 
 from __future__ import annotations
@@ -20,22 +13,20 @@ from pathlib import Path
 from typing import Any
 
 from ihv.image_indexer import index_images
+from ihv.indexer_cli_arguments import add_toggle_arg_pair, positive_int_or_none
 from ihv.indexer_cli_parser import (
     IndexerCommandParserSpec,
     build_indexer_command_parser,
 )
-from ihv.indexer_cli_arguments import (
-    add_toggle_arg_pair,
-    positive_int_or_none,
-)
 from ihv.indexer_cli_runner import IndexerCliRunSpec, run_indexer_cli
 
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 def _build_parser() -> argparse.ArgumentParser:
     """Build the CLI parser for the image indexing command."""
+
     parser = build_indexer_command_parser(
         IndexerCommandParserSpec(
             description="Index images into Qdrant",
@@ -70,6 +61,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
 def _run_indexer(args: Any) -> dict[str, object]:
     """Map parsed CLI arguments onto the image indexer entrypoint."""
+
     return index_images(
         images_dir=args.images_dir,
         qdrant_url=args.qdrant_url,
@@ -86,7 +78,15 @@ def _run_indexer(args: Any) -> dict[str, object]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """CLI entrypoint: index images into Qdrant (OCR and/or captioning)."""
+    """Run the image-indexing CLI and return its process exit code.
+
+    Args:
+        argv: Optional command-line arguments excluding the executable name.
+
+    Returns:
+        A process-style status code after indexing or parser handling completes.
+    """
+
     return run_indexer_cli(
         IndexerCliRunSpec(
             parser=_build_parser(),

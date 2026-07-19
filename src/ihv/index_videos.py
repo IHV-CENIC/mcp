@@ -1,16 +1,8 @@
-#!/usr/bin/env python3
-"""
-Index video files into Qdrant for RAG search.
+"""Run the package-owned CLI for indexing videos into Qdrant.
 
-Extracts transcript (ASR), keyframe OCR, and optional captions, then chunks
-by time range.
-
-Usage:
-    PYTHONPATH=mcp/src python mcp/scripts/index_videos.py \
-        --videos-dir /path/to/videos \
-        --qdrant-url http://localhost:6333 \
-        --collection ihv_videos \
-        --state-path data/video_index_state.json
+The :mod:`ihv.video_indexer` module owns ASR, keyframe, OCR, and caption processing. This
+module owns command-line argument parsing and summary rendering for the supported
+``python -m ihv.index_videos`` entrypoint.
 """
 
 from __future__ import annotations
@@ -20,24 +12,25 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from ihv.indexer_cli_parser import (
-    IndexerCommandParserSpec,
-    build_indexer_command_parser,
-)
 from ihv.indexer_cli_arguments import (
     add_chunking_args,
     add_toggle_arg_pair,
     positive_int_or_none,
 )
+from ihv.indexer_cli_parser import (
+    IndexerCommandParserSpec,
+    build_indexer_command_parser,
+)
 from ihv.indexer_cli_runner import IndexerCliRunSpec, run_indexer_cli
 from ihv.video_indexer import index_videos
 
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 def _build_parser() -> argparse.ArgumentParser:
     """Build the CLI parser for the video indexing command."""
+
     parser = build_indexer_command_parser(
         IndexerCommandParserSpec(
             description="Index videos into Qdrant",
@@ -103,6 +96,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
 def _run_indexer(args: Any) -> dict[str, object]:
     """Map parsed CLI arguments onto the video indexer entrypoint."""
+
     return index_videos(
         videos_dir=args.videos_dir,
         qdrant_url=args.qdrant_url,
@@ -126,7 +120,15 @@ def _run_indexer(args: Any) -> dict[str, object]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """CLI entrypoint: index videos into Qdrant."""
+    """Run the video-indexing CLI and return its process exit code.
+
+    Args:
+        argv: Optional command-line arguments excluding the executable name.
+
+    Returns:
+        A process-style status code after indexing or parser handling completes.
+    """
+
     return run_indexer_cli(
         IndexerCliRunSpec(
             parser=_build_parser(),

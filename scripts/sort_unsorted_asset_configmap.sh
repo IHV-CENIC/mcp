@@ -100,6 +100,7 @@ sort_unsorted_build_configmap_args() {
 	local gis_kml_dir="$6"
 	local helper_py
 	local base_name
+	local scripts_package_init
 	local -a helper_py_files=()
 
 	SORT_UNSORTED_CONFIGMAP_ARGS=()
@@ -112,6 +113,8 @@ sort_unsorted_build_configmap_args() {
 		echo "No sorter helper Python files found in ${helper_dir}" >&2
 		return 1
 	fi
+	# The Job imports the sorter through the repository's canonical ``scripts`` package.
+	scripts_package_init="$(dirname "${helper_dir}")/__init__.py"
 
 	SORT_UNSORTED_CONFIGMAP_ARGS=(
 		--from-file="sort_unsorted_media_by_block.py=${sorter_path}"
@@ -126,6 +129,7 @@ sort_unsorted_build_configmap_args() {
 		SORT_UNSORTED_CONFIGMAP_ARGS+=("--from-file=ihv_sorter__${base_name}=${helper_py}")
 	done
 	SORT_UNSORTED_CONFIGMAP_ARGS+=(
+		--from-file="scripts____init__.py=${scripts_package_init}"
 		--from-file="ihv____init__.py=${ihv_helper_dir}/__init__.py"
 		--from-file="ihv__subprocess_helpers.py=${ihv_helper_dir}/subprocess_helpers.py"
 		--from-file="GIS_scripts__coordinate_parsing.py=${gis_helper_dir}/coordinate_parsing.py"

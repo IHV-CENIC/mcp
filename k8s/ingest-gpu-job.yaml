@@ -29,7 +29,7 @@ spec:
             - |
               set -e
               export PYTHONPATH="/app/mcp/src${PYTHONPATH:+:${PYTHONPATH}}"
-              python mcp/scripts/index_papers.py \
+              python -m ihv.index_papers \
                 --papers-dir /storage/papers \
                 --qdrant-url http://qdrant:6333 \
                 --collection ihv_chunks \

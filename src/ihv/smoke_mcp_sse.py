@@ -1,7 +1,8 @@
-"""CLI smoke test for the MCP server over SSE.
+"""Smoke test the MCP server over SSE.
 
-The helper verifies the HTTP health endpoint first, then exercises the MCP ``search`` and
-``fetch`` tools to confirm end-to-end SSE request and response wiring.
+Run from the repository root with ``PYTHONPATH=mcp/src python -m ihv.smoke_mcp_sse``.
+The command verifies the HTTP health endpoint, then exercises the MCP ``search`` and ``fetch``
+tools to confirm end-to-end SSE request and response wiring.
 """
 
 from __future__ import annotations

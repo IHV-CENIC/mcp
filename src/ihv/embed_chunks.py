@@ -1,9 +1,10 @@
 """Embed chunk JSONL into Qdrant-ready point JSONL.
 
-This CLI reads chunk records produced by the paper indexing pipeline, batches the chunk text
-through the embedding backend, and writes JSONL point records that
-``mcp/scripts/upsert_points.py`` can send to Qdrant. Payload defaults are delegated to
-``ihv.qdrant_payloads`` so point-file generation stays aligned with direct indexer upserts.
+Run from the repository root with ``PYTHONPATH=mcp/src python -m ihv.embed_chunks``.
+The command reads chunks produced by :mod:`ihv.chunk_pages`, batches their text through the
+embedding backend, and writes points that :mod:`ihv.upsert_points` can send to Qdrant.
+Payload defaults remain delegated to :mod:`ihv.qdrant_payloads` so point-file generation stays
+aligned with direct indexer upserts.
 """
 
 from __future__ import annotations
@@ -34,7 +35,7 @@ def main() -> int:
     parser.add_argument(
         "--chunks",
         default="data/chunks.jsonl",
-        help="Input chunks JSONL (from mcp/scripts/chunk_pages.py)",
+        help="Input chunks JSONL (from ihv.chunk_pages)",
     )
     parser.add_argument(
         "--out",

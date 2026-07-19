@@ -1,6 +1,8 @@
-"""CLI: index PDFs into Qdrant.
+"""Run the package-owned CLI for incrementally indexing PDFs into Qdrant.
 
-This is a thin command-line wrapper around `ihv.paper_indexer.index_papers`.
+The :mod:`ihv.paper_indexer` module owns PDF processing. This module owns command-line
+argument parsing and summary rendering for the supported ``python -m ihv.index_papers``
+entrypoint.
 """
 
 from __future__ import annotations
@@ -10,14 +12,14 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from ihv.indexer_cli_parser import (
-    IndexerCommandParserSpec,
-    build_indexer_command_parser,
-)
 from ihv.indexer_cli_arguments import (
     add_chunking_args,
     add_parent_chunking_args,
     positive_int_or_none,
+)
+from ihv.indexer_cli_parser import (
+    IndexerCommandParserSpec,
+    build_indexer_command_parser,
 )
 from ihv.indexer_cli_runner import IndexerCliRunSpec, run_indexer_cli
 from ihv.paper_indexer import index_papers
@@ -25,6 +27,7 @@ from ihv.paper_indexer import index_papers
 
 def _build_parser() -> argparse.ArgumentParser:
     """Build the CLI parser for the paper indexing command."""
+
     parser = build_indexer_command_parser(
         IndexerCommandParserSpec(
             description=(
@@ -49,6 +52,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
 def _run_indexer(args: Any) -> dict[str, object]:
     """Map parsed CLI arguments onto the paper indexer entrypoint."""
+
     return index_papers(
         papers_dir=args.papers_dir,
         qdrant_url=args.qdrant_url,
@@ -66,7 +70,15 @@ def _run_indexer(args: Any) -> dict[str, object]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """CLI entrypoint: incrementally index PDFs into Qdrant for retrieval."""
+    """Run the paper-indexing CLI and return its process exit code.
+
+    Args:
+        argv: Optional command-line arguments excluding the executable name.
+
+    Returns:
+        A process-style status code after indexing or parser handling completes.
+    """
+
     return run_indexer_cli(
         IndexerCliRunSpec(
             parser=_build_parser(),

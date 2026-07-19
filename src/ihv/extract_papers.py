@@ -1,8 +1,8 @@
 """Extract per-page text and metadata from PDFs into JSONL.
 
-This CLI walks the configured paper directory, extracts page text plus basic
-document metadata, and writes one JSON object per page for downstream chunking
-and embedding steps.
+Run from the repository root with ``PYTHONPATH=mcp/src python -m ihv.extract_papers``.
+The command walks the configured paper directory and writes one JSON object per page for
+downstream :mod:`ihv.chunk_pages` and embedding steps.
 """
 
 from __future__ import annotations

@@ -1,8 +1,8 @@
-"""CLI: chunk extracted page text into retrieval chunks.
+"""Chunk extracted page text into retrieval chunks.
 
-Reads JSONL page records (typically produced by `mcp/scripts/extract_papers.py`),
-groups them by source PDF, and emits chunk JSONL suitable for embedding and
-upserting into Qdrant.
+Run from the repository root with ``PYTHONPATH=mcp/src python -m ihv.chunk_pages``.
+It reads page JSONL produced by :mod:`ihv.extract_papers`, groups records by source PDF, and
+emits chunk JSONL suitable for embedding and Qdrant upsert.
 """
 
 from __future__ import annotations
@@ -21,8 +21,8 @@ from ihv.page_chunking import chunk_pages
 def main() -> int:
     """Chunk extracted PDF pages into overlapping text chunks.
 
-    Reads JSONL page records (from mcp/scripts/extract_papers.py), groups by source PDF, and
-    writes JSONL chunk records suitable for embedding/upsert.
+    Reads JSONL page records from :mod:`ihv.extract_papers`, groups by source PDF, and writes
+    JSONL chunk records suitable for embedding and upsert.
     """
 
     parser = argparse.ArgumentParser(
@@ -31,7 +31,7 @@ def main() -> int:
     parser.add_argument(
         "--pages",
         default="data/pages.jsonl",
-        help="Input JSONL path produced by mcp/scripts/extract_papers.py",
+        help="Input JSONL path produced by ihv.extract_papers",
     )
     parser.add_argument(
         "--out",

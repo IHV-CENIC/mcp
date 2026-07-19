@@ -56,9 +56,9 @@ search and fetch orchestration.
 - `k8s/` - Qdrant, MCP, ingress, and ingestion manifests for the retrieval stack
 - `supervisord.conf` - process supervisor for the combined local container
 - `src/ihv/mcp_server.py` - canonical package entrypoint for the MCP server
-- `scripts/smoke_mcp_sse.py` - end-to-end health and SSE smoke test
-- `scripts/index_*.py` - ingestion entrypoints for papers, code, images, and video
-- `scripts/qdrant_counts.py` - collection sizing helper for Qdrant validation
+- `src/ihv/smoke_mcp_sse.py` - end-to-end health and SSE smoke test
+- `src/ihv/index_*.py` - ingestion entrypoints for papers, code, images, and video
+- `src/ihv/qdrant_counts.py` - collection sizing helper for Qdrant validation
 - `scripts/macos_bootstrap.sh` - local MCP + ngrok bootstrap for launchd
 - `scripts/ngrok_tunnel.sh` - local ngrok tunnel helper for the MCP SSE endpoint
 - `scripts/install_launchagent.sh` - install the macOS LaunchAgent for local MCP boot
@@ -102,9 +102,9 @@ PYTHONPATH=mcp/src python -m ihv.mcp_server
 For local defaults, create `mcp/.env` with the values you need from the environment-variable
 list below, then export that file before starting the server.
 
-Direct indexer scripts under `mcp/scripts/` use the same explicit local package path. The MCP
-server itself uses the canonical `ihv.mcp_server` package module; container images provide the
-equivalent `/app/mcp/src` path themselves.
+The ingestion and operational commands use package-owned `ihv.*` modules with the same explicit
+local package path. The MCP server itself uses the canonical `ihv.mcp_server` package module;
+container images provide the equivalent `/app/mcp/src` path themselves.
 
 For macOS login-time local startup, use the moved launchd helpers:
 
@@ -191,7 +191,14 @@ curl -fsS -i -H "x-api-key: <MCP_API_KEY>" https://<your-hostname>/health
 SSE smoke test:
 
 ```bash
-python mcp/scripts/smoke_mcp_sse.py --base-url https://<your-hostname>
+PYTHONPATH=mcp/src python -m ihv.smoke_mcp_sse --base-url https://<your-hostname>
+```
+
+Qdrant collection counts:
+
+```bash
+PYTHONPATH=mcp/src python -m ihv.qdrant_counts --url http://127.0.0.1:6333 \
+  --collection ihv_chunks
 ```
 
 For restart-CronJob validation, use `bash mcp/scripts/validate_mcp_restart_cronjob.sh`. The
@@ -354,20 +361,32 @@ old six-hour deadline before publishing a fresh heartbeat, leaving
 
 ## Ingestion and indexing
 
-The MCP server reads from Qdrant collections populated by the retrieval indexing scripts under
-`mcp/scripts/`. Run one locally as `PYTHONPATH=mcp/src python mcp/scripts/<entrypoint>.py`.
-Common entrypoints include:
+The MCP server reads from Qdrant collections populated by package-owned retrieval indexing
+commands under `mcp/src/ihv/`. From the repository root, run one as
+`PYTHONPATH=mcp/src python -m ihv.<entrypoint>`. The supported entrypoints are:
 
-- `mcp/scripts/index_papers.py`
-- `mcp/scripts/index_code.py`
-- `mcp/scripts/index_images.py`
-- `mcp/scripts/index_videos.py`
-- [../scripts/list_nextcloud_share.py](../scripts/list_nextcloud_share.py)
+- `ihv.index_papers`
+- `ihv.index_code`
+- `ihv.index_images`
+- `ihv.index_videos`
 
-The typed indexing implementations now live under `mcp/src/ihv/` as `paper_indexer.py`,
-`code_indexer.py`, `image_indexer.py`, and `video_indexer.py`, with the shared state/config and
-runtime orchestration split between `indexing_state.py`, `indexing_runtime.py`, and
-`indexer_entrypoint_helpers.py`.
+The CLI modules own argument parsing and process exit behavior; `paper_indexer.py`,
+`code_indexer.py`, `image_indexer.py`, and `video_indexer.py` own typed processing. Shared
+state/config and runtime orchestration remain in `indexing_state.py`, `indexing_runtime.py`,
+and `indexer_entrypoint_helpers.py`.
+
+For the lower-level paper data-preparation pipeline, use the same package-owned command shape
+from the repository root:
+
+```bash
+PYTHONPATH=mcp/src python -m ihv.extract_papers --papers-dir papers --out data/pages.jsonl
+PYTHONPATH=mcp/src python -m ihv.chunk_pages --pages data/pages.jsonl --out data/chunks.jsonl
+PYTHONPATH=mcp/src python -m ihv.embed_chunks --chunks data/chunks.jsonl --out data/points.jsonl
+PYTHONPATH=mcp/src python -m ihv.upsert_points --points data/points.jsonl
+```
+
+Each module owns one pipeline stage: PDF page extraction, page chunking, vector embedding, and
+Qdrant upsert. The former direct paths under `mcp/scripts/` are retired.
 
 Video media extraction is split by concern: `video_extract.py` owns ffmpeg/ffprobe frame work and
 keyframe segments, while `video_transcription.py` owns audio extraction, Whisper integration, and

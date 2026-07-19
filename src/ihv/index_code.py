@@ -1,13 +1,8 @@
-#!/usr/bin/env python3
-"""
-Index code files into Qdrant for RAG search.
+"""Run the package-owned CLI for indexing repository code into Qdrant.
 
-Usage:
-    PYTHONPATH=mcp/src python mcp/scripts/index_code.py \\
-        --repo-root /path/to/repo \\
-        --qdrant-url http://localhost:6333 \\
-        --collection ihv_code \\
-        --state-path data/code_index_state.json
+The :mod:`ihv.code_indexer` module owns file processing. This module owns command-line
+argument parsing and summary rendering for the supported ``python -m ihv.index_code``
+entrypoint.
 """
 
 from __future__ import annotations
@@ -18,19 +13,20 @@ from pathlib import Path
 from typing import Any
 
 from ihv.code_indexer import index_code_files
+from ihv.indexer_cli_arguments import positive_int_or_none
 from ihv.indexer_cli_parser import (
     IndexerCommandParserSpec,
     build_indexer_command_parser,
 )
-from ihv.indexer_cli_arguments import positive_int_or_none
 from ihv.indexer_cli_runner import IndexerCliRunSpec, run_indexer_cli
 
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 def _build_parser() -> argparse.ArgumentParser:
     """Build the CLI parser for the code indexing command."""
+
     return build_indexer_command_parser(
         IndexerCommandParserSpec(
             description="Index code files into Qdrant",
@@ -50,6 +46,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
 def _run_indexer(args: Any) -> dict[str, object]:
     """Map parsed CLI arguments onto the code indexer entrypoint."""
+
     return index_code_files(
         repo_root=args.repo_root,
         qdrant_url=args.qdrant_url,
@@ -64,7 +61,15 @@ def _run_indexer(args: Any) -> dict[str, object]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """CLI entrypoint: index repository code files into Qdrant."""
+    """Run the code-indexing CLI and return its process exit code.
+
+    Args:
+        argv: Optional command-line arguments excluding the executable name.
+
+    Returns:
+        A process-style status code after indexing or parser handling completes.
+    """
+
     return run_indexer_cli(
         IndexerCliRunSpec(
             parser=_build_parser(),

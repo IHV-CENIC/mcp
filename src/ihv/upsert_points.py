@@ -1,7 +1,8 @@
-"""CLI: upsert embedded points into Qdrant.
+"""Upsert embedded points into Qdrant.
 
-Reads point records produced by `mcp/scripts/embed_chunks.py` and upserts them into
-a target Qdrant collection.
+Run from the repository root with ``PYTHONPATH=mcp/src python -m ihv.upsert_points``.
+It reads point records from :mod:`ihv.embed_chunks` and upserts them into a target Qdrant
+collection.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from qdrant_client.http.models import PointStruct
 
 
 def main() -> int:
-    """Upsert JSONL point records into Qdrant (creating the collection if needed)."""
+    """Upsert JSONL point records into Qdrant, creating the collection when needed."""
     from ihv.jsonl_records import load_jsonl_records
     from ihv.qdrant_helpers import build_qdrant_client, ensure_collection
 
@@ -21,7 +22,7 @@ def main() -> int:
     parser.add_argument(
         "--points",
         default="data/points.jsonl",
-        help="Input points JSONL (from mcp/scripts/embed_chunks.py)",
+        help="Input points JSONL (from ihv.embed_chunks)",
     )
     parser.add_argument("--collection", default="ihv_chunks")
     parser.add_argument("--qdrant-url", default="http://localhost:6333")

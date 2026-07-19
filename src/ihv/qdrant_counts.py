@@ -1,9 +1,8 @@
-#!/usr/bin/env python3
+"""Report point counts for a Qdrant collection.
 
-"""CLI: report point counts for a Qdrant collection.
-
-This helper is useful for quickly checking index size and (when applicable)
-child/parent chunk distributions.
+Run from the repository root with ``PYTHONPATH=mcp/src python -m ihv.qdrant_counts``.
+The command reports total, child, parent, and unlabeled point counts for retrieval-index
+validation.
 """
 
 import argparse
@@ -14,25 +13,25 @@ from qdrant_client.http.models import Filter, FieldCondition, MatchValue
 
 
 def _parse_args() -> argparse.Namespace:
-    """Parse CLI args for collection count reporting.
+    """Parse CLI arguments for collection count reporting.
 
     Returns:
         The populated argparse namespace for the count-report command.
     """
 
-    p = argparse.ArgumentParser(description="Count points in a Qdrant collection.")
-    p.add_argument("--url", default="http://127.0.0.1:6333")
-    p.add_argument("--collection", default="ihv_chunks")
-    p.add_argument("--retries", type=int, default=60)
-    p.add_argument("--sleep", type=float, default=0.25)
-    return p.parse_args()
+    parser = argparse.ArgumentParser(description="Count points in a Qdrant collection.")
+    parser.add_argument("--url", default="http://127.0.0.1:6333")
+    parser.add_argument("--collection", default="ihv_chunks")
+    parser.add_argument("--retries", type=int, default=60)
+    parser.add_argument("--sleep", type=float, default=0.25)
+    return parser.parse_args()
 
 
 def main() -> None:
     """Report total, child, and parent point counts for a Qdrant collection.
 
-    The helper retries the initial collection lookup so it can be used in startup probes while
-    a local or containerized Qdrant instance is still finishing initialization.
+    The command retries the initial collection lookup so it can run in startup probes while a
+    local or containerized Qdrant instance finishes initialization.
     """
 
     args = _parse_args()
@@ -45,8 +44,8 @@ def main() -> None:
         try:
             info = client.get_collection(args.collection)
             break
-        except Exception as e:  # noqa: BLE001
-            last = e
+        except Exception as error:  # noqa: BLE001
+            last = error
             time.sleep(args.sleep)
 
     if info is None:
