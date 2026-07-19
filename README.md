@@ -76,32 +76,19 @@ Tool result payloads follow the OpenAI MCP shape and are returned as JSON-encode
 
 ## Build images
 
-Build the CPU image from the repository root:
-
-```bash
-docker build -f mcp/Dockerfile -t ihv-mcp:latest .
-```
-
-Build the GPU image when embedding workloads should use ONNX Runtime GPU:
-
-```bash
-docker build -f mcp/Dockerfile.gpu -t ihv-mcp-gpu:latest .
-```
-
-Build and push the GPU image inside Kubernetes when the deployment needs an amd64 image from
-the current repo context. The helper uploads a minimal MCP build context to S3 and submits the
-rootless BuildKit Job template in
+Build and push MCP images only inside Kubernetes. The helper uploads a minimal MCP build context
+to S3 and submits the rootless BuildKit Job template in
 [k8s/build-mcp-image.buildkit.job.yaml](k8s/build-mcp-image.buildkit.job.yaml); the Job writes
-a Docker archive locally and pushes it with retrying skopeo copy:
+an image archive in the cluster and pushes it with retrying Skopeo copy. The default is the GPU
+image; select the CPU Dockerfile explicitly when needed:
 
 ```bash
 TAG=20260609-mcp-gpu-fix bash mcp/scripts/build_mcp_image_in_k8s.sh
-```
 
-Build the combined local image when you want Qdrant and the MCP server in one container:
-
-```bash
-docker build -f mcp/Dockerfile.combined -t ihv-mcp-combined:latest .
+IMAGE_NAME=ihv-mcp \
+DOCKERFILE=mcp/Dockerfile \
+TAG=20260609-mcp-cpu \
+bash mcp/scripts/build_mcp_image_in_k8s.sh
 ```
 
 ## Run locally
@@ -311,16 +298,9 @@ prefix, run:
 bash mcp/scripts/install_sort_unsorted_cronjob.sh
 ```
 
-The sorter image is built from [Dockerfile.sort-unsorted](Dockerfile.sort-unsorted). It
-installs a current `Image::ExifTool` via CPAN, so build it with a tag your cluster can pull:
-
-```bash
-docker build -f mcp/Dockerfile.sort-unsorted -t ihv-sort-unsorted:latest .
-```
-
-For the GitLab registry image used by the live cluster, prefer the in-cluster BuildKit/skopeo
-build path so the image is built as `linux/amd64` with the same push Secret used by the other
-cluster images:
+The sorter image is built from [Dockerfile.sort-unsorted](Dockerfile.sort-unsorted). It installs
+a current `Image::ExifTool` via CPAN. Build it through the in-cluster BuildKit/Skopeo path so the
+image is `linux/amd64` and uses the same push Secret as the other cluster images:
 
 ```bash
 IMAGE_NAME=ihv-sort-unsorted \
