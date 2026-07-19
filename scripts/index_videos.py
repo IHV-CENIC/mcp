@@ -6,7 +6,7 @@ Extracts transcript (ASR), keyframe OCR, and optional captions, then chunks
 by time range.
 
 Usage:
-    python mcp/scripts/index_videos.py \
+    PYTHONPATH=mcp/src python mcp/scripts/index_videos.py \
         --videos-dir /path/to/videos \
         --qdrant-url http://localhost:6333 \
         --collection ihv_videos \
@@ -17,23 +17,23 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
-from mcp_script_bootstrap import REPO_ROOT, ensure_mcp_src_on_path
-
-ensure_mcp_src_on_path()
-
-from ihv.indexer_cli_parser import (  # noqa: E402
+from ihv.indexer_cli_parser import (
     IndexerCommandParserSpec,
     build_indexer_command_parser,
 )
-from ihv.indexer_cli_arguments import (  # noqa: E402
+from ihv.indexer_cli_arguments import (
     add_chunking_args,
     add_toggle_arg_pair,
     positive_int_or_none,
 )
-from ihv.indexer_cli_runner import IndexerCliRunSpec, run_indexer_cli  # noqa: E402
-from ihv.video_indexer import index_videos  # noqa: E402
+from ihv.indexer_cli_runner import IndexerCliRunSpec, run_indexer_cli
+from ihv.video_indexer import index_videos
+
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def _build_parser() -> argparse.ArgumentParser:

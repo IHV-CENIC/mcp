@@ -5,7 +5,7 @@ Index image files into Qdrant for RAG search.
 Extracts text from images via OCR and optionally generates captions.
 
 Usage:
-    python mcp/scripts/index_images.py \\
+    PYTHONPATH=mcp/src python mcp/scripts/index_images.py \\
         --images-dir /path/to/images \\
         --qdrant-url http://localhost:6333 \\
         --collection ihv_images \\
@@ -16,22 +16,22 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
-from mcp_script_bootstrap import REPO_ROOT, ensure_mcp_src_on_path
-
-ensure_mcp_src_on_path()
-
-from ihv.image_indexer import index_images  # noqa: E402
-from ihv.indexer_cli_parser import (  # noqa: E402
+from ihv.image_indexer import index_images
+from ihv.indexer_cli_parser import (
     IndexerCommandParserSpec,
     build_indexer_command_parser,
 )
-from ihv.indexer_cli_arguments import (  # noqa: E402
+from ihv.indexer_cli_arguments import (
     add_toggle_arg_pair,
     positive_int_or_none,
 )
-from ihv.indexer_cli_runner import IndexerCliRunSpec, run_indexer_cli  # noqa: E402
+from ihv.indexer_cli_runner import IndexerCliRunSpec, run_indexer_cli
+
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def _build_parser() -> argparse.ArgumentParser:

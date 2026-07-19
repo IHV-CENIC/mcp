@@ -12,13 +12,8 @@ import argparse
 import json
 from pathlib import Path
 
-from mcp_script_bootstrap import ensure_mcp_src_on_path
-
-
-ensure_mcp_src_on_path()
-
-from ihv.jsonl_records import load_jsonl_records  # noqa: E402
-from ihv.qdrant_payloads import ChunkPayloadRequest, build_chunk_payload  # noqa: E402
+from ihv.jsonl_records import load_jsonl_records
+from ihv.qdrant_payloads import ChunkPayloadRequest, build_chunk_payload
 
 
 def main() -> int:

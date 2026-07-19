@@ -5,7 +5,8 @@
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app/mcp/src
 
 # Keep Hugging Face/fastembed caches inside the image filesystem.
 ENV HF_HOME=/app/.cache/huggingface
@@ -33,4 +34,4 @@ EXPOSE 9291
 ENV MCP_HOST=0.0.0.0 \
     MCP_PORT=9291
 
-CMD ["python", "mcp/scripts/run_mcp_server.py"]
+CMD ["python", "-m", "ihv.mcp_server"]

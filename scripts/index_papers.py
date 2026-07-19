@@ -10,21 +10,17 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from mcp_script_bootstrap import ensure_mcp_src_on_path
-
-ensure_mcp_src_on_path()
-
-from ihv.indexer_cli_parser import (  # noqa: E402
+from ihv.indexer_cli_parser import (
     IndexerCommandParserSpec,
     build_indexer_command_parser,
 )
-from ihv.indexer_cli_arguments import (  # noqa: E402
+from ihv.indexer_cli_arguments import (
     add_chunking_args,
     add_parent_chunking_args,
     positive_int_or_none,
 )
-from ihv.indexer_cli_runner import IndexerCliRunSpec, run_indexer_cli  # noqa: E402
-from ihv.paper_indexer import index_papers  # noqa: E402
+from ihv.indexer_cli_runner import IndexerCliRunSpec, run_indexer_cli
+from ihv.paper_indexer import index_papers
 
 
 def _build_parser() -> argparse.ArgumentParser:

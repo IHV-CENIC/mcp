@@ -11,11 +11,6 @@ import argparse
 import json
 from pathlib import Path
 
-from mcp_script_bootstrap import ensure_mcp_src_on_path
-
-
-ensure_mcp_src_on_path()
-
 
 def main() -> int:
     """Extract per-page text and metadata from PDFs into JSONL.

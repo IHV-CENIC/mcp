@@ -9,16 +9,11 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from mcp_script_bootstrap import ensure_mcp_src_on_path
 from qdrant_client.http.models import PointStruct
-
-
-ensure_mcp_src_on_path()
 
 
 def main() -> int:
     """Upsert JSONL point records into Qdrant (creating the collection if needed)."""
-    # Import after the repo-local path bootstrap so this script still runs directly.
     from ihv.jsonl_records import load_jsonl_records
     from ihv.qdrant_helpers import build_qdrant_client, ensure_collection
 

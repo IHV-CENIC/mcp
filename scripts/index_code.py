@@ -3,7 +3,7 @@
 Index code files into Qdrant for RAG search.
 
 Usage:
-    python mcp/scripts/index_code.py \\
+    PYTHONPATH=mcp/src python mcp/scripts/index_code.py \\
         --repo-root /path/to/repo \\
         --qdrant-url http://localhost:6333 \\
         --collection ihv_code \\
@@ -14,19 +14,19 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
-from mcp_script_bootstrap import REPO_ROOT, ensure_mcp_src_on_path
-
-ensure_mcp_src_on_path()
-
-from ihv.code_indexer import index_code_files  # noqa: E402
-from ihv.indexer_cli_parser import (  # noqa: E402
+from ihv.code_indexer import index_code_files
+from ihv.indexer_cli_parser import (
     IndexerCommandParserSpec,
     build_indexer_command_parser,
 )
-from ihv.indexer_cli_arguments import positive_int_or_none  # noqa: E402
-from ihv.indexer_cli_runner import IndexerCliRunSpec, run_indexer_cli  # noqa: E402
+from ihv.indexer_cli_arguments import positive_int_or_none
+from ihv.indexer_cli_runner import IndexerCliRunSpec, run_indexer_cli
+
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def _build_parser() -> argparse.ArgumentParser:

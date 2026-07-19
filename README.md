@@ -55,7 +55,7 @@ search and fetch orchestration.
 - `src/ihv/` - retrieval implementation package used by the MCP server and ingestion tools
 - `k8s/` - Qdrant, MCP, ingress, and ingestion manifests for the retrieval stack
 - `supervisord.conf` - process supervisor for the combined local container
-- `scripts/run_mcp_server.py` - thin wrapper that boots `ihv.mcp_server`
+- `src/ihv/mcp_server.py` - canonical package entrypoint for the MCP server
 - `scripts/smoke_mcp_sse.py` - end-to-end health and SSE smoke test
 - `scripts/index_*.py` - ingestion entrypoints for papers, code, images, and video
 - `scripts/qdrant_counts.py` - collection sizing helper for Qdrant validation
@@ -96,11 +96,15 @@ bash mcp/scripts/build_mcp_image_in_k8s.sh
 If your Python environment is already set up, run the server directly from the repository root:
 
 ```bash
-python mcp/scripts/run_mcp_server.py
+PYTHONPATH=mcp/src python -m ihv.mcp_server
 ```
 
 For local defaults, create `mcp/.env` with the values you need from the environment-variable
 list below, then export that file before starting the server.
+
+Direct indexer scripts under `mcp/scripts/` use the same explicit local package path. The MCP
+server itself uses the canonical `ihv.mcp_server` package module; container images provide the
+equivalent `/app/mcp/src` path themselves.
 
 For macOS login-time local startup, use the moved launchd helpers:
 
@@ -171,10 +175,10 @@ The checked-in MCP/Qdrant manifests also set `metadata.namespace: ihv-cenic` on 
 resources so applying them from a kubeconfig whose default namespace is `ordingj` cannot create
 a second Qdrant stack or stale MCP ingress in the wrong namespace.
 
-The manifests expect the image to contain `mcp/scripts/run_mcp_server.py`, so if you publish to
-your own registry update the image reference in the selected manifest before applying it. The
-live GPU deployment uses a pinned GitLab image tag rather than Docker Hub `latest` so the
-container layout matches the checked-in `mcp/Dockerfile.gpu` path expectations.
+The manifests launch `python -m ihv.mcp_server` from the image's `mcp/src` package path, so if
+you publish to your own registry update the image reference in the selected manifest before
+applying it. The live GPU deployment uses a pinned GitLab image tag rather than Docker Hub
+`latest` so the running package version stays explicit.
 
 ## Validate the deployment
 
@@ -313,7 +317,7 @@ Then pass the pushed tag through `SORTER_IMAGE` when launching the Job or instal
 CronJob. Before rolling out any GitLab tag, verify that the registry has a pullable manifest:
 
 ```bash
-./.venv/bin/python scripts/dev/gitlab_registry_v2_probe.py \
+PYTHONPATH=mcp/src ./.venv/bin/python -m scripts.dev.gitlab_registry_v2_probe \
   --registry-repo ihv-cenic1/ihv/ihv-sort-unsorted \
   --tag <tag> \
   --layer-limit 0
@@ -351,7 +355,8 @@ old six-hour deadline before publishing a fresh heartbeat, leaving
 ## Ingestion and indexing
 
 The MCP server reads from Qdrant collections populated by the retrieval indexing scripts under
-`mcp/scripts/`. Common entrypoints include:
+`mcp/scripts/`. Run one locally as `PYTHONPATH=mcp/src python mcp/scripts/<entrypoint>.py`.
+Common entrypoints include:
 
 - `mcp/scripts/index_papers.py`
 - `mcp/scripts/index_code.py`

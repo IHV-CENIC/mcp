@@ -55,7 +55,8 @@ cleanup() {
 trap cleanup INT TERM HUP
 
 echo "[ihv] starting MCP server on :${MCP_PORT} ..."
-MCP_PORT="$MCP_PORT" "$PY" mcp/scripts/run_mcp_server.py &
+PYTHONPATH="$REPO_ROOT/mcp/src${PYTHONPATH:+:$PYTHONPATH}" \
+MCP_PORT="$MCP_PORT" "$PY" -m ihv.mcp_server &
 mcp_pid=$!
 
 # Give the server a moment to bind so ngrok doesn't error immediately.

@@ -116,8 +116,8 @@ sort_unsorted_build_configmap_args() {
 	SORT_UNSORTED_CONFIGMAP_ARGS=(
 		--from-file="sort_unsorted_media_by_block.py=${sorter_path}"
 	)
-	# Prefix helper module keys with `ihv_sorter__` so the Job-side bootstrap can reconstruct the
-	# package layout deterministically without relying on the original local directory structure.
+	# Prefix helper module keys with `ihv_sorter__` so the Job can reconstruct the package layout
+	# deterministically without relying on the original local directory structure.
 	for helper_py in "${helper_py_files[@]}"; do
 		base_name="$(basename "${helper_py}")"
 		if [[ "${base_name}" == "kmz_source.py" ]]; then
