@@ -266,7 +266,8 @@ sets are processed normally.
 
 The sorter pod loads block polygons from the live PostGIS `gis.map_catalog_boundaries` table,
 filtered to `POSTGIS_BOUNDARY_TYPE=vineyard_block` by default. It writes transient per-block KML
-files inside the pod for the existing sorter parser; it does not download or stage a KMZ archive.
+files inside the pod through `python -m scripts.ihv_sorter.postgis_boundaries export` for the
+existing sorter parser; it does not download or stage a KMZ archive.
 
 When a folder-set has a sidecar GPS track, the sorter now aligns that track across every media
 file in the folder instead of sampling a few files and projecting nearest-sample guesses across

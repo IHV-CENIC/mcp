@@ -86,7 +86,6 @@ spec:
               sample_density="${SAMPLE_DENSITY:-10}"
               folder_density="${FOLDER_DENSITY:-10}"
               no_exiftool="${NO_EXIFTOOL:-0}"
-              postgis_helper="/work/repo/scripts/ihv_sorter/postgis_boundaries.py"
               endpoint_args=""
               if [ -n "${S3_ENDPOINT_URL:-}" ]; then
                 endpoint_args="--endpoint-url ${S3_ENDPOINT_URL}"
@@ -159,7 +158,7 @@ spec:
               trap cleanup_tmp EXIT INT TERM
 
               rm -f /work/repo/GIS/BLOCKS/*.kml
-              if ! python "${postgis_helper}" export --output-dir /work/repo/GIS/BLOCKS; then
+              if ! python -m scripts.ihv_sorter.postgis_boundaries export --output-dir /work/repo/GIS/BLOCKS; then
                 echo "Failed to export block polygons from PostGIS" >&2
                 exit 1
               fi
