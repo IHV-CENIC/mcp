@@ -135,7 +135,6 @@ sort_unsorted_build_configmap_args() {
 		--from-file="GIS_scripts__coordinate_parsing.py=${gis_helper_dir}/coordinate_parsing.py"
 		--from-file="GIS_scripts__text_normalization.py=${gis_helper_dir}/text_normalization.py"
 		--from-file="map_ingestion____init__.py=${map_ingestion_dir}/__init__.py"
-		--from-file="map_ingestion__dji_capture_keys.py=${map_ingestion_dir}/dji_capture_keys.py"
 		--from-file="map_ingestion__spatial_kml.py=${map_ingestion_dir}/spatial_kml.py"
 		--from-file="GIS_kmz__kml_tree_helpers.py=${gis_kml_dir}/kml_tree_helpers.py"
 	)

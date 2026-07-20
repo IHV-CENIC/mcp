@@ -25,7 +25,6 @@ NAMESPACE="${1:-ihv-cenic}"
 CRONJOB_NAME="${2:-ihv-mcp-restart}"
 DEPLOYMENT_NAME="${3:-ihv-mcp}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-persist_logs_helper="${PERSIST_K8S_LOGS_HELPER:-${HERE}/../../scripts/persist_k8s_failure_logs.sh}"
 # shellcheck source=scripts/cronjob_manual_trigger_common.sh
 source "${HERE}/../../scripts/cronjob_manual_trigger_common.sh"
 # shellcheck source=scripts/job_failure_logging_common.sh
@@ -55,7 +54,6 @@ echo "Created job: ${JOB_NAME}"
 echo "== Wait for restart job completion =="
 if ! kubectl -n "${NAMESPACE}" wait --for=condition=complete --timeout=240s "job/${JOB_NAME}" >/dev/null; then
   persist_k8s_failure_logs_if_enabled \
-    "${persist_logs_helper}" \
     "job" \
     "${JOB_NAME}" \
     "${NAMESPACE}" \
@@ -68,7 +66,6 @@ echo "== Validate rollout completed =="
 # separately to catch broken restarts that only fail after the Job exits.
 if ! kubectl -n "${NAMESPACE}" rollout status "deployment/${DEPLOYMENT_NAME}" --timeout=240s >/dev/null; then
   persist_k8s_failure_logs_if_enabled \
-    "${persist_logs_helper}" \
     "deployment" \
     "${DEPLOYMENT_NAME}" \
     "${NAMESPACE}" \

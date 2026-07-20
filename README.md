@@ -14,6 +14,9 @@ transport helpers split across [src/ihv/mcp_server_config.py](src/ihv/mcp_server
 focused nested access and transport config objects instead of mixing those settings into one
 flat server config surface.
 
+The server requires FastMCP v2 and checks its registered `search` and `fetch` tools through the
+public tool registry before startup; it does not inspect version-specific private registry fields.
+
 Shared retrieval helpers under [src/ihv/embeddings.py](src/ihv/embeddings.py),
 [src/ihv/chunk_models.py](src/ihv/chunk_models.py),
 [src/ihv/chunk_utils.py](src/ihv/chunk_utils.py),
@@ -93,10 +96,12 @@ bash mcp/scripts/build_mcp_image_in_k8s.sh
 
 ## Run locally
 
-If your Python environment is already set up, run the server directly from the repository root:
+Create the repository virtualenv once, then run the server directly from the repository root:
 
 ```bash
-PYTHONPATH=mcp/src python -m ihv.mcp_server
+python3 -m venv .venv
+./.venv/bin/python -m pip install -r requirements.txt
+PYTHONPATH=mcp/src ./.venv/bin/python -m ihv.mcp_server
 ```
 
 For local defaults, create `mcp/.env` with the values you need from the environment-variable
@@ -112,9 +117,10 @@ For macOS login-time local startup, use the moved launchd helpers:
 sh mcp/scripts/install_launchagent.sh
 ```
 
-The LaunchAgent helpers now document their install/uninstall entrypoints, log locations,
-bootstrap env overrides, and wrapper-level failure modes inline so local debugging can start
-from the script headers before digging into launchd state.
+The installer and bootstrap both require that exact repository virtualenv; they never fall back
+to a global Python interpreter. The LaunchAgent helpers document their install/uninstall
+entrypoints, log locations, bootstrap env overrides, and wrapper-level failure modes inline so
+local debugging can start from the script headers before digging into launchd state.
 
 Useful environment variables:
 
@@ -265,9 +271,9 @@ unchanged, it is copied into the new text and JSON reports; new, changed, or pre
 sets are processed normally.
 
 The sorter pod loads block polygons from the live PostGIS `gis.map_catalog_boundaries` table,
-filtered to `POSTGIS_BOUNDARY_TYPE=vineyard_block` by default. It writes transient per-block KML
-files inside the pod through `python -m scripts.ihv_sorter.postgis_boundaries export` for the
-existing sorter parser; it does not download or stage a KMZ archive.
+filtered to `POSTGIS_BOUNDARY_TYPE=vineyard_block` by default. It writes one transient KMZ
+inside the pod through `python -m scripts.ihv_sorter.postgis_boundaries export`; it does not
+stage the retired per-block KML extract or download a checked-in boundary archive.
 
 When a folder-set has a sidecar GPS track, the sorter now aligns that track across every media
 file in the folder instead of sampling a few files and projecting nearest-sample guesses across

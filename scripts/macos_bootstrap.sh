@@ -7,15 +7,15 @@ set -eu
 #   mcp/scripts/macos_bootstrap.sh
 #
 # Intended to be invoked by the installed LaunchAgent rather than by hand. The script resolves
-# the repo root, prefers the repo venv's Python interpreter when present, launches the local MCP
-# server plus a matching ngrok tunnel, and then stays alive so launchd can restart the pair if
-# either child exits unexpectedly.
+# the repo root, requires its managed Python virtualenv, launches the local MCP server plus a
+# matching ngrok tunnel, and then stays alive so launchd can restart the pair if either child
+# exits unexpectedly.
 #
 # Env vars:
 #   MCP_PORT: Local MCP server port to expose through ngrok (default: 9291).
 #
 # Exit codes:
-#   1: python3 is unavailable, the MCP child exits, or the ngrok child exits.
+#   1: The repository virtualenv is unavailable, the MCP child exits, or the ngrok child exits.
 
 REPO_ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
 
@@ -26,14 +26,9 @@ MCP_PORT="${MCP_PORT:-9291}"
 
 PY="$REPO_ROOT/.venv/bin/python"
 if [ ! -x "$PY" ]; then
-	# Fall back to a global python3 only when the repo venv is unavailable so a fresh checkout can
-	# still be bootstrapped before the dedicated environment exists.
-	if command -v python3 >/dev/null 2>&1; then
-		PY="$(command -v python3)"
-	else
-		echo "python3 not found. Create a venv and install deps first." >&2
-		exit 1
-	fi
+	echo "Missing MCP virtualenv interpreter: $PY" >&2
+	echo "Create the repository virtualenv and install requirements before starting the LaunchAgent." >&2
+	exit 1
 fi
 
 cd "$REPO_ROOT"

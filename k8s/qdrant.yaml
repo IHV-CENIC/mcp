@@ -225,6 +225,11 @@ spec:
                   value: "ihv-cenic"
                 - name: LOG_S3_PREFIX
                   value: "_logs"
+                - name: LOG_S3_ENDPOINT_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: s3-credentials
+                      key: S3_ENDPOINT_URL
                 - name: RESOURCE_TYPE
                   value: statefulset
                 - name: RESOURCE_NAME

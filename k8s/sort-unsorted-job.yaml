@@ -52,7 +52,7 @@ spec:
               : "${POSTGRES_USER:?Missing POSTGRES_USER}"
               : "${POSTGRES_PASSWORD:?Missing POSTGRES_PASSWORD}"
 
-              mkdir -p /work/repo/ihv /work/repo/scripts /work/repo/scripts/ihv_sorter /work/repo/map/ingestion /work/repo/GIS/scripts /work/repo/GIS/kmz /work/repo/GIS/BLOCKS /work/unsorted /work/out /work/tmp
+              mkdir -p /work/repo/ihv /work/repo/scripts /work/repo/scripts/ihv_sorter /work/repo/map/ingestion /work/repo/GIS/scripts /work/repo/GIS/kmz /work/unsorted /work/out /work/tmp
               cp /assets/sort_unsorted_media_by_block.py /work/repo/scripts/ihv_sorter/sort_unsorted_media_by_block.py
               for asset in /assets/ihv_sorter__*.py; do
                 [ -e "$asset" ] || continue
@@ -157,8 +157,7 @@ spec:
 
               trap cleanup_tmp EXIT INT TERM
 
-              rm -f /work/repo/GIS/BLOCKS/*.kml
-              if ! python -m scripts.ihv_sorter.postgis_boundaries export --output-dir /work/repo/GIS/BLOCKS; then
+              if ! python -m scripts.ihv_sorter.postgis_boundaries export --output-kmz /work/boundaries.kmz; then
                 echo "Failed to export block polygons from PostGIS" >&2
                 exit 1
               fi
@@ -166,7 +165,7 @@ spec:
               set -- \
                 python -m scripts.ihv_sorter.sort_unsorted_media_by_block \
                 --unsorted-root "/cephfs/${cephfs_source_path#/}" \
-                --kml-dir /work/repo/GIS/BLOCKS \
+                --boundary-source /work/boundaries.kmz \
                 --output "/work/out/${out_name}" \
                 --json-output "${curr_json}" \
                 --progress-json-output "${progress_json}" \
@@ -249,6 +248,11 @@ spec:
               value: "__S3_BUCKET__"
             - name: LOG_S3_PREFIX
               value: "_logs"
+            - name: LOG_S3_ENDPOINT_URL
+              valueFrom:
+                secretKeyRef:
+                  name: s3-credentials
+                  key: S3_ENDPOINT_URL
             - name: RESOURCE_TYPE
               value: "job"
             - name: RESOURCE_NAME

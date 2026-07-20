@@ -9,15 +9,25 @@
 # Usage:
 #   mcp/scripts/install_launchagent.sh
 #
+# Requirements:
+#   The repository virtualenv must exist at .venv/bin/python before installation.
+#
 # Exit codes:
-#   1: launchctl or filesystem setup failed.
+#   1: The repository virtualenv is unavailable, or launchctl/filesystem setup failed.
 set -eu
 
 LABEL="com.joeording3.ihv.mcp-ngrok"
 REPO_ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
+PY="$REPO_ROOT/.venv/bin/python"
 AGENTS_DIR="$HOME/Library/LaunchAgents"
 PLIST_PATH="$AGENTS_DIR/$LABEL.plist"
 LOG_DIR="$HOME/Library/Logs/ihv"
+
+if [ ! -x "$PY" ]; then
+	echo "Missing MCP virtualenv interpreter: $PY" >&2
+	echo "Create the repository virtualenv and install requirements before installing the LaunchAgent." >&2
+	exit 1
+fi
 
 mkdir -p "$AGENTS_DIR" "$LOG_DIR"
 

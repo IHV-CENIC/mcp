@@ -49,6 +49,8 @@ Environment variables:
 
 from __future__ import annotations
 
+import asyncio
+
 from fastmcp import FastMCP
 
 from ihv.embeddings import create_text_embedder, load_embedding_runtime_config
@@ -63,6 +65,21 @@ from ihv.result_formatting import (
 )
 
 _ALLOWED_MCP_TOOLS = {"search", "fetch"}
+
+
+async def _assert_allowed_tools(server: FastMCP) -> None:
+    """Raise when a FastMCP v2 server exposes a tool outside the IHV contract.
+
+    Args:
+        server: Configured FastMCP server whose public tool registry is inspected.
+
+    Raises:
+        RuntimeError: If the registered tool names contain an unsupported entry.
+    """
+
+    unexpected = set(await server.get_tools()) - _ALLOWED_MCP_TOOLS
+    if unexpected:
+        raise RuntimeError(f"Unexpected MCP tools registered: {sorted(unexpected)}")
 
 
 def build_server(*, config: MCPServerConfig | None = None) -> FastMCP:
@@ -143,31 +160,7 @@ def build_server(*, config: MCPServerConfig | None = None) -> FastMCP:
         result = retrieval_runtime.fetch_result(id)
         return build_mcp_fetch_response(result, chunk_id=id)
 
-    def _assert_allowed_tools(server: FastMCP) -> None:
-        """Raise if any registered MCP tool name is not in the allow-list.
-
-        Args:
-            server: Server instance whose registered tools should be validated.
-
-        Raises:
-            RuntimeError: Raised when the server exposes an unexpected MCP tool.
-        """
-        tools = getattr(server, "tools", None) or getattr(server, "_tools", None)
-        if not tools:
-            return
-        names: set[str] = set()
-        for tool in tools:
-            name = getattr(tool, "name", None)
-            if not name and isinstance(tool, dict):
-                name = tool.get("name")
-            if not name:
-                continue
-            names.add(str(name))
-        unexpected = names - _ALLOWED_MCP_TOOLS
-        if unexpected:
-            raise RuntimeError(f"Unexpected MCP tools registered: {sorted(unexpected)}")
-
-    _assert_allowed_tools(mcp)
+    asyncio.run(_assert_allowed_tools(mcp))
 
     return mcp
 
