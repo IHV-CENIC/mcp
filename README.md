@@ -10,45 +10,27 @@ This directory contains MCP-specific operational assets for the `ihv` retrieval 
 The MCP server entrypoint lives in [src/ihv/mcp_server.py](src/ihv/mcp_server.py), with
 transport helpers split across [src/ihv/mcp_server_config.py](src/ihv/mcp_server_config.py),
 [src/ihv/mcp_server_auth.py](src/ihv/mcp_server_auth.py), and
-[src/ihv/mcp_server_http.py](src/ihv/mcp_server_http.py); `mcp_server_config.py` now composes
-focused nested access and transport config objects instead of mixing those settings into one
-flat server config surface.
+[src/ihv/mcp_server_http.py](src/ihv/mcp_server_http.py). Route registration stays in the HTTP
+module, while [src/ihv/mcp_server_http_requests.py](src/ihv/mcp_server_http_requests.py) owns
+authenticated request parsing and search/fetch response shaping; `mcp_server_config.py` composes
+focused nested access and transport config objects instead of mixing them into one flat surface.
 
 The server requires FastMCP v2 and checks its registered `search` and `fetch` tools through the
 public tool registry before startup; it does not inspect version-specific private registry fields.
 
-Shared retrieval helpers under [src/ihv/embeddings.py](src/ihv/embeddings.py),
-[src/ihv/chunk_models.py](src/ihv/chunk_models.py),
-[src/ihv/chunk_utils.py](src/ihv/chunk_utils.py),
-[src/ihv/chunk_windowing.py](src/ihv/chunk_windowing.py),
-[src/ihv/page_chunking.py](src/ihv/page_chunking.py),
-[src/ihv/artifact_chunking.py](src/ihv/artifact_chunking.py),
-[src/ihv/env_helpers.py](src/ihv/env_helpers.py),
-[src/ihv/file_discovery.py](src/ihv/file_discovery.py),
-[src/ihv/indexer_cli_arguments.py](src/ihv/indexer_cli_arguments.py),
-[src/ihv/indexer_cli_parser.py](src/ihv/indexer_cli_parser.py),
-[src/ihv/indexer_cli_runner.py](src/ihv/indexer_cli_runner.py),
-[src/ihv/qdrant_helpers.py](src/ihv/qdrant_helpers.py), and
-[src/ihv/subprocess_helpers.py](src/ihv/subprocess_helpers.py),
-[src/ihv/indexing_state.py](src/ihv/indexing_state.py),
-[src/ihv/indexing_runtime.py](src/ihv/indexing_runtime.py),
-[src/ihv/retrieval_support.py](src/ihv/retrieval_support.py),
-[src/ihv/retrieval_ranking.py](src/ihv/retrieval_ranking.py), and
-[src/ihv/retrieval_runtime.py](src/ihv/retrieval_runtime.py) keep the embedding runtime, Qdrant
-client/bootstrap behavior, shared chunk schema + chunk-builder behavior, shared boolean/int/
-float/CSV env parsing semantics, shared persisted index state and config-signature assembly,
-shared subprocess execution behavior, the per-file indexing framework, processed-result
-shaping, the shared indexing entrypoint factory, indexer CLI argument/parser/runner helpers,
-file-discovery rules, and hierarchical
-retrieval orchestration aligned across the MCP server and indexing entrypoints, including the
-shared batched embed-and-upsert path, base chunk-payload builder, per-path upsert handoff, and
-per-type payload factories reused by the papers/code/image/video indexers, along with the
-shared normalized chunk-document context and `ChunkRecord` builders under `chunk_utils.py`,
-plus the config-aware child-filter helper in `retrieval_runtime.py`, normalized payload and
-candidate helpers in `retrieval_support.py`, and score fusion, parent deduplication, and
-embedding-reranking helpers in `retrieval_ranking.py`. BM25 cache refresh and Qdrant scroll
-fallback behavior live in `retrieval_bm25.py`, while `retrieval_runtime.py` keeps the hybrid
-search and fetch orchestration.
+The retrieval implementation is organized by direct ownership:
+
+- Chunk and payload modules (`chunk_models.py`, `chunk_utils.py`, `chunk_windowing.py`,
+  `page_chunking.py`, `artifact_chunking.py`, and `qdrant_payloads.py`) build normalized records
+  for paper, code, image, and video indexers.
+- Indexing modules (`embeddings.py`, `qdrant_helpers.py`, `indexing_state.py`,
+  `indexing_runtime.py`, `indexer_cli_*.py`, `file_discovery.py`, and
+  `subprocess_helpers.py`) own embedding, storage, state, CLI, and per-path processing.
+- Retrieval modules (`retrieval_support.py`, `retrieval_filters.py`, `retrieval_ranking.py`,
+  `retrieval_bm25.py`, `retrieval_runtime.py`, and `retrieval_fetch.py`) own normalized payload
+  fields, child filtering, score/rerank behavior, BM25 refresh, cached hybrid search, and
+  parent-aware fetch resolution. `retrieval_runtime.py` is the public search/fetch facade;
+  `retrieval_fetch.py` resolves and formats only read-only payload fetches.
 
 ## Layout
 

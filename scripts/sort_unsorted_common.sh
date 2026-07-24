@@ -7,8 +7,8 @@
 SORT_UNSORTED_COMMON_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SORT_UNSORTED_REPO_ROOT="$(cd "${SORT_UNSORTED_COMMON_DIR}/../.." && pwd)"
 
-# shellcheck source=splat/scripts/common.sh
-source "${SORT_UNSORTED_REPO_ROOT}/splat/scripts/common.sh"
+# shellcheck source=splat/scripts/common_manifest_jobs.sh
+source "${SORT_UNSORTED_REPO_ROOT}/splat/scripts/common_manifest_jobs.sh"
 
 # sort_unsorted_require_cmd fails fast when one required local CLI dependency is unavailable.
 # Args:

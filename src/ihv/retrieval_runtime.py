@@ -1,4 +1,4 @@
-"""Shared retrieval runtime for hybrid Qdrant search and fetch flows.
+"""Shared retrieval runtime for hybrid Qdrant search and fetch delegation.
 
 This module keeps the retrieval-specific orchestration used by the MCP server
 in one place:
@@ -6,8 +6,10 @@ in one place:
 - optional BM25 refresh over Qdrant payload text
 - dense and keyword score fusion
 - optional reranking
-- hierarchical child filtering, parent deduplication, and parent fetch
+- hierarchical child filtering and parent deduplication
 - path-prefix scoping for returned results
+
+Parent-aware payload fetch resolution lives in :mod:`ihv.retrieval_fetch`.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ihv.bm25 import BM25Index
+from ihv.retrieval_fetch import fetch_retrieval_result
 from ihv.retrieval_filters import build_child_chunk_filter
 from ihv.retrieval_bm25 import refresh_bm25_index
 from ihv.retrieval_ranking import (
@@ -30,9 +33,8 @@ from ihv.retrieval_support import (
     build_search_candidate,
     normalize_payload_fields,
     path_allowed,
-    payload_result_url,
 )
-from ihv.result_formatting import format_fetch_result, format_search_result
+from ihv.result_formatting import format_search_result
 
 
 @dataclass(frozen=True)
@@ -69,7 +71,7 @@ class RetrievalRuntime:
     """Hybrid retrieval runtime shared by the MCP tool and HTTP handlers.
 
     Attributes:
-        qdrant: Qdrant client used for search, scroll, and retrieve operations.
+        qdrant: Qdrant client used for search and delegated fetch operations.
         embedder: Embedding runtime that produces dense vectors for queries and reranking.
         config: Retrieval settings controlling hybrid search and hierarchy behavior.
         bm25_index: Cached BM25 index built from stored chunk payload text.
@@ -224,7 +226,7 @@ class RetrievalRuntime:
         ]
 
     def fetch_result(self, chunk_id: str) -> dict[str, Any] | None:
-        """Fetch one chunk payload, preferring the parent payload when configured.
+        """Fetch one chunk payload through the direct parent-aware payload owner.
 
         Args:
             chunk_id: Requested chunk identifier.
@@ -233,48 +235,10 @@ class RetrievalRuntime:
             A formatted fetch payload for the chunk or its parent, or `None` when
             the chunk is missing, out of scope, or retrieval fails.
         """
-        candidate_id = (chunk_id or "").strip()
-        if not candidate_id:
-            return None
-
-        try:
-            points = self.qdrant.retrieve(
-                collection_name=self.config.collection,
-                ids=[candidate_id],
-                with_payload=True,
-            )
-        except Exception:
-            return None
-
-        if not points:
-            return None
-
-        payload = points[0].payload or {}
-        parent_id = payload.get("parent_chunk_id")
-        chunk_level = payload.get("chunk_level")
-
-        if self.config.hierarchical_enabled and chunk_level == "child" and parent_id:
-            try:
-                parent_points = self.qdrant.retrieve(
-                    collection_name=self.config.collection,
-                    ids=[str(parent_id)],
-                    with_payload=True,
-                )
-            except Exception:
-                parent_points = []
-            if parent_points and parent_points[0].payload:
-                payload = parent_points[0].payload or {}
-                candidate_id = str(parent_points[0].id)
-
-        fields = normalize_payload_fields(payload, title_fallback=candidate_id)
-        if not path_allowed(fields.source_path, self.config.allowed_path_prefixes):
-            return None
-        return format_fetch_result(
-            chunk_id=candidate_id,
-            title=fields.title,
-            url=payload_result_url(payload, source_path=fields.source_path),
-            source_path=fields.source_path,
-            page_start=fields.page_start,
-            page_end=fields.page_end,
-            text=fields.text,
+        return fetch_retrieval_result(
+            self.qdrant,
+            collection=self.config.collection,
+            hierarchical_enabled=self.config.hierarchical_enabled,
+            allowed_path_prefixes=self.config.allowed_path_prefixes,
+            chunk_id=chunk_id,
         )
