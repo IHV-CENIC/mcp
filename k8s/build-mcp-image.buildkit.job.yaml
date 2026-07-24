@@ -128,14 +128,16 @@ spec:
         - name: skopeo-push
           image: __SKOPEO_IMAGE__
           imagePullPolicy: IfNotPresent
-          command: ["skopeo"]
+          command: ["/bin/sh", "-ceu"]
           args:
-            - copy
-            - --debug
-            - --dest-authfile=/docker-config/config.json
-            - --retry-times=20
-            - docker-archive:/image-tar/image.tar:__DESTINATION_IMAGE__
-            - docker://__DESTINATION_IMAGE__
+            - |
+              skopeo copy \
+                --debug \
+                --dest-authfile=/docker-config/config.json \
+                --retry-times=20 \
+                docker-archive:/image-tar/image.tar:__DESTINATION_IMAGE__ \
+                docker://__DESTINATION_IMAGE__
+              echo "OK: image push complete: __DESTINATION_IMAGE__"
           volumeMounts:
             - name: docker-config
               mountPath: /docker-config

@@ -211,7 +211,7 @@ the repo root. The relevant manifests are:
   Lease-lock RBAC.
 
 This is the **primary field data upload path**: the backup machine syncs
-`/Volumes/ihv-cenic-nvme/IHV-UPLOAD` to `s3://ihv-cenic/IHV_UPLOAD/`, and the CronJob mirrors
+`/Volumes/ihv-studio-ext/IHV-UPLOAD` to `s3://ihv-cenic/IHV_UPLOAD/`, and the CronJob mirrors
 that prefix into CephFS nightly. See [../storage/README.md](../storage/README.md) for the full
 workflow and one-time setup steps.
 
