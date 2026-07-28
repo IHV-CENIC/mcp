@@ -91,8 +91,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         IndexerCliRunSpec(
             parser=_build_parser(),
             run_indexer=_run_indexer,
-            summary_style="multiline",
-            summary_label="Indexing complete",
         ),
         argv=argv,
     )

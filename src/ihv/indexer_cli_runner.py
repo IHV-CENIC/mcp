@@ -17,15 +17,17 @@ class IndexerCliRunSpec:
     Args:
         parser: Configured parser for the CLI entrypoint.
         run_indexer: Callback that executes indexing using the parsed arguments.
-        summary_style: Summary output style passed to ``print_index_summary``.
-        summary_label: Summary label passed to ``print_index_summary``.
+        summary_style: Summary output style passed to ``print_index_summary``. Defaults to the
+            multiline standard used by code, image, and video indexing commands.
+        summary_label: Summary label passed to ``print_index_summary``. Defaults to
+            ``"Indexing complete"`` for those standard commands.
         include_failed: Whether the summary should include the failed count.
     """
 
     parser: argparse.ArgumentParser
     run_indexer: Callable[[argparse.Namespace], Mapping[str, Any]]
-    summary_style: str
-    summary_label: str
+    summary_style: str = "multiline"
+    summary_label: str = "Indexing complete"
     include_failed: bool = True
 
 

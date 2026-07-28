@@ -12,20 +12,22 @@ transport helpers split across [src/ihv/mcp_server_config.py](src/ihv/mcp_server
 [src/ihv/mcp_server_auth.py](src/ihv/mcp_server_auth.py), and
 [src/ihv/mcp_server_http.py](src/ihv/mcp_server_http.py). Route registration stays in the HTTP
 module, while [src/ihv/mcp_server_http_requests.py](src/ihv/mcp_server_http_requests.py) owns
-authenticated request parsing and search/fetch response shaping; `mcp_server_config.py` composes
-focused nested access and transport config objects instead of mixing them into one flat surface.
+authenticated request parsing and search/fetch response shaping; `mcp_server_config.py`
+composes focused nested access and transport config objects instead of mixing them into one
+flat surface.
 
 The server requires FastMCP v2 and checks its registered `search` and `fetch` tools through the
-public tool registry before startup; it does not inspect version-specific private registry fields.
+public tool registry before startup; it does not inspect version-specific private registry
+fields.
 
 The retrieval implementation is organized by direct ownership:
 
 - Chunk and payload modules (`chunk_models.py`, `chunk_utils.py`, `chunk_windowing.py`,
-  `page_chunking.py`, `artifact_chunking.py`, and `qdrant_payloads.py`) build normalized records
-  for paper, code, image, and video indexers.
+  `page_chunking.py`, `artifact_chunking.py`, and `qdrant_payloads.py`) build normalized
+  records for paper, code, image, and video indexers.
 - Indexing modules (`embeddings.py`, `qdrant_helpers.py`, `indexing_state.py`,
-  `indexing_runtime.py`, `indexer_cli_*.py`, `file_discovery.py`, and
-  `subprocess_helpers.py`) own embedding, storage, state, CLI, and per-path processing.
+  `indexing_runtime.py`, `indexer_cli_*.py`, `file_discovery.py`, and `subprocess_helpers.py`)
+  own embedding, storage, state, CLI, and per-path processing.
 - Retrieval modules (`retrieval_support.py`, `retrieval_filters.py`, `retrieval_ranking.py`,
   `retrieval_bm25.py`, `retrieval_runtime.py`, and `retrieval_fetch.py`) own normalized payload
   fields, child filtering, score/rerank behavior, BM25 refresh, cached hybrid search, and
@@ -61,8 +63,8 @@ Tool result payloads follow the OpenAI MCP shape and are returned as JSON-encode
 
 ## Build images
 
-Build and push MCP images only inside Kubernetes. The helper uploads a minimal MCP build context
-to S3 and submits the rootless BuildKit Job template in
+Build and push MCP images only inside Kubernetes. The helper uploads a minimal MCP build
+context to S3 and submits the rootless BuildKit Job template in
 [k8s/build-mcp-image.buildkit.job.yaml](k8s/build-mcp-image.buildkit.job.yaml); the Job writes
 an image archive in the cluster and pushes it with retrying Skopeo copy. The default is the GPU
 image; select the CPU Dockerfile explicitly when needed:
@@ -231,10 +233,10 @@ There is also a nightly CronJob installer for unattended runs at 01:00 Pacific t
   [scripts/install_sort_unsorted_cronjob.sh](scripts/install_sort_unsorted_cronjob.sh)
 
 Both launchers source direct helper owners: `sort_unsorted_common.sh` provides defaults and
-checked-in paths, `sort_unsorted_asset_configmap.sh` validates and stages the source bundle, and
-`sort_unsorted_manifest.sh` renders, patches, and applies the Job or CronJob manifest. This keeps
-the temporary ConfigMap lifecycle separate from deployment-template behavior without changing the
-manual or nightly command interfaces.
+checked-in paths, `sort_unsorted_asset_configmap.sh` validates and stages the source bundle,
+and `sort_unsorted_manifest.sh` renders, patches, and applies the Job or CronJob manifest. This
+keeps the temporary ConfigMap lifecycle separate from deployment-template behavior without
+changing the manual or nightly command interfaces.
 
 Each run publishes two artifacts under the configured output prefix, `_test/` by default:
 
@@ -298,9 +300,9 @@ prefix, run:
 bash mcp/scripts/install_sort_unsorted_cronjob.sh
 ```
 
-The sorter image is built from [Dockerfile.sort-unsorted](Dockerfile.sort-unsorted). It installs
-a current `Image::ExifTool` via CPAN. Build it through the in-cluster BuildKit/Skopeo path so the
-image is `linux/amd64` and uses the same push Secret as the other cluster images:
+The sorter image is built from [Dockerfile.sort-unsorted](Dockerfile.sort-unsorted). It
+installs a current `Image::ExifTool` via CPAN. Build it through the in-cluster BuildKit/Skopeo
+path so the image is `linux/amd64` and uses the same push Secret as the other cluster images:
 
 ```bash
 IMAGE_NAME=ihv-sort-unsorted \
@@ -360,9 +362,11 @@ commands under `mcp/src/ihv/`. From the repository root, run one as
 - `ihv.index_videos`
 
 The CLI modules own argument parsing and process exit behavior; `paper_indexer.py`,
-`code_indexer.py`, `image_indexer.py`, and `video_indexer.py` own typed processing. Shared
-state/config and runtime orchestration remain in `indexing_state.py`, `indexing_runtime.py`,
-and `indexer_entrypoint_helpers.py`.
+`code_indexer.py`, `image_indexer.py`, and `video_indexer.py` own typed processing. Shared CLI
+dispatch and the standard multiline `Indexing complete` summary for code, image, and video
+commands remain in `indexer_cli_runner.py`; the PDF command keeps its explicit compact summary.
+Shared state/config and runtime orchestration remain in `indexing_state.py`,
+`indexing_runtime.py`, and `indexer_entrypoint_helpers.py`.
 
 For the lower-level paper data-preparation pipeline, use the same package-owned command shape
 from the repository root:
@@ -377,9 +381,9 @@ PYTHONPATH=mcp/src python -m ihv.upsert_points --points data/points.jsonl
 Each module owns one pipeline stage: PDF page extraction, page chunking, vector embedding, and
 Qdrant upsert. The former direct paths under `mcp/scripts/` are retired.
 
-Video media extraction is split by concern: `video_extract.py` owns ffmpeg/ffprobe frame work and
-keyframe segments, while `video_transcription.py` owns audio extraction, Whisper integration, and
-transcript segment normalization.
+Video media extraction is split by concern: `video_extract.py` owns ffmpeg/ffprobe frame work
+and keyframe segments, while `video_transcription.py` owns audio extraction, Whisper
+integration, and transcript segment normalization.
 
 For in-cluster paper ingestion, the repo includes
 [k8s/ingest-gpu-job.yaml](k8s/ingest-gpu-job.yaml).
