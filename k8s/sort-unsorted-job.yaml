@@ -60,6 +60,7 @@ spec:
                 cp "$asset" "/work/repo/scripts/ihv_sorter/${helper_name}"
               done
               cp /assets/scripts____init__.py /work/repo/scripts/__init__.py
+              cp /assets/scripts__s3_object_metadata.py /work/repo/scripts/s3_object_metadata.py
               for asset in /assets/ihv__*.py; do
                 [ -e "$asset" ] || continue
                 helper_name="${asset##*/ihv__}"

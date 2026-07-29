@@ -57,6 +57,10 @@ sort_unsorted_validate_assets() {
 		echo "Missing shared GIS KML helper package: ${gis_kml_dir}" >&2
 		return 1
 	fi
+	if [[ ! -f "$(dirname "${helper_dir}")/s3_object_metadata.py" ]]; then
+		echo "Missing shared S3 object metadata helper: $(dirname "${helper_dir}")/s3_object_metadata.py" >&2
+		return 1
+	fi
 	if [[ ! -f "${gis_helper_dir}/coordinate_parsing.py" ]]; then
 		echo "Missing shared GIS coordinate parser: ${gis_helper_dir}/coordinate_parsing.py" >&2
 		return 1
@@ -101,6 +105,7 @@ sort_unsorted_build_configmap_args() {
 	local helper_py
 	local base_name
 	local scripts_package_init
+	local scripts_s3_object_metadata
 	local -a helper_py_files=()
 
 	SORT_UNSORTED_CONFIGMAP_ARGS=()
@@ -115,6 +120,7 @@ sort_unsorted_build_configmap_args() {
 	fi
 	# The Job imports the sorter through the repository's canonical ``scripts`` package.
 	scripts_package_init="$(dirname "${helper_dir}")/__init__.py"
+	scripts_s3_object_metadata="$(dirname "${helper_dir}")/s3_object_metadata.py"
 
 	SORT_UNSORTED_CONFIGMAP_ARGS=(
 		--from-file="sort_unsorted_media_by_block.py=${sorter_path}"
@@ -130,6 +136,7 @@ sort_unsorted_build_configmap_args() {
 	done
 	SORT_UNSORTED_CONFIGMAP_ARGS+=(
 		--from-file="scripts____init__.py=${scripts_package_init}"
+		--from-file="scripts__s3_object_metadata.py=${scripts_s3_object_metadata}"
 		--from-file="ihv____init__.py=${ihv_helper_dir}/__init__.py"
 		--from-file="ihv__subprocess_helpers.py=${ihv_helper_dir}/subprocess_helpers.py"
 		--from-file="GIS_scripts__coordinate_parsing.py=${gis_helper_dir}/coordinate_parsing.py"
