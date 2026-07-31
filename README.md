@@ -365,8 +365,12 @@ The CLI modules own argument parsing and process exit behavior; `paper_indexer.p
 `code_indexer.py`, `image_indexer.py`, and `video_indexer.py` own typed processing. Shared CLI
 dispatch and the standard multiline `Indexing complete` summary for code, image, and video
 commands remain in `indexer_cli_runner.py`; the PDF command keeps its explicit compact summary.
-Shared state/config and runtime orchestration remain in `indexing_state.py`,
-`indexing_runtime.py`, and `indexer_entrypoint_helpers.py`.
+Each CLI now constructs one shared `IndexerRunSettings` value for its source directory,
+incremental state, Qdrant target, extension override, and execution controls. Image, paper, and
+video extraction policy travels in an immutable artifact-specific request instead of extending
+the shared settings or restoring long entrypoint parameter lists. Discovery/config handoff,
+state/config persistence, and runtime orchestration remain in `indexer_entrypoint_helpers.py`,
+`indexing_state.py`, and `indexing_runtime.py`.
 
 For the lower-level paper data-preparation pipeline, use the same package-owned command shape
 from the repository root:

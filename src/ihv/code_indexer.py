@@ -10,36 +10,18 @@ from ihv.chunk_models import CodeSymbolRecord
 from ihv.code_extract import extract_code_metadata, extract_python_symbols
 from ihv.file_discovery import iter_files_by_extensions
 from ihv.indexer_entrypoint_helpers import (
+    IndexerRunSettings,
     TypedIndexerEntrypointRequest,
     run_typed_indexer_entrypoint,
 )
 from ihv.qdrant_payloads import build_code_payload_factory
 
 
-def index_code_files(
-    *,
-    repo_root: Path,
-    qdrant_url: str,
-    collection: str,
-    embedding_model: str,
-    state_path: Path,
-    extensions: list[str] | None = None,
-    max_files: int | None = None,
-    force_reindex: bool = False,
-    recreate_collection: bool = False,
-) -> dict[str, object]:
+def index_code_files(settings: IndexerRunSettings) -> dict[str, object]:
     """Index code files into Qdrant.
 
     Args:
-        repo_root: Root directory of the repository to index.
-        qdrant_url: Qdrant server URL.
-        collection: Collection name.
-        embedding_model: Embedding model name.
-        state_path: Path to the persisted state file.
-        extensions: File extensions to index, defaulting to Python files.
-        max_files: Maximum files to process.
-        force_reindex: Force reindex regardless of mtime.
-        recreate_collection: Delete and recreate the collection.
+        settings: Shared repository source, Qdrant target, and execution settings.
 
     Returns:
         Processed, skipped, and failed indexing counts.
@@ -51,14 +33,24 @@ def index_code_files(
         source_path: str,
         mtime_iso: str,
     ) -> indexing_results.IndexingPathResult:
-        """Extract Python symbols from one source file and upsert their chunks into Qdrant."""
-        meta = extract_code_metadata(code_path, repo_root=repo_root)
+        """Extract Python symbols from one source file and upsert them into Qdrant.
+
+        Args:
+            context: Shared indexing runtime with the embedder and Qdrant client.
+            code_path: Local source file being processed.
+            source_path: Stable source identifier recorded in the payload.
+            mtime_iso: Last-modified timestamp used for incremental state.
+
+        Returns:
+            Processed or skipped result for the source path.
+        """
+        meta = extract_code_metadata(code_path, repo_root=settings.root_dir)
         if meta.language != "python":
             return indexing_results.build_skipped_result(
                 error=f"Unsupported language: {meta.language}",
             )
 
-        symbols = extract_python_symbols(code_path, repo_root=repo_root)
+        symbols = extract_python_symbols(code_path, repo_root=settings.root_dir)
         symbol_records = [
             CodeSymbolRecord(
                 source_path=symbol.source_path,
@@ -81,7 +73,7 @@ def index_code_files(
         return indexing_upsert.upsert_processed_chunk_result(
             indexing_upsert.ProcessedChunkUpsertRequest(
                 context=context,
-                collection=collection,
+                collection=settings.collection,
                 chunks=chunks,
                 build_payload=build_code_payload_factory(),
             )
@@ -89,16 +81,8 @@ def index_code_files(
 
     return run_typed_indexer_entrypoint(
         TypedIndexerEntrypointRequest(
-            root_dir=repo_root,
-            extensions=extensions,
+            run=settings,
             default_extensions=[".py"],
-            state_path=state_path,
-            qdrant_url=qdrant_url,
-            collection=collection,
-            embedding_model=embedding_model,
-            recreate_collection=recreate_collection,
-            force_reindex=force_reindex,
-            max_files=max_files,
             chunk_schema_version=3,
             discover_paths=iter_files_by_extensions,
             process_path=_index_code_path,

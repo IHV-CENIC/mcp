@@ -21,15 +21,20 @@ from ihv.indexer_cli_parser import (
     IndexerCommandParserSpec,
     build_indexer_command_parser,
 )
+from ihv.indexer_entrypoint_helpers import IndexerRunSettings
 from ihv.indexer_cli_runner import IndexerCliRunSpec, run_indexer_cli
-from ihv.video_indexer import index_videos
+from ihv.video_indexer import VideoIndexRequest, index_videos
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    """Build the CLI parser for the video indexing command."""
+    """Build the CLI parser for the video indexing command.
+
+    Returns:
+        Parser containing shared index settings and video extraction controls.
+    """
 
     parser = build_indexer_command_parser(
         IndexerCommandParserSpec(
@@ -95,27 +100,38 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def _run_indexer(args: Any) -> dict[str, object]:
-    """Map parsed CLI arguments onto the video indexer entrypoint."""
+    """Map parsed CLI arguments onto the video indexer entrypoint.
+
+    Args:
+        args: Parsed shared and video-specific command arguments.
+
+    Returns:
+        Standard processed, skipped, and failed indexing summary.
+    """
 
     return index_videos(
-        videos_dir=args.videos_dir,
-        qdrant_url=args.qdrant_url,
-        collection=args.collection,
-        embedding_model=args.embedding_model,
-        state_path=args.state_path,
-        target_tokens=args.target_tokens,
-        overlap_tokens=args.overlap_tokens,
-        extensions=args.extensions,
-        use_asr=args.use_asr,
-        whisper_model=args.whisper_model,
-        keyframe_mode=args.keyframe_mode,
-        keyframe_interval=args.keyframe_interval,
-        max_keyframes=args.max_keyframes,
-        use_ocr=args.use_ocr,
-        use_caption=args.use_caption,
-        max_files=positive_int_or_none(args.max_files),
-        force_reindex=args.force_reindex,
-        recreate_collection=args.recreate_collection,
+        VideoIndexRequest(
+            run=IndexerRunSettings(
+                root_dir=args.videos_dir,
+                state_path=args.state_path,
+                qdrant_url=args.qdrant_url,
+                collection=args.collection,
+                embedding_model=args.embedding_model,
+                extensions=args.extensions,
+                max_files=positive_int_or_none(args.max_files),
+                force_reindex=args.force_reindex,
+                recreate_collection=args.recreate_collection,
+            ),
+            target_tokens=args.target_tokens,
+            overlap_tokens=args.overlap_tokens,
+            use_asr=args.use_asr,
+            whisper_model=args.whisper_model,
+            keyframe_mode=args.keyframe_mode,
+            keyframe_interval=args.keyframe_interval,
+            max_keyframes=args.max_keyframes,
+            use_ocr=args.use_ocr,
+            use_caption=args.use_caption,
+        )
     )
 
 

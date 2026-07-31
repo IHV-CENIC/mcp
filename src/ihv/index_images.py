@@ -12,8 +12,9 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from ihv.image_indexer import index_images
+from ihv.image_indexer import ImageIndexRequest, index_images
 from ihv.indexer_cli_arguments import add_toggle_arg_pair, positive_int_or_none
+from ihv.indexer_entrypoint_helpers import IndexerRunSettings
 from ihv.indexer_cli_parser import (
     IndexerCommandParserSpec,
     build_indexer_command_parser,
@@ -25,7 +26,11 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    """Build the CLI parser for the image indexing command."""
+    """Build the CLI parser for the image indexing command.
+
+    Returns:
+        Parser containing shared index settings and image extraction controls.
+    """
 
     parser = build_indexer_command_parser(
         IndexerCommandParserSpec(
@@ -60,20 +65,31 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def _run_indexer(args: Any) -> dict[str, object]:
-    """Map parsed CLI arguments onto the image indexer entrypoint."""
+    """Map parsed CLI arguments onto the image indexer entrypoint.
+
+    Args:
+        args: Parsed shared and image-specific command arguments.
+
+    Returns:
+        Standard processed, skipped, and failed indexing summary.
+    """
 
     return index_images(
-        images_dir=args.images_dir,
-        qdrant_url=args.qdrant_url,
-        collection=args.collection,
-        embedding_model=args.embedding_model,
-        state_path=args.state_path,
-        extensions=args.extensions,
-        use_ocr=args.use_ocr,
-        use_caption=args.use_caption,
-        max_files=positive_int_or_none(args.max_files),
-        force_reindex=args.force_reindex,
-        recreate_collection=args.recreate_collection,
+        ImageIndexRequest(
+            run=IndexerRunSettings(
+                root_dir=args.images_dir,
+                state_path=args.state_path,
+                qdrant_url=args.qdrant_url,
+                collection=args.collection,
+                embedding_model=args.embedding_model,
+                extensions=args.extensions,
+                max_files=positive_int_or_none(args.max_files),
+                force_reindex=args.force_reindex,
+                recreate_collection=args.recreate_collection,
+            ),
+            use_ocr=args.use_ocr,
+            use_caption=args.use_caption,
+        )
     )
 
 

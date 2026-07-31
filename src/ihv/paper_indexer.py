@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 
 from ihv import indexing_results, indexing_runtime, indexing_upsert
@@ -9,6 +10,7 @@ from ihv.chunk_models import ChunkRecord, PageRecord
 from ihv.chunk_utils import title_from_source_path
 from ihv.file_discovery import iter_files_by_extensions
 from ihv.indexer_entrypoint_helpers import (
+    IndexerRunSettings,
     TypedIndexerEntrypointRequest,
     run_typed_indexer_entrypoint,
 )
@@ -66,21 +68,26 @@ def _assign_parent_chunk_id(
     return best_id
 
 
-def index_papers(
-    *,
-    papers_dir: Path,
-    qdrant_url: str,
-    collection: str,
-    embedding_model: str,
-    target_tokens: int,
-    overlap_tokens: int,
-    parent_target_tokens: int | None = None,
-    parent_overlap_tokens: int = 0,
-    state_path: Path,
-    max_files: int | None = None,
-    force_reindex: bool = False,
-    recreate_collection: bool = False,
-) -> dict[str, object]:
+@dataclass(frozen=True)
+class PaperIndexRequest:
+    """Configure hierarchical PDF chunking and indexing for one run.
+
+    Args:
+        run: Shared source, Qdrant target, and incremental execution settings.
+        target_tokens: Target token count for child chunks.
+        overlap_tokens: Overlap token count for child chunks.
+        parent_target_tokens: Optional target that enables hierarchical parent chunks.
+        parent_overlap_tokens: Overlap token count for parent chunks.
+    """
+
+    run: IndexerRunSettings
+    target_tokens: int
+    overlap_tokens: int
+    parent_target_tokens: int | None = None
+    parent_overlap_tokens: int = 0
+
+
+def index_papers(request: PaperIndexRequest) -> dict[str, object]:
     """Index PDF papers into Qdrant.
 
     This pipeline:
@@ -91,23 +98,12 @@ def index_papers(
     - Upserts to Qdrant and records per-file state.
 
     Args:
-        papers_dir: Directory to search for PDFs.
-        qdrant_url: Qdrant base URL.
-        collection: Qdrant collection name.
-        embedding_model: `fastembed` model identifier.
-        target_tokens: Target token count for child chunks.
-        overlap_tokens: Overlap token count for child chunks.
-        parent_target_tokens: If provided (>0), enable parent chunks.
-        parent_overlap_tokens: Overlap token count for parent chunks.
-        state_path: Path to the JSON state file.
-        max_files: Maximum number of files to process.
-        force_reindex: Reprocess regardless of mtime/config.
-        recreate_collection: Delete and recreate the target collection.
+        request: Shared run settings plus child and optional parent chunking policy.
 
     Returns:
         A dict with processed/skipped/failed counts plus state/collection info.
     """
-    parent_enabled = bool(parent_target_tokens and parent_target_tokens > 0)
+    parent_enabled = bool(request.parent_target_tokens and request.parent_target_tokens > 0)
 
     def _index_paper_path(
         context: indexing_runtime.IndexingRunContext,
@@ -115,7 +111,17 @@ def index_papers(
         source_path: str,
         mtime_iso: str,
     ) -> indexing_results.IndexingPathResult:
-        """Validate, extract, and upsert one PDF paper into Qdrant."""
+        """Validate, extract, and upsert one PDF paper into Qdrant.
+
+        Args:
+            context: Shared indexing runtime with the embedder and Qdrant client.
+            pdf_path: Local PDF being processed.
+            source_path: Stable source identifier recorded in the payload.
+            mtime_iso: Last-modified timestamp used for incremental state.
+
+        Returns:
+            Processed or failed result for the PDF path.
+        """
         try:
             with pdf_path.open("rb") as handle:
                 header = handle.read(5)
@@ -144,8 +150,8 @@ def index_papers(
         ]
         child_chunks = chunk_pages(
             pages,
-            target_tokens=target_tokens,
-            overlap_tokens=overlap_tokens,
+            target_tokens=request.target_tokens,
+            overlap_tokens=request.overlap_tokens,
             title=meta.title or title_from_source_path(source_path),
             authors=meta.authors,
             year=meta.year,
@@ -158,8 +164,8 @@ def index_papers(
         if parent_enabled:
             parent_chunks = chunk_pages(
                 pages,
-                target_tokens=int(parent_target_tokens or 0),
-                overlap_tokens=int(parent_overlap_tokens or 0),
+                target_tokens=int(request.parent_target_tokens or 0),
+                overlap_tokens=int(request.parent_overlap_tokens or 0),
                 title=meta.title or title_from_source_path(source_path),
                 authors=meta.authors,
                 year=meta.year,
@@ -176,14 +182,14 @@ def index_papers(
         parent_payload = build_paper_payload_factory(
             PaperPayloadFactoryRequest(
                 level="parent",
-                target_tokens=target_tokens,
-                parent_target_tokens=parent_target_tokens,
+                target_tokens=request.target_tokens,
+                parent_target_tokens=request.parent_target_tokens,
             )
         )
         _, upsert_state = indexing_upsert.upsert_processed_chunks(
             indexing_upsert.ProcessedChunkUpsertRequest(
                 context=context,
-                collection=collection,
+                collection=request.run.collection,
                 chunks=parent_chunks,
                 build_payload=parent_payload,
                 doc_id=doc_id,
@@ -193,8 +199,8 @@ def index_papers(
         child_payload = build_paper_payload_factory(
             PaperPayloadFactoryRequest(
                 level="child",
-                target_tokens=target_tokens,
-                parent_target_tokens=parent_target_tokens,
+                target_tokens=request.target_tokens,
+                parent_target_tokens=request.parent_target_tokens,
                 resolve_parent_chunk_id=lambda chunk: (
                     _assign_parent_chunk_id(
                         child_page_start=chunk.page_start,
@@ -209,7 +215,7 @@ def index_papers(
         return indexing_upsert.upsert_processed_chunk_result(
             indexing_upsert.ProcessedChunkUpsertRequest(
                 context=context,
-                collection=collection,
+                collection=request.run.collection,
                 chunks=child_chunks,
                 build_payload=child_payload,
                 doc_id=doc_id,
@@ -220,22 +226,14 @@ def index_papers(
 
     return run_typed_indexer_entrypoint(
         TypedIndexerEntrypointRequest(
-            root_dir=papers_dir,
-            extensions=None,
+            run=request.run,
             default_extensions=[".pdf"],
-            state_path=state_path,
-            qdrant_url=qdrant_url,
-            collection=collection,
-            embedding_model=embedding_model,
-            recreate_collection=recreate_collection,
-            force_reindex=force_reindex,
-            max_files=max_files,
             chunk_schema_version=2,
             extra_config_fields={
-                "target_tokens": int(target_tokens),
-                "overlap_tokens": int(overlap_tokens),
-                "parent_target_tokens": int(parent_target_tokens or 0),
-                "parent_overlap_tokens": int(parent_overlap_tokens or 0),
+                "target_tokens": int(request.target_tokens),
+                "overlap_tokens": int(request.overlap_tokens),
+                "parent_target_tokens": int(request.parent_target_tokens or 0),
+                "parent_overlap_tokens": int(request.parent_overlap_tokens or 0),
             },
             include_extensions_in_config=False,
             discover_paths=iter_files_by_extensions,
@@ -244,4 +242,4 @@ def index_papers(
     )
 
 
-__all__ = ["index_papers"]
+__all__ = ["PaperIndexRequest", "index_papers"]

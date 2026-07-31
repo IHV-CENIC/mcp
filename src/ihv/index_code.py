@@ -14,6 +14,7 @@ from typing import Any
 
 from ihv.code_indexer import index_code_files
 from ihv.indexer_cli_arguments import positive_int_or_none
+from ihv.indexer_entrypoint_helpers import IndexerRunSettings
 from ihv.indexer_cli_parser import (
     IndexerCommandParserSpec,
     build_indexer_command_parser,
@@ -25,7 +26,11 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    """Build the CLI parser for the code indexing command."""
+    """Build the CLI parser for the code indexing command.
+
+    Returns:
+        Parser containing the shared source, target, and execution settings.
+    """
 
     return build_indexer_command_parser(
         IndexerCommandParserSpec(
@@ -45,18 +50,27 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def _run_indexer(args: Any) -> dict[str, object]:
-    """Map parsed CLI arguments onto the code indexer entrypoint."""
+    """Map parsed CLI arguments onto the code indexer entrypoint.
+
+    Args:
+        args: Parsed shared code-indexing command arguments.
+
+    Returns:
+        Standard processed, skipped, and failed indexing summary.
+    """
 
     return index_code_files(
-        repo_root=args.repo_root,
-        qdrant_url=args.qdrant_url,
-        collection=args.collection,
-        embedding_model=args.embedding_model,
-        state_path=args.state_path,
-        extensions=args.extensions,
-        max_files=positive_int_or_none(args.max_files),
-        force_reindex=args.force_reindex,
-        recreate_collection=args.recreate_collection,
+        IndexerRunSettings(
+            root_dir=args.repo_root,
+            state_path=args.state_path,
+            qdrant_url=args.qdrant_url,
+            collection=args.collection,
+            embedding_model=args.embedding_model,
+            extensions=args.extensions,
+            max_files=positive_int_or_none(args.max_files),
+            force_reindex=args.force_reindex,
+            recreate_collection=args.recreate_collection,
+        )
     )
 
 

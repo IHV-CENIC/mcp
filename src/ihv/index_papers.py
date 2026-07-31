@@ -17,16 +17,21 @@ from ihv.indexer_cli_arguments import (
     add_parent_chunking_args,
     positive_int_or_none,
 )
+from ihv.indexer_entrypoint_helpers import IndexerRunSettings
 from ihv.indexer_cli_parser import (
     IndexerCommandParserSpec,
     build_indexer_command_parser,
 )
 from ihv.indexer_cli_runner import IndexerCliRunSpec, run_indexer_cli
-from ihv.paper_indexer import index_papers
+from ihv.paper_indexer import PaperIndexRequest, index_papers
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    """Build the CLI parser for the paper indexing command."""
+    """Build the CLI parser for the paper indexing command.
+
+    Returns:
+        Parser containing shared index settings and hierarchical chunk controls.
+    """
 
     parser = build_indexer_command_parser(
         IndexerCommandParserSpec(
@@ -51,21 +56,32 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def _run_indexer(args: Any) -> dict[str, object]:
-    """Map parsed CLI arguments onto the paper indexer entrypoint."""
+    """Map parsed CLI arguments onto the paper indexer entrypoint.
+
+    Args:
+        args: Parsed shared and paper-specific command arguments.
+
+    Returns:
+        Standard processed, skipped, and failed indexing summary.
+    """
 
     return index_papers(
-        papers_dir=args.papers_dir,
-        qdrant_url=args.qdrant_url,
-        collection=args.collection,
-        embedding_model=args.embedding_model,
-        target_tokens=args.target_tokens,
-        overlap_tokens=args.overlap_tokens,
-        parent_target_tokens=positive_int_or_none(args.parent_target_tokens),
-        parent_overlap_tokens=args.parent_overlap_tokens,
-        state_path=args.state,
-        max_files=positive_int_or_none(args.max_files),
-        force_reindex=bool(args.force),
-        recreate_collection=bool(args.recreate_collection),
+        PaperIndexRequest(
+            run=IndexerRunSettings(
+                root_dir=args.papers_dir,
+                state_path=args.state,
+                qdrant_url=args.qdrant_url,
+                collection=args.collection,
+                embedding_model=args.embedding_model,
+                max_files=positive_int_or_none(args.max_files),
+                force_reindex=bool(args.force),
+                recreate_collection=bool(args.recreate_collection),
+            ),
+            target_tokens=args.target_tokens,
+            overlap_tokens=args.overlap_tokens,
+            parent_target_tokens=positive_int_or_none(args.parent_target_tokens),
+            parent_overlap_tokens=args.parent_overlap_tokens,
+        )
     )
 
 

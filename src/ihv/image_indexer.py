@@ -13,6 +13,7 @@ indexers in `ihv.indexing_runtime`.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 
 from ihv import indexing_results, indexing_runtime, indexing_upsert
@@ -21,26 +22,29 @@ from ihv.chunk_models import ImageTextChunk
 from ihv.file_discovery import iter_files_by_extensions
 from ihv.image_extract import extract_image_text
 from ihv.indexer_entrypoint_helpers import (
+    IndexerRunSettings,
     TypedIndexerEntrypointRequest,
     run_typed_indexer_entrypoint,
 )
 from ihv.qdrant_payloads import ImagePayloadFactoryRequest, build_image_payload_factory
 
 
-def index_images(
-    *,
-    images_dir: Path,
-    qdrant_url: str,
-    collection: str,
-    embedding_model: str,
-    state_path: Path,
-    extensions: list[str] | None = None,
-    use_ocr: bool = True,
-    use_caption: bool = False,
-    max_files: int | None = None,
-    force_reindex: bool = False,
-    recreate_collection: bool = False,
-) -> dict:
+@dataclass(frozen=True)
+class ImageIndexRequest:
+    """Configure extraction and indexing for one image-directory run.
+
+    Args:
+        run: Shared source, Qdrant target, and incremental execution settings.
+        use_ocr: Whether to extract text from each image with OCR.
+        use_caption: Whether to add a generated image caption.
+    """
+
+    run: IndexerRunSettings
+    use_ocr: bool = True
+    use_caption: bool = False
+
+
+def index_images(request: ImageIndexRequest) -> dict[str, object]:
     """Index image files into Qdrant using OCR and/or captions.
 
     This function maintains a JSON state file keyed by source path to avoid
@@ -55,17 +59,7 @@ def index_images(
         - `EMBEDDING_BATCH_SIZE`: Batch size for embedding.
 
     Args:
-        images_dir: Directory containing images.
-        qdrant_url: Qdrant base URL.
-        collection: Qdrant collection name.
-        embedding_model: `fastembed` model identifier.
-        state_path: Path to the JSON state file.
-        extensions: Restrict to specific image extensions.
-        use_ocr: Whether to extract OCR text.
-        use_caption: Whether to add generated captions.
-        max_files: Maximum number of files to process.
-        force_reindex: Reprocess regardless of file modification times.
-        recreate_collection: Delete and recreate the target collection.
+        request: Shared run settings plus image text-extraction policy.
 
     Returns:
         A dict with `processed`, `skipped`, `failed`, plus state/collection info.
@@ -77,11 +71,21 @@ def index_images(
         source_path: str,
         mtime_iso: str,
     ) -> indexing_results.IndexingPathResult:
-        """Extract text from one image and upsert its chunks into Qdrant."""
+        """Extract text from one image and upsert its chunks into Qdrant.
+
+        Args:
+            context: Shared indexing runtime with the embedder and Qdrant client.
+            image_path: Local image being processed.
+            source_path: Stable source identifier recorded in the payload.
+            mtime_iso: Last-modified timestamp used for incremental state.
+
+        Returns:
+            Processed or skipped result for the image path.
+        """
         image_text = extract_image_text(
             image_path,
-            use_ocr=use_ocr,
-            use_caption=use_caption,
+            use_ocr=request.use_ocr,
+            use_caption=request.use_caption,
         )
 
         text_parts = []
@@ -119,7 +123,7 @@ def index_images(
         return indexing_upsert.upsert_processed_chunk_result(
             indexing_upsert.ProcessedChunkUpsertRequest(
                 context=context,
-                collection=collection,
+                collection=request.run.collection,
                 chunks=chunks,
                 build_payload=build_payload,
             )
@@ -127,22 +131,17 @@ def index_images(
 
     return run_typed_indexer_entrypoint(
         TypedIndexerEntrypointRequest(
-            root_dir=images_dir,
-            extensions=extensions,
+            run=request.run,
             default_extensions=[".jpg", ".jpeg", ".png"],
-            state_path=state_path,
-            qdrant_url=qdrant_url,
-            collection=collection,
-            embedding_model=embedding_model,
-            recreate_collection=recreate_collection,
-            force_reindex=force_reindex,
-            max_files=max_files,
             chunk_schema_version=4,
             extra_config_fields={
-                "use_ocr": use_ocr,
-                "use_caption": use_caption,
+                "use_ocr": request.use_ocr,
+                "use_caption": request.use_caption,
             },
             discover_paths=iter_files_by_extensions,
             process_path=_index_image_path,
         )
     )
+
+
+__all__ = ["ImageIndexRequest", "index_images"]
