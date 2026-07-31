@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 
 # Purpose: Supply shared environment defaults and checked-in paths for sorter launchers.
-# Usage: Source before sort_unsorted_asset_configmap.sh and sort_unsorted_manifest.sh.
-# Outputs: Exports resolved template and staged-package paths for a selected Job or CronJob.
+# Usage: Source before sort_unsorted_manifest.sh.
+# Outputs: Exports shared defaults and the resolved template path for a Job or CronJob.
 
 SORT_UNSORTED_COMMON_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SORT_UNSORTED_REPO_ROOT="$(cd "${SORT_UNSORTED_COMMON_DIR}/../.." && pwd)"
@@ -34,23 +34,17 @@ sort_unsorted_load_common_env_defaults() {
 	: "${SAMPLE_DENSITY:=10}"
 	: "${FOLDER_DENSITY:=10}"
 	: "${NO_EXIFTOOL:=0}"
-	: "${SORTER_IMAGE:=gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-sort-unsorted:20260616-rclone2}"
+	: "${SORTER_IMAGE:=gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-sort-unsorted@sha256:ae801fc2b2b02f6ea923c78e0cfd17f77748ec57423fca8aa2fdb7a6d1cde5b7}"
 	: "${POSTGRES_HOST:=map-postgis}"
 	: "${POSTGRES_PORT:=5432}"
 	: "${POSTGIS_SCHEMA:=gis}"
 	: "${POSTGIS_BOUNDARY_TYPE:=vineyard_block}"
 }
 
-# sort_unsorted_resolve_repo_paths populates checked-in template and sorter paths.
+# sort_unsorted_resolve_repo_paths populates the checked-in manifest template path.
 # Args:
 #   $1: Manifest path relative to the repository root.
 sort_unsorted_resolve_repo_paths() {
 	local manifest_relpath="$1"
 	SORT_UNSORTED_TEMPLATE_PATH="${SORT_UNSORTED_REPO_ROOT}/${manifest_relpath}"
-	SORT_UNSORTED_SORTER_PATH="${SORT_UNSORTED_REPO_ROOT}/scripts/ihv_sorter/sort_unsorted_media_by_block.py"
-	SORT_UNSORTED_HELPER_DIR="${SORT_UNSORTED_REPO_ROOT}/scripts/ihv_sorter"
-	SORT_UNSORTED_IHV_HELPER_DIR="${SORT_UNSORTED_REPO_ROOT}/mcp/src/ihv"
-	SORT_UNSORTED_GIS_HELPER_DIR="${SORT_UNSORTED_REPO_ROOT}/GIS/scripts"
-	SORT_UNSORTED_MAP_INGESTION_DIR="${SORT_UNSORTED_REPO_ROOT}/map/ingestion"
-	SORT_UNSORTED_GIS_KML_DIR="${SORT_UNSORTED_REPO_ROOT}/GIS/kmz"
 }

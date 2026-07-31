@@ -233,13 +233,12 @@ There is also a nightly CronJob installer for unattended runs at 01:00 Pacific t
 - Installer:
   [scripts/install_sort_unsorted_cronjob.sh](scripts/install_sort_unsorted_cronjob.sh)
 
-Both launchers source direct helper owners: `sort_unsorted_common.sh` provides defaults and
-checked-in paths, `sort_unsorted_asset_configmap.sh` validates and stages the source bundle,
-and `sort_unsorted_manifest.sh` renders, patches, and applies the Job or CronJob manifest. This
-keeps the temporary ConfigMap lifecycle separate from deployment-template behavior without
-changing the manual or nightly command interfaces.
+Both launchers source direct helper owners: `sort_unsorted_common.sh` provides defaults and the
+checked-in template path, while `sort_unsorted_manifest.sh` renders, patches, and applies the
+Job or CronJob manifest. Sorter source is baked into the immutable image; neither launcher
+stages or mounts a source ConfigMap.
 
-Each run publishes two artifacts under the configured output prefix, `_test/` by default:
+Each run publishes three artifacts under the configured output prefix, `_test/` by default:
 
 - `SORTED_<date>.txt` for the human-readable routing report
 - `unsorted_media_report.json` for the persistent machine-readable snapshot
@@ -302,23 +301,23 @@ bash mcp/scripts/install_sort_unsorted_cronjob.sh
 ```
 
 The sorter image is built from [Dockerfile.sort-unsorted](Dockerfile.sort-unsorted). It
-installs a current `Image::ExifTool` via CPAN. Build it through the in-cluster BuildKit/Skopeo
-path so the image is `linux/amd64` and uses the same push Secret as the other cluster images:
+installs a current `Image::ExifTool` via CPAN and includes the sorter, shared `ihv`, GIS, and
+map-ingestion packages needed at runtime. Build it through the in-cluster BuildKit/Skopeo path
+so the image is `linux/amd64` and uses the same push Secret as the other cluster images:
 
 ```bash
-IMAGE_NAME=ihv-sort-unsorted \
-TAG=20260616-rclone2 \
-DOCKERFILE=mcp/Dockerfile.sort-unsorted \
-bash mcp/scripts/build_mcp_image_in_k8s.sh
+eval "$(IMAGE_NAME=ihv-sort-unsorted TAG=sorter-<tag> \
+  DOCKERFILE=mcp/Dockerfile.sort-unsorted bash mcp/scripts/build_mcp_image_in_k8s.sh)"
 ```
 
-Then pass the pushed tag through `SORTER_IMAGE` when launching the Job or installing the
-CronJob. Before rolling out any GitLab tag, verify that the registry has a pullable manifest:
+Evaluate the emitted exports, then pass the immutable digest through `SORTER_IMAGE` when
+launching the Job or installing the CronJob. The builder verifies the registry manifest before
+emitting `MCP_IMAGE`; the mutable tag remains available as `MCP_IMAGE_TAG` for audit probes:
 
 ```bash
 PYTHONPATH=mcp/src ./.venv/bin/python -m scripts.dev.gitlab_registry_v2_probe \
   --registry-repo ihv-cenic1/ihv/ihv-sort-unsorted \
-  --tag <tag> \
+  --tag "${MCP_IMAGE_TAG##*:}" \
   --layer-limit 0
 ```
 
@@ -330,15 +329,11 @@ That pattern means the tag metadata is stale or the underlying manifest was dele
 collected; it is not a registry-auth failure, because the same push Secret can fetch current
 manifests for `ihv-map-dagster` and `ihv-mcp-gpu`.
 
-As of June 16, 2026, the live `ihv-sort-unsorted-nightly` CronJob is configured with
-`imagePullPolicy: IfNotPresent` and
-`gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-sort-unsorted:20260616-rclone2`. That tag
-was built and pushed in-cluster as `build-ihv-sort-unsorted-20260616-rclone2-160252`, verified
-with the registry v2 probe, and smoke-tested with `imagePullPolicy: Always` on
-`nautilusg01.sci.cwru.edu`; the smoke pod pulled digest
-`sha256:95b19712500192834e49289f33fca63b097ddf11ff7d6fd6dab3ec08288bbbf8` and confirmed
-`python`, `aws`, `rclone`, `exiftool`, and the `/scripts/run_with_rclone_failure_logging.sh`
-wrapper.
+As of July 31, 2026, the live `ihv-sort-unsorted-nightly` CronJob uses immutable image
+`gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-sort-unsorted@sha256:ae801fc2b2b02f6ea923c78e0cfd17f77748ec57423fca8aa2fdb7a6d1cde5b7`.
+Build Job `build-ihv-sort-unsorted-20260731-source-image-v2-100114` packaged the complete
+source tree and passed its file-contract checks before the registry probe resolved that digest.
+The CronJob no longer mounts `ihv-sort-unsorted-assets`.
 
 The June 16, 2026 manual full run `ihv-sort-unsorted-manual-20260616-rclone2-gis1` completed on
 `k8s-haosu-22.sdsc.optiputer.net` from the same image digest, processed 324 sets, reused 324

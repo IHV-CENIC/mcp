@@ -79,6 +79,21 @@ mkdir -p "${tmpdir}/context/$(dirname "${DOCKERFILE}")"
 cp "${root}/${DOCKERFILE}" "${tmpdir}/context/${DOCKERFILE}"
 cp -R "${root}/mcp/src" "${tmpdir}/context/mcp/src"
 cp -R "${root}/mcp/scripts" "${tmpdir}/context/mcp/scripts"
+if [[ "${DOCKERFILE}" == "mcp/Dockerfile.sort-unsorted" ]]; then
+	mkdir -p \
+		"${tmpdir}/context/GIS" \
+		"${tmpdir}/context/map" \
+		"${tmpdir}/context/scripts"
+	cp -R "${root}/GIS/kmz" "${tmpdir}/context/GIS/kmz"
+	cp -R "${root}/GIS/scripts" "${tmpdir}/context/GIS/scripts"
+	cp "${root}/map/__init__.py" "${tmpdir}/context/map/__init__.py"
+	cp "${root}/map/environment.py" "${tmpdir}/context/map/environment.py"
+	cp -R "${root}/map/ingestion" "${tmpdir}/context/map/ingestion"
+	cp "${root}/scripts/__init__.py" "${tmpdir}/context/scripts/__init__.py"
+	cp "${root}/scripts/s3_object_metadata.py" "${tmpdir}/context/scripts/s3_object_metadata.py"
+	cp "${root}/scripts/s3_uri.py" "${tmpdir}/context/scripts/s3_uri.py"
+	cp -R "${root}/scripts/ihv_sorter" "${tmpdir}/context/scripts/ihv_sorter"
+fi
 find "${tmpdir}/context" -type d -name __pycache__ -prune -exec rm -rf {} +
 find "${tmpdir}/context" -type f -name '*.pyc' -delete
 tar -czf "${tmpdir}/mcp-context.tgz" -C "${tmpdir}/context" .
@@ -109,17 +124,36 @@ render_placeholder_template \
 
 kubectl -n "${K8S_NAMESPACE}" apply -f "${job_yaml}"
 
+published_image="${destination_image}"
 if [[ "${WAIT_FOR_COMPLETION}" == "1" ]]; then
 	[[ -x "${root}/scripts/wait_job.sh" ]] || {
 		echo "Missing wait helper: ${root}/scripts/wait_job.sh" >&2
 		exit 2
 	}
 	"${root}/scripts/wait_job.sh" "${job_name}" "${K8S_NAMESPACE}"
-	echo "Built & pushed in-cluster with BuildKit: ${destination_image}" >&2
+	registry_repo="${REGISTRY_REPO#*/}"
+	probe_output="$(
+		PYTHONPATH="${root}:${root}/mcp/src${PYTHONPATH:+:${PYTHONPATH}}" python3 -m scripts.dev.gitlab_registry_v2_probe \
+			--registry-host "${REGISTRY_REPO%%/*}" \
+			--registry-repo "${registry_repo}/${IMAGE_NAME}" \
+			--tag "${TAG}" \
+			--secret-namespace "${K8S_NAMESPACE}" \
+			--secret-name "${REGISTRY_SECRET_NAME}" \
+			--layer-limit 0
+	)"
+	image_digest="$(awk '$1 == "MANIFEST_GET" && $3 ~ /^sha256:[0-9a-f]+$/ && length($3) == 71 { print $3; exit }' <<<"${probe_output}")"
+	if [[ -z "${image_digest}" ]]; then
+		echo "Registry probe did not return a manifest digest for ${destination_image}." >&2
+		echo "${probe_output}" >&2
+		exit 1
+	fi
+	published_image="${REGISTRY_REPO}/${IMAGE_NAME}@${image_digest}"
+	echo "Built and pushed immutable image: ${published_image}" >&2
 else
 	echo "Submitted in-cluster MCP image build: ${job_name}" >&2
 	echo "Track it with: kubectl -n ${K8S_NAMESPACE} logs -l job-name=${job_name} --all-containers --tail=200" >&2
 fi
 
-echo "export MCP_IMAGE=${destination_image}"
+echo "export MCP_IMAGE=${published_image}"
+echo "export MCP_IMAGE_TAG=${destination_image}"
 echo "export MCP_IMAGE_BUILD_JOB=${job_name}"

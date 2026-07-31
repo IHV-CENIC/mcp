@@ -68,14 +68,9 @@ PY
 
 # sort_unsorted_build_template_args populates SORT_UNSORTED_TEMPLATE_ARGS with the placeholder
 # pairs shared by manual Job and nightly CronJob manifests.
-# Args:
-#   $1: Asset ConfigMap name.
 sort_unsorted_build_template_args() {
-	local asset_configmap="$1"
-
 	SORT_UNSORTED_TEMPLATE_ARGS=(
 		"NAMESPACE" "${NAMESPACE}"
-		"ASSET_CONFIGMAP" "${asset_configmap}"
 		"S3_BUCKET" "${S3_BUCKET}"
 		"CEPHFS_SOURCE_PATH" "${CEPHFS_SOURCE_PATH}"
 		"S3_OUTPUT_PREFIX" "${S3_OUTPUT_PREFIX}"
