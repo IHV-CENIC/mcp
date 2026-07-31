@@ -1,14 +1,10 @@
-"""Resolve parent-aware MCP fetch results from stored Qdrant payloads.
-
-The hybrid retrieval runtime delegates its read-only fetch path here so cached
-search/BM25 state stays separate from payload retrieval, parent promotion, and
-path-scope enforcement.
-"""
+"""Resolve parent-aware MCP fetch results directly from stored Qdrant payloads."""
 
 from __future__ import annotations
 
-from typing import Any, Sequence
+from typing import Any
 
+from ihv.retrieval_config import RetrievalConfig
 from ihv.retrieval_support import (
     normalize_payload_fields,
     path_allowed,
@@ -19,20 +15,16 @@ from ihv.result_formatting import format_fetch_result
 
 def fetch_retrieval_result(
     qdrant: Any,
-    *,
-    collection: str,
-    hierarchical_enabled: bool,
-    allowed_path_prefixes: Sequence[str],
     chunk_id: str,
+    *,
+    config: RetrievalConfig,
 ) -> dict[str, Any] | None:
     """Fetch one payload and promote hierarchical children to their parent when available.
 
     Args:
         qdrant: Client exposing Qdrant's ``retrieve`` operation.
-        collection: Collection containing the requested chunk.
-        hierarchical_enabled: Whether child chunks should resolve to their parent payload.
-        allowed_path_prefixes: Source-path prefixes allowed in the returned result.
         chunk_id: Requested chunk identifier.
+        config: Shared collection, hierarchy, and path-scope settings.
 
     Returns:
         A formatted MCP fetch payload, or ``None`` when the identifier is empty,
@@ -44,7 +36,7 @@ def fetch_retrieval_result(
 
     try:
         points = qdrant.retrieve(
-            collection_name=collection,
+            collection_name=config.collection,
             ids=[candidate_id],
             with_payload=True,
         )
@@ -58,10 +50,10 @@ def fetch_retrieval_result(
     parent_id = payload.get("parent_chunk_id")
     chunk_level = payload.get("chunk_level")
 
-    if hierarchical_enabled and chunk_level == "child" and parent_id:
+    if config.hierarchical_enabled and chunk_level == "child" and parent_id:
         try:
             parent_points = qdrant.retrieve(
-                collection_name=collection,
+                collection_name=config.collection,
                 ids=[str(parent_id)],
                 with_payload=True,
             )
@@ -72,7 +64,7 @@ def fetch_retrieval_result(
             candidate_id = str(parent_points[0].id)
 
     fields = normalize_payload_fields(payload, title_fallback=candidate_id)
-    if not path_allowed(fields.source_path, allowed_path_prefixes):
+    if not path_allowed(fields.source_path, config.allowed_path_prefixes):
         return None
     return format_fetch_result(
         chunk_id=candidate_id,

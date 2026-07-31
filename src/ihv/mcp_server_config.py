@@ -7,7 +7,7 @@ import ipaddress
 import os
 
 from ihv.env_helpers import parse_bool, parse_csv, parse_float, parse_int
-from ihv.retrieval_runtime import RetrievalRuntimeConfig
+from ihv.retrieval_config import RetrievalConfig
 
 AllowedNetwork = ipaddress.IPv4Network | ipaddress.IPv6Network
 
@@ -50,7 +50,7 @@ class MCPServerConfig:
         qdrant_url: Base URL for the Qdrant instance serving search and fetch requests.
         qdrant_timeout_seconds: Request timeout applied to Qdrant client calls.
         embedding_model: Embedding model identifier used for query encoding.
-        retrieval_config: Retrieval-runtime settings shared by search and fetch flows.
+        retrieval_config: Shared settings consumed by the direct search and fetch owners.
         search_top_k_default: Default result count used when callers omit `top_k`.
         access: Access-control settings loaded from MCP environment variables.
         transport: HTTP/SSE transport settings loaded from MCP environment variables.
@@ -59,7 +59,7 @@ class MCPServerConfig:
     qdrant_url: str
     qdrant_timeout_seconds: int
     embedding_model: str
-    retrieval_config: RetrievalRuntimeConfig
+    retrieval_config: RetrievalConfig
     search_top_k_default: int
     access: MCPAccessConfig
     transport: MCPTransportConfig
@@ -94,14 +94,14 @@ def load_transport_config() -> MCPTransportConfig:
     )
 
 
-def load_retrieval_config() -> RetrievalRuntimeConfig:
-    """Load the MCP server's retrieval-runtime config from the environment.
+def load_retrieval_config() -> RetrievalConfig:
+    """Load the MCP server's shared retrieval config from the environment.
 
     Returns:
         Retrieval settings that control hybrid search, reranking, hierarchy,
         and path-prefix scoping for the MCP server.
     """
-    return RetrievalRuntimeConfig(
+    return RetrievalConfig(
         collection=os.environ.get("QDRANT_COLLECTION", "ihv_chunks"),
         hybrid_enabled=parse_bool(os.environ.get("HYBRID_RETRIEVAL"), default=True),
         bm25_refresh_seconds=parse_int(

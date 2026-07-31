@@ -1,4 +1,4 @@
-"""Refresh the BM25 cache used by the MCP hybrid retrieval runtime."""
+"""Refresh the BM25 cache used by the direct hybrid-search owner."""
 
 from __future__ import annotations
 

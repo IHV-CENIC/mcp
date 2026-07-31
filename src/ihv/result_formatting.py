@@ -45,7 +45,7 @@ def format_fetch_result(
     page_end: Any,
     text: Any,
 ) -> dict[str, Any]:
-    """Build the shared fetch payload returned by the retrieval runtime.
+    """Build the shared payload returned by the direct retrieval fetch owner.
 
     Args:
         chunk_id: Retrieval chunk identifier.
@@ -140,7 +140,7 @@ def build_mcp_search_response(results: list[dict[str, str]]) -> list[dict[str, s
     """Build the MCP text-content envelope for search results.
 
     Args:
-        results: Search results already normalized by the retrieval runtime.
+        results: Search results already normalized by the hybrid-search owner.
 
     Returns:
         MCP text-content envelope containing the shared search response payload.

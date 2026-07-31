@@ -8,8 +8,8 @@ This module exposes a small MCP surface area:
 It also provides HTTP endpoints (`/search`, `/fetch`, `/health`) for simple
 integration and debugging.
 
-The retrieval pipeline itself lives in `ihv.retrieval_runtime`; this module is
-responsible for environment/config parsing plus MCP and HTTP transport wiring.
+Cached hybrid search and parent-aware fetch have direct owners; this module composes them with
+environment/config parsing plus MCP and HTTP transport wiring.
 
 Environment variables:
     Qdrant:
@@ -50,6 +50,7 @@ Environment variables:
 from __future__ import annotations
 
 import asyncio
+from functools import partial
 
 from fastmcp import FastMCP
 
@@ -58,7 +59,8 @@ from ihv.mcp_server_auth import AccessControlMiddleware, build_request_authorize
 from ihv.mcp_server_config import MCPServerConfig, load_server_config
 from ihv.mcp_server_http import register_http_routes
 from ihv.qdrant_helpers import build_qdrant_client
-from ihv.retrieval_runtime import RetrievalRuntime
+from ihv.retrieval_fetch import fetch_retrieval_result
+from ihv.retrieval_search import HybridSearch
 from ihv.result_formatting import (
     build_mcp_fetch_response,
     build_mcp_search_response,
@@ -109,9 +111,14 @@ def build_server(*, config: MCPServerConfig | None = None) -> FastMCP:
         timeout=server_config.qdrant_timeout_seconds,
     )
 
-    retrieval_runtime = RetrievalRuntime(
+    hybrid_search = HybridSearch(
         qdrant=qdrant,
         embedder=embedder,
+        config=server_config.retrieval_config,
+    )
+    fetch_result = partial(
+        fetch_retrieval_result,
+        qdrant,
         config=server_config.retrieval_config,
     )
 
@@ -129,8 +136,8 @@ def build_server(*, config: MCPServerConfig | None = None) -> FastMCP:
     register_http_routes(
         mcp,
         request_authorizer=request_authorizer,
-        search_results=retrieval_runtime.search_results,
-        fetch_result=retrieval_runtime.fetch_result,
+        search_results=hybrid_search.search_results,
+        fetch_result=fetch_result,
     )
 
     @mcp.tool()
@@ -144,7 +151,7 @@ def build_server(*, config: MCPServerConfig | None = None) -> FastMCP:
             MCP text-content payload wrapping the shared search response envelope.
         """
         # OpenAI MCP docs expect a single query string argument.
-        results = retrieval_runtime.search_results(query, server_config.search_top_k_default)
+        results = hybrid_search.search_results(query, server_config.search_top_k_default)
         return build_mcp_search_response(results)
 
     @mcp.tool()
@@ -157,7 +164,7 @@ def build_server(*, config: MCPServerConfig | None = None) -> FastMCP:
         Returns:
             MCP text-content payload wrapping the shared fetch response shape.
         """
-        result = retrieval_runtime.fetch_result(id)
+        result = fetch_result(id)
         return build_mcp_fetch_response(result, chunk_id=id)
 
     asyncio.run(_assert_allowed_tools(mcp))

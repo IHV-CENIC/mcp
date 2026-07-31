@@ -28,11 +28,12 @@ The retrieval implementation is organized by direct ownership:
 - Indexing modules (`embeddings.py`, `qdrant_helpers.py`, `indexing_state.py`,
   `indexing_runtime.py`, `indexer_cli_*.py`, `file_discovery.py`, and `subprocess_helpers.py`)
   own embedding, storage, state, CLI, and per-path processing.
-- Retrieval modules (`retrieval_support.py`, `retrieval_filters.py`, `retrieval_ranking.py`,
-  `retrieval_bm25.py`, `retrieval_runtime.py`, and `retrieval_fetch.py`) own normalized payload
-  fields, child filtering, score/rerank behavior, BM25 refresh, cached hybrid search, and
-  parent-aware fetch resolution. `retrieval_runtime.py` is the public search/fetch facade;
-  `retrieval_fetch.py` resolves and formats only read-only payload fetches.
+- Retrieval modules (`retrieval_config.py`, `retrieval_support.py`, `retrieval_filters.py`,
+  `retrieval_ranking.py`, `retrieval_bm25.py`, `retrieval_search.py`, and `retrieval_fetch.py`)
+  own shared settings, normalized payload fields, child filtering, score/rerank behavior, BM25
+  refresh, cached hybrid search, and parent-aware fetch resolution. The MCP server composes
+  `HybridSearch.search_results` and `fetch_retrieval_result` directly; there is no aggregate
+  search/fetch facade.
 
 ## Layout
 
