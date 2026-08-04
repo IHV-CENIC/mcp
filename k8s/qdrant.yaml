@@ -74,7 +74,8 @@ spec:
               command:
                 [
                   "python",
-                  "/scripts/run_with_python_failure_logging.py",
+                  "-m",
+                  "scripts.run_with_python_failure_logging",
                   "--",
                   "python",
                   "-u",
