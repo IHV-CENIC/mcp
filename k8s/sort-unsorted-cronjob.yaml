@@ -11,7 +11,6 @@
 # - __POSTGRES_HOST__
 # - __POSTGRES_PORT__
 # - __POSTGIS_SCHEMA__
-# - __POSTGIS_BOUNDARY_TYPE__
 # - __S3_BUCKET__
 # - __CEPHFS_SOURCE_PATH__
 # - __S3_OUTPUT_PREFIX__
@@ -200,8 +199,6 @@ spec:
                   value: "__POSTGRES_PORT__"
                 - name: POSTGIS_SCHEMA
                   value: "__POSTGIS_SCHEMA__"
-                - name: POSTGIS_BOUNDARY_TYPE
-                  value: "__POSTGIS_BOUNDARY_TYPE__"
                 - name: SAMPLE_DENSITY
                   value: "__SAMPLE_DENSITY__"
                 - name: FOLDER_DENSITY

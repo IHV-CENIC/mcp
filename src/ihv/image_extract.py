@@ -37,8 +37,8 @@ except ImportError:
     torch = None
 
 _BLIP_MODEL_NAME = "Salesforce/blip-image-captioning-base"
-_BLIP_PROCESSOR: BlipProcessor | None = None
-_BLIP_MODEL: BlipForConditionalGeneration | None = None
+_BLIP_PROCESSOR: Any = None
+_BLIP_MODEL: Any = None
 _PILLOW_IMAGE_ERROR = (
     "PIL (Pillow) is required for image processing. Install with: pip install Pillow"
 )
@@ -176,9 +176,11 @@ def generate_caption_local(image_path: str | Path) -> str:
     global _BLIP_PROCESSOR
     global _BLIP_MODEL
 
+    processor_class: Any = BlipProcessor
+    model_class: Any = BlipForConditionalGeneration
     if _BLIP_PROCESSOR is None or _BLIP_MODEL is None:
-        _BLIP_PROCESSOR = BlipProcessor.from_pretrained(_BLIP_MODEL_NAME)
-        _BLIP_MODEL = BlipForConditionalGeneration.from_pretrained(_BLIP_MODEL_NAME)
+        _BLIP_PROCESSOR = processor_class.from_pretrained(_BLIP_MODEL_NAME)
+        _BLIP_MODEL = model_class.from_pretrained(_BLIP_MODEL_NAME)
 
     path = Path(image_path)
     with image_backend.open(path).convert("RGB") as img:

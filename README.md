@@ -254,10 +254,11 @@ logical set from the current and previous inventory. If a prior successful set r
 unchanged, it is copied into the new text and JSON reports; new, changed, or previously failed
 sets are processed normally.
 
-The sorter pod loads block polygons from the live PostGIS `gis.map_catalog_boundaries` table,
-filtered to `POSTGIS_BOUNDARY_TYPE=vineyard_block` by default. It writes one transient KMZ
-inside the pod through `python -m scripts.ihv_sorter.postgis_boundaries export`; it does not
-stage the retired per-block KML extract or download a checked-in boundary archive.
+The sorter pod loads only `vineyard_block` polygons from the live PostGIS
+`gis.map_catalog_boundaries` table. The filter is fixed rather than runtime-configurable, so a
+multi-block UgCS route boundary cannot become a sorting block. The pod writes one transient KMZ
+through `python -m scripts.ihv_sorter.postgis_boundaries export`; it does not stage the retired
+per-block KML extract or download a checked-in boundary archive.
 
 When a folder-set has a sidecar GPS track, the sorter now aligns that track across every media
 file in the folder instead of sampling a few files and projecting nearest-sample guesses across

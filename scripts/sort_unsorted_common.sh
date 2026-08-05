@@ -38,7 +38,6 @@ sort_unsorted_load_common_env_defaults() {
 	: "${POSTGRES_HOST:=map-postgis}"
 	: "${POSTGRES_PORT:=5432}"
 	: "${POSTGIS_SCHEMA:=gis}"
-	: "${POSTGIS_BOUNDARY_TYPE:=vineyard_block}"
 }
 
 # sort_unsorted_resolve_repo_paths populates the checked-in manifest template path.
