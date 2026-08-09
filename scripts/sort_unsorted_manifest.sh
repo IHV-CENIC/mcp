@@ -69,6 +69,8 @@ PY
 # sort_unsorted_build_template_args populates SORT_UNSORTED_TEMPLATE_ARGS with the placeholder
 # pairs shared by manual Job and nightly CronJob manifests.
 sort_unsorted_build_template_args() {
+	# This is a deliberate shared array read by each sourcing launcher after the call.
+	# shellcheck disable=SC2034
 	SORT_UNSORTED_TEMPLATE_ARGS=(
 		"NAMESPACE" "${NAMESPACE}"
 		"S3_BUCKET" "${S3_BUCKET}"

@@ -45,5 +45,7 @@ sort_unsorted_load_common_env_defaults() {
 #   $1: Manifest path relative to the repository root.
 sort_unsorted_resolve_repo_paths() {
 	local manifest_relpath="$1"
+	# This is a deliberate shared output read by each sourcing launcher after the call.
+	# shellcheck disable=SC2034
 	SORT_UNSORTED_TEMPLATE_PATH="${SORT_UNSORTED_REPO_ROOT}/${manifest_relpath}"
 }
