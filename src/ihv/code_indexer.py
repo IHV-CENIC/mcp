@@ -6,8 +6,7 @@ from pathlib import Path
 
 from ihv import indexing_results, indexing_runtime, indexing_upsert
 from ihv.artifact_chunking import chunk_code_symbols
-from ihv.chunk_models import CodeSymbolRecord
-from ihv.code_extract import extract_code_metadata, extract_python_symbols
+from ihv.code_metadata import extract_code_metadata
 from ihv.file_discovery import iter_files_by_extensions
 from ihv.indexer_entrypoint_helpers import (
     IndexerRunSettings,
@@ -15,6 +14,7 @@ from ihv.indexer_entrypoint_helpers import (
     run_typed_indexer_entrypoint,
 )
 from ihv.qdrant_payloads import build_code_payload_factory
+from ihv.python_symbol_extraction import extract_python_symbols
 
 
 def index_code_files(settings: IndexerRunSettings) -> dict[str, object]:
@@ -50,23 +50,9 @@ def index_code_files(settings: IndexerRunSettings) -> dict[str, object]:
                 error=f"Unsupported language: {meta.language}",
             )
 
-        symbols = extract_python_symbols(code_path, repo_root=settings.root_dir)
-        symbol_records = [
-            CodeSymbolRecord(
-                source_path=symbol.source_path,
-                language=symbol.language,
-                module=symbol.module,
-                symbol_name=symbol.symbol_name,
-                symbol_type=symbol.symbol_type,
-                line_start=symbol.line_start,
-                line_end=symbol.line_end,
-                text=symbol.text,
-                repo_path=meta.repo_path,
-            )
-            for symbol in symbols
-        ]
+        symbols = extract_python_symbols(code_path, metadata=meta)
         chunks = chunk_code_symbols(
-            symbol_records,
+            symbols,
             last_modified=mtime_iso,
             chunk_id_kind="code",
         )

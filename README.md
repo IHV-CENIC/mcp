@@ -25,6 +25,10 @@ The retrieval implementation is organized by direct ownership:
 - Chunk and payload modules (`chunk_models.py`, `chunk_utils.py`, `chunk_windowing.py`,
   `page_chunking.py`, `artifact_chunking.py`, and `qdrant_payloads.py`) build normalized
   records for paper, code, image, and video indexers.
+- Code-source modules (`code_metadata.py` and `python_symbol_extraction.py`) own file metadata
+  and Python AST extraction directly. Symbol extraction emits the canonical
+  `chunk_models.CodeSymbolRecord`; there is no aggregate extraction module or duplicate symbol
+  contract.
 - Indexing modules (`embeddings.py`, `qdrant_helpers.py`, `indexing_state.py`,
   `indexing_runtime.py`, `indexer_cli_*.py`, `file_discovery.py`, and `subprocess_helpers.py`)
   own embedding, storage, state, CLI, and per-path processing.
@@ -359,15 +363,17 @@ commands under `mcp/src/ihv/`. From the repository root, run one as
 - `ihv.index_videos`
 
 The CLI modules own argument parsing and process exit behavior; `paper_indexer.py`,
-`code_indexer.py`, `image_indexer.py`, and `video_indexer.py` own typed processing. Shared CLI
-dispatch and the standard multiline `Indexing complete` summary for code, image, and video
-commands remain in `indexer_cli_runner.py`; the PDF command keeps its explicit compact summary.
-Each CLI now constructs one shared `IndexerRunSettings` value for its source directory,
-incremental state, Qdrant target, extension override, and execution controls. Image, paper, and
-video extraction policy travels in an immutable artifact-specific request instead of extending
-the shared settings or restoring long entrypoint parameter lists. Discovery/config handoff,
-state/config persistence, and runtime orchestration remain in `indexer_entrypoint_helpers.py`,
-`indexing_state.py`, and `indexing_runtime.py`.
+`code_indexer.py`, `image_indexer.py`, and `video_indexer.py` own typed processing. The code
+indexer composes `code_metadata.py` and `python_symbol_extraction.py` directly, and passes
+their canonical `CodeSymbolRecord` values to chunking without an intermediate conversion.
+Shared CLI dispatch and the standard multiline `Indexing complete` summary for code, image, and
+video commands remain in `indexer_cli_runner.py`; the PDF command keeps its explicit compact
+summary. Each CLI now constructs one shared `IndexerRunSettings` value for its source
+directory, incremental state, Qdrant target, extension override, and execution controls. Image,
+paper, and video extraction policy travels in an immutable artifact-specific request instead of
+extending the shared settings or restoring long entrypoint parameter lists. Discovery/config
+handoff, state/config persistence, and runtime orchestration remain in
+`indexer_entrypoint_helpers.py`, `indexing_state.py`, and `indexing_runtime.py`.
 
 For the lower-level paper data-preparation pipeline, use the same package-owned command shape
 from the repository root:
