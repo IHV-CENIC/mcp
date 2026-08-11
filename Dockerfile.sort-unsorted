@@ -25,7 +25,7 @@ RUN cpanm --notest Image::ExifTool
 # The sorter is application code, so the scheduled and manual Jobs run the exact source that
 # was validated and published with this image instead of reconstructing packages from a
 # mutable ConfigMap at pod startup.
-COPY scripts/__init__.py scripts/s3_object_metadata.py scripts/s3_uri.py /work/repo/scripts/
+COPY scripts/__init__.py scripts/s3_cli.py scripts/s3_object_metadata.py scripts/s3_uri.py /work/repo/scripts/
 COPY scripts/ihv_sorter/ /work/repo/scripts/ihv_sorter/
 COPY mcp/src/ihv/ /work/repo/ihv/
 COPY GIS/scripts/ /work/repo/GIS/scripts/

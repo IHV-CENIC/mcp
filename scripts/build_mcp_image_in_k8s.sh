@@ -90,6 +90,7 @@ if [[ "${DOCKERFILE}" == "mcp/Dockerfile.sort-unsorted" ]]; then
 	cp "${root}/map/environment.py" "${tmpdir}/context/map/environment.py"
 	cp -R "${root}/map/ingestion" "${tmpdir}/context/map/ingestion"
 	cp "${root}/scripts/__init__.py" "${tmpdir}/context/scripts/__init__.py"
+	cp "${root}/scripts/s3_cli.py" "${tmpdir}/context/scripts/s3_cli.py"
 	cp "${root}/scripts/s3_object_metadata.py" "${tmpdir}/context/scripts/s3_object_metadata.py"
 	cp "${root}/scripts/s3_uri.py" "${tmpdir}/context/scripts/s3_uri.py"
 	cp -R "${root}/scripts/ihv_sorter" "${tmpdir}/context/scripts/ihv_sorter"
