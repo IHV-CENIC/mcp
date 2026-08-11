@@ -28,8 +28,8 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "${here}/../.." && pwd)"
 
-# shellcheck source=../../splat/scripts/common_manifest_jobs.sh
-source "${root}/splat/scripts/common_manifest_jobs.sh"
+# shellcheck source=../../splat/scripts/manifest_rendering.sh
+source "${root}/splat/scripts/manifest_rendering.sh"
 # shellcheck source=../../scripts/k8s_image_build_common.sh
 source "${root}/scripts/k8s_image_build_common.sh"
 
