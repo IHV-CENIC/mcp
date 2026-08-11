@@ -30,7 +30,7 @@ COPY scripts/ihv_sorter/ /work/repo/scripts/ihv_sorter/
 COPY mcp/src/ihv/ /work/repo/ihv/
 COPY GIS/scripts/ /work/repo/GIS/scripts/
 COPY GIS/kmz/ /work/repo/GIS/kmz/
-COPY map/__init__.py map/environment.py /work/repo/map/
+COPY map/__init__.py map/environment.py map/postgres_json.py /work/repo/map/
 COPY map/ingestion/ /work/repo/map/ingestion/
 
 RUN test -f /work/repo/scripts/ihv_sorter/sort_unsorted_media_by_block.py \

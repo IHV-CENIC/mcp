@@ -88,6 +88,7 @@ if [[ "${DOCKERFILE}" == "mcp/Dockerfile.sort-unsorted" ]]; then
 	cp -R "${root}/GIS/scripts" "${tmpdir}/context/GIS/scripts"
 	cp "${root}/map/__init__.py" "${tmpdir}/context/map/__init__.py"
 	cp "${root}/map/environment.py" "${tmpdir}/context/map/environment.py"
+	cp "${root}/map/postgres_json.py" "${tmpdir}/context/map/postgres_json.py"
 	cp -R "${root}/map/ingestion" "${tmpdir}/context/map/ingestion"
 	cp "${root}/scripts/__init__.py" "${tmpdir}/context/scripts/__init__.py"
 	cp "${root}/scripts/s3_cli.py" "${tmpdir}/context/scripts/s3_cli.py"
