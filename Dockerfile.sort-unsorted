@@ -36,6 +36,7 @@ COPY map/ingestion/ /work/repo/map/ingestion/
 RUN test -f /work/repo/scripts/ihv_sorter/sort_unsorted_media_by_block.py \
     && test -f /work/repo/scripts/ihv_sorter/scan_discovery_policy.py \
     && test -f /work/repo/ihv/subprocess_helpers.py \
-    && test -f /work/repo/GIS/kmz/kml_tree_helpers.py \
+    && test -f /work/repo/GIS/kmz/kml_tree_queries.py \
+    && test -f /work/repo/GIS/kmz/kml_tree_mutations.py \
     && test -f /work/repo/map/environment.py \
     && test -f /work/repo/map/ingestion/spatial_kml.py
