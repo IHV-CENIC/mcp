@@ -20,7 +20,7 @@ from ihv import indexing_results, indexing_runtime, indexing_upsert
 from ihv.artifact_chunking import chunk_images
 from ihv.chunk_models import ImageTextChunk
 from ihv.file_discovery import iter_files_by_extensions
-from ihv.image_extract import extract_image_text
+from ihv.image_text import extract_image_text
 from ihv.indexer_entrypoint_helpers import (
     IndexerRunSettings,
     TypedIndexerEntrypointRequest,

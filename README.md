@@ -36,7 +36,10 @@ The retrieval implementation is organized by direct ownership:
   contract.
 - Indexing modules (`embeddings.py`, `qdrant_helpers.py`, `indexing_state.py`,
   `indexing_runtime.py`, `indexer_cli_*.py`, `file_discovery.py`, and `subprocess_helpers.py`)
-  own embedding, storage, state, CLI, and per-path processing.
+  own embedding, storage, state, CLI, and per-path processing. Image and video indexers consume
+  `image_text.py` directly for optional Tesseract/BLIP extraction, while `image_metadata.py`
+  owns Pillow availability and normalized source dimensions. The former mixed
+  `image_extract.py` and its unconsumed base64 encoder are removed.
 - Retrieval modules (`retrieval_config.py`, `retrieval_support.py`, `retrieval_filters.py`,
   `retrieval_candidates.py`, `retrieval_ranking.py`, `retrieval_bm25.py`,
   `retrieval_search.py`, and `retrieval_fetch.py`) own shared settings, normalized payload
