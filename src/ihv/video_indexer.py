@@ -28,7 +28,10 @@ from ihv.indexer_entrypoint_helpers import (
     TypedIndexerEntrypointRequest,
     run_typed_indexer_entrypoint,
 )
-from ihv.qdrant_payloads import VideoPayloadFactoryRequest, build_video_payload_factory
+from ihv.qdrant_payload_factories import (
+    VideoPayloadFactoryRequest,
+    build_video_payload_factory,
+)
 from ihv.video_extract import build_keyframe_segments, extract_keyframes
 from ihv.video_transcription import (
     build_transcript_segments,

@@ -26,7 +26,10 @@ from ihv.indexer_entrypoint_helpers import (
     TypedIndexerEntrypointRequest,
     run_typed_indexer_entrypoint,
 )
-from ihv.qdrant_payloads import ImagePayloadFactoryRequest, build_image_payload_factory
+from ihv.qdrant_payload_factories import (
+    ImagePayloadFactoryRequest,
+    build_image_payload_factory,
+)
 
 
 @dataclass(frozen=True)

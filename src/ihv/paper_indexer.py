@@ -16,7 +16,10 @@ from ihv.indexer_entrypoint_helpers import (
 )
 from ihv.page_chunking import chunk_pages
 from ihv.pdf_extract import extract_pdf_metadata, extract_pdf_pages
-from ihv.qdrant_payloads import PaperPayloadFactoryRequest, build_paper_payload_factory
+from ihv.qdrant_payload_factories import (
+    PaperPayloadFactoryRequest,
+    build_paper_payload_factory,
+)
 
 
 def _assign_parent_chunk_id(

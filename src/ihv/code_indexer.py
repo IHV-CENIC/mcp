@@ -13,7 +13,7 @@ from ihv.indexer_entrypoint_helpers import (
     TypedIndexerEntrypointRequest,
     run_typed_indexer_entrypoint,
 )
-from ihv.qdrant_payloads import build_code_payload_factory
+from ihv.qdrant_payload_factories import build_code_payload_factory
 from ihv.python_symbol_extraction import extract_python_symbols
 
 
