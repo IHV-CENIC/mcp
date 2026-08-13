@@ -22,11 +22,14 @@ fields.
 
 The retrieval implementation is organized by direct ownership:
 
-- Chunk modules (`chunk_models.py`, `chunk_utils.py`, `chunk_windowing.py`, `page_chunking.py`,
-  and `artifact_chunking.py`) build normalized records for paper, code, image, and video
-  indexers. `qdrant_payloads.py` owns only shared dataclass/mapping serialization and defaults;
-  `qdrant_payload_factories.py` adds direct paper hierarchy, code symbol, image, and video
-  retrieval metadata.
+- Chunk modules (`chunk_models.py`, `chunk_source.py`, `chunk_records.py`,
+  `chunk_windowing.py`, `page_chunking.py`, and `artifact_chunking.py`) build normalized
+  records for paper, code, image, and video indexers. `chunk_source.py` owns source
+  normalization, stable document/chunk identity, shared item preparation, titles, and UTC
+  mtimes; `chunk_records.py` owns the canonical record envelope. The former mixed
+  `chunk_utils.py` module is removed. `qdrant_payloads.py` owns only shared dataclass/mapping
+  serialization and defaults; `qdrant_payload_factories.py` adds direct paper hierarchy, code
+  symbol, image, and video retrieval metadata.
 - Code-source modules (`code_metadata.py` and `python_symbol_extraction.py`) own file metadata
   and Python AST extraction directly. Symbol extraction emits the canonical
   `chunk_models.CodeSymbolRecord`; there is no aggregate extraction module or duplicate symbol

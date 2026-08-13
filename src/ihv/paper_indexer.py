@@ -7,7 +7,7 @@ from pathlib import Path
 
 from ihv import indexing_results, indexing_runtime, indexing_upsert
 from ihv.chunk_models import ChunkRecord, PageRecord
-from ihv.chunk_utils import title_from_source_path
+from ihv.chunk_source import title_from_source_path
 from ihv.file_discovery import iter_files_by_extensions
 from ihv.indexer_entrypoint_helpers import (
     IndexerRunSettings,

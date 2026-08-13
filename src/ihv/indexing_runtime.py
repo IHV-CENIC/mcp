@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
-from ihv.chunk_utils import iso_utc_from_mtime
+from ihv.chunk_source import iso_utc_from_mtime
 from ihv.embeddings import create_text_embedder, load_embedding_runtime_config
 from ihv.indexing_results import IndexingPathResult, build_failed_result
 from ihv.indexing_progress import (

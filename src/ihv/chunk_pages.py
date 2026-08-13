@@ -13,7 +13,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from ihv.chunk_models import PageRecord
-from ihv.chunk_utils import iso_utc_from_mtime, title_from_source_path
+from ihv.chunk_source import iso_utc_from_mtime, title_from_source_path
 from ihv.jsonl_records import iter_jsonl_records
 from ihv.page_chunking import chunk_pages
 
