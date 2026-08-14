@@ -58,7 +58,7 @@ from ihv.embeddings import create_text_embedder, load_embedding_runtime_config
 from ihv.mcp_server_auth import AccessControlMiddleware, build_request_authorizer
 from ihv.mcp_server_config import MCPServerConfig, load_server_config
 from ihv.mcp_server_http import register_http_routes
-from ihv.qdrant_helpers import build_qdrant_client
+from ihv.qdrant_transport import build_qdrant_client
 from ihv.retrieval_fetch import fetch_retrieval_result
 from ihv.retrieval_search import HybridSearch
 from ihv.result_formatting import (

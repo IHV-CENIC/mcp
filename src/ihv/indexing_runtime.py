@@ -16,7 +16,7 @@ from ihv.indexing_progress import (
     should_skip_indexing_path,
 )
 from ihv.indexing_state import load_state, save_state
-from ihv import qdrant_helpers
+from ihv import qdrant_transport
 
 
 IndexingPathProcessor = Callable[
@@ -122,8 +122,8 @@ def build_indexing_context(request: IndexingContextRequest) -> IndexingRunContex
         runtime_config=embedding_config,
         retry_invalid_protobuf=True,
     )
-    client = qdrant_helpers.build_qdrant_client(qdrant_url=request.qdrant_url)
-    qdrant_helpers.recreate_collection_if_requested(
+    client = qdrant_transport.build_qdrant_client(qdrant_url=request.qdrant_url)
+    qdrant_transport.recreate_collection_if_requested(
         client,
         collection=request.collection,
         recreate_collection=request.recreate_collection,

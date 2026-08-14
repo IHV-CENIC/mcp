@@ -6,7 +6,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from ihv import qdrant_helpers
+from ihv import qdrant_embedded_upsert
 from ihv.indexing_results import (
     IndexingPathResult,
     build_processed_result,
@@ -34,12 +34,12 @@ class ProcessedChunkUpsertRequest:
     build_payload: Callable[[Any], dict[str, object]]
     doc_id: str | None = None
     extra_fields: dict[str, object] | None = None
-    upsert_state: qdrant_helpers.QdrantUpsertState | None = None
+    upsert_state: qdrant_embedded_upsert.QdrantUpsertState | None = None
 
 
 def upsert_processed_chunks(
     request: ProcessedChunkUpsertRequest,
-) -> tuple[IndexingPathResult, qdrant_helpers.QdrantUpsertState | None]:
+) -> tuple[IndexingPathResult, qdrant_embedded_upsert.QdrantUpsertState | None]:
     """Build one processed result and upsert the chunk set when it is non-empty.
 
     Args:
@@ -56,8 +56,8 @@ def upsert_processed_chunks(
     if not request.chunks or result.doc_id is None:
         return result, request.upsert_state
 
-    next_state = qdrant_helpers.upsert_embedded_chunks(
-        qdrant_helpers.QdrantEmbeddedUpsertRequest(
+    next_state = qdrant_embedded_upsert.upsert_embedded_chunks(
+        qdrant_embedded_upsert.QdrantEmbeddedUpsertRequest(
             client=request.context.client,
             collection=request.collection,
             chunks=request.chunks,

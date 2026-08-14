@@ -16,7 +16,7 @@ from qdrant_client.http.models import PointStruct
 def main() -> int:
     """Upsert JSONL point records into Qdrant, creating the collection when needed."""
     from ihv.jsonl_records import load_jsonl_records
-    from ihv.qdrant_helpers import build_qdrant_client, ensure_collection
+    from ihv.qdrant_transport import build_qdrant_client, ensure_collection
 
     parser = argparse.ArgumentParser(description="Upsert JSONL points into Qdrant")
     parser.add_argument(

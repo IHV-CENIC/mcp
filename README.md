@@ -34,12 +34,13 @@ The retrieval implementation is organized by direct ownership:
   and Python AST extraction directly. Symbol extraction emits the canonical
   `chunk_models.CodeSymbolRecord`; there is no aggregate extraction module or duplicate symbol
   contract.
-- Indexing modules (`embeddings.py`, `qdrant_helpers.py`, `indexing_state.py`,
-  `indexing_runtime.py`, `indexer_cli_*.py`, `file_discovery.py`, and `subprocess_helpers.py`)
-  own embedding, storage, state, CLI, and per-path processing. Image and video indexers consume
-  `image_text.py` directly for optional Tesseract/BLIP extraction, while `image_metadata.py`
-  owns Pillow availability and normalized source dimensions. The former mixed
-  `image_extract.py` and its unconsumed base64 encoder are removed.
+- Indexing modules (`embeddings.py`, `qdrant_transport.py`, `qdrant_embedded_upsert.py`,
+  `indexing_state.py`, `indexing_runtime.py`, `indexer_cli_*.py`, `file_discovery.py`, and
+  `subprocess_helpers.py`) own embedding, collection transport, embedded-batch upserts, state,
+  CLI, and per-path processing. Image and video indexers consume `image_text.py` directly for
+  optional Tesseract/BLIP extraction, while `image_metadata.py` owns Pillow availability and
+  normalized source dimensions. The former mixed `qdrant_helpers.py` and `image_extract.py`
+  modules are removed; the latter's unconsumed base64 encoder is also retired.
 - Retrieval modules (`retrieval_config.py`, `retrieval_support.py`, `retrieval_filters.py`,
   `retrieval_candidates.py`, `retrieval_ranking.py`, `retrieval_bm25.py`,
   `retrieval_search.py`, and `retrieval_fetch.py`) own shared settings, normalized payload
@@ -143,9 +144,9 @@ All modules, classes, and public functions under `mcp/src/ihv/` carry Sphinx/Goo
 docstrings with full Args/Returns/Raises sections. The coverage includes the server
 entrypoints, retrieval/auth helpers, chunk-building and request-authorization behavior, page
 segmentation and embedding-runtime helpers, shared chunk dataclasses in
-`mcp/src/ihv/chunk_models.py`, Qdrant payload-factory and collection-setup helpers, chunk
-utility helpers (path normalization, ID generation, and chunk-record assembly), and generic
-token estimation and sliding-window grouping under `chunk_windowing.py`.
+`mcp/src/ihv/chunk_models.py`, direct Qdrant transport, embedded-upsert and payload-factory
+owners, chunk utility helpers (path normalization, ID generation, and chunk-record assembly),
+and generic token estimation and sliding-window grouping under `chunk_windowing.py`.
 
 ## Deploy on Kubernetes
 
