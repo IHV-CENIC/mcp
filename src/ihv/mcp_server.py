@@ -54,7 +54,8 @@ from functools import partial
 
 from fastmcp import FastMCP
 
-from ihv.embeddings import create_text_embedder, load_embedding_runtime_config
+from ihv.embedding_config import load_embedding_runtime_config
+from ihv.embeddings import create_text_embedder
 from ihv.mcp_server_auth import AccessControlMiddleware, build_request_authorizer
 from ihv.mcp_server_config import MCPServerConfig, load_server_config
 from ihv.mcp_server_http import register_http_routes

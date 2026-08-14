@@ -7,7 +7,8 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from ihv.chunk_source import iso_utc_from_mtime
-from ihv.embeddings import create_text_embedder, load_embedding_runtime_config
+from ihv.embedding_config import load_embedding_runtime_config
+from ihv.embeddings import create_text_embedder
 from ihv.indexing_results import IndexingPathResult, build_failed_result
 from ihv.indexing_progress import (
     IndexingRunContext,

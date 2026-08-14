@@ -34,10 +34,11 @@ The retrieval implementation is organized by direct ownership:
   and Python AST extraction directly. Symbol extraction emits the canonical
   `chunk_models.CodeSymbolRecord`; there is no aggregate extraction module or duplicate symbol
   contract.
-- Indexing modules (`embeddings.py`, `qdrant_transport.py`, `qdrant_embedded_upsert.py`,
-  `indexing_state.py`, `indexing_runtime.py`, `indexer_cli_*.py`, `file_discovery.py`, and
-  `subprocess_helpers.py`) own embedding, collection transport, embedded-batch upserts, state,
-  CLI, and per-path processing. Image and video indexers consume `image_text.py` directly for
+- Indexing modules (`embedding_config.py`, `embeddings.py`, `qdrant_transport.py`,
+  `qdrant_embedded_upsert.py`, `indexing_state.py`, `indexing_runtime.py`, `indexer_cli_*.py`,
+  `file_discovery.py`, and `subprocess_helpers.py`) own environment-backed embedding settings,
+  FastEmbed execution/cache recovery, collection transport, embedded-batch upserts, state, CLI,
+  and per-path processing. Image and video indexers consume `image_text.py` directly for
   optional Tesseract/BLIP extraction, while `image_metadata.py` owns Pillow availability and
   normalized source dimensions. The former mixed `qdrant_helpers.py` and `image_extract.py`
   modules are removed; the latter's unconsumed base64 encoder is also retired.
