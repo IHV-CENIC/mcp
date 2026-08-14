@@ -7,7 +7,6 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from ihv.bm25 import minmax_normalize
 from ihv.retrieval_support import RetrievalSearchCandidate
 
 
@@ -55,6 +54,17 @@ def cosine_similarity(a: Sequence[float], b: Sequence[float]) -> float:
     return dot / denom
 
 
+def _minmax_normalize(values: Sequence[float]) -> list[float]:
+    """Normalize ranking scores into the range from zero to one."""
+    if not values:
+        return []
+    low = min(values)
+    high = max(values)
+    if high <= low:
+        return [0.0 for _ in values]
+    return [(value - low) / (high - low) for value in values]
+
+
 def normalized_score_map(ids: Sequence[str], scores: Sequence[float]) -> dict[str, float]:
     """Normalize a score list and map the results back to chunk IDs.
 
@@ -65,7 +75,7 @@ def normalized_score_map(ids: Sequence[str], scores: Sequence[float]) -> dict[st
     Returns:
         A dictionary mapping each candidate ID to its normalized score.
     """
-    return dict(zip(ids, minmax_normalize(list(scores)), strict=False))
+    return dict(zip(ids, _minmax_normalize(scores), strict=False))
 
 
 def combine_candidate_scores(
@@ -149,7 +159,7 @@ def rerank_candidates(
             cosine_similarity(request.query_vector, document_vector)
             for document_vector in doc_vectors
         ]
-        similarity_scores = minmax_normalize(similarities)
+        similarity_scores = _minmax_normalize(similarities)
         reranked = list(zip(similarity_scores, top, strict=True))
         reranked.sort(key=lambda item: item[0], reverse=True)
         return [item[1] for item in reranked] + combined[rerank_n:]

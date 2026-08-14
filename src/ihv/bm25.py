@@ -15,13 +15,12 @@ import math
 import re
 from collections import Counter
 from dataclasses import dataclass
-from typing import Iterable
 
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+")
 
 
-def tokenize(text: str) -> list[str]:
+def _tokenize(text: str) -> list[str]:
     """Tokenize text into lowercase alphanumeric terms.
 
     This is intentionally simple (regex-based) and geared toward keyword match
@@ -78,7 +77,7 @@ class BM25Index:
         self._k1 = float(k1)
         self._b = float(b)
 
-        tokenized: list[list[str]] = [tokenize(d.text) for d in docs]
+        tokenized: list[list[str]] = [_tokenize(d.text) for d in docs]
         self._doc_len = [len(toks) for toks in tokenized]
         self._avgdl = (sum(self._doc_len) / len(self._doc_len)) if self._doc_len else 0.0
 
@@ -113,7 +112,7 @@ class BM25Index:
         if not self._docs:
             return []
 
-        query_tokens = tokenize(query)
+        query_tokens = _tokenize(query)
         if not query_tokens:
             return []
 
@@ -158,22 +157,4 @@ def _compute_idf(df: Counter[str], *, n_docs: int) -> dict[str, float]:
     return idf
 
 
-def minmax_normalize(values: Iterable[float]) -> list[float]:
-    """Min-max normalize values into the range [0, 1].
-
-    This is used for score fusion (e.g., combining BM25 and vector scores).
-
-    Args:
-        values: Iterable of numeric values.
-
-    Returns:
-        A list of normalized values aligned to the input order.
-    """
-    vals = list(values)
-    if not vals:
-        return []
-    lo = min(vals)
-    hi = max(vals)
-    if hi <= lo:
-        return [0.0 for _ in vals]
-    return [(v - lo) / (hi - lo) for v in vals]
+__all__ = ["BM25Doc", "BM25Index"]

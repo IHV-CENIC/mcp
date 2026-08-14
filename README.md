@@ -44,10 +44,11 @@ The retrieval implementation is organized by direct ownership:
 - Retrieval modules (`retrieval_config.py`, `retrieval_support.py`, `retrieval_filters.py`,
   `retrieval_candidates.py`, `retrieval_ranking.py`, `retrieval_bm25.py`,
   `retrieval_search.py`, and `retrieval_fetch.py`) own shared settings, normalized payload
-  fields, child filtering, dense/keyword candidate collection, score/rerank behavior, BM25
-  refresh, cached search orchestration, and parent-aware fetch resolution. The MCP server
-  composes `HybridSearch.search_results` and `fetch_retrieval_result` directly; there is no
-  aggregate search/fetch facade.
+  fields, child filtering, dense/keyword candidate collection, score normalization/fusion and
+  reranking, BM25 refresh, cached search orchestration, and parent-aware fetch resolution.
+  `bm25.py` exposes only its document and in-memory index contracts; generic score policy stays
+  in `retrieval_ranking.py`. The MCP server composes `HybridSearch.search_results` and
+  `fetch_retrieval_result` directly; there is no aggregate search/fetch facade.
 
 ## Layout
 
