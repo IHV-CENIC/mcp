@@ -128,6 +128,8 @@ Useful environment variables:
 
 - `QDRANT_URL` - Qdrant base URL
 - `QDRANT_COLLECTION` - target collection name, default `ihv_chunks`
+- `QDRANT_TIMEOUT_SECONDS` - request timeout shared by the MCP server and indexers; the nightly
+  reference ingestion job uses 60 seconds for document replacement and batched upserts
 - `FASTEMBED_CACHE_PATH` - optional shared `fastembed` cache root; protobuf recovery purges
   stale optimized models from here before retrying
 - `EMBEDDING_THREADS` - optional `fastembed` thread count shared by the server and indexers
@@ -407,8 +409,36 @@ Video media extraction is split by concern: `video_extract.py` owns ffmpeg/ffpro
 and keyframe segments, while `video_transcription.py` owns audio extraction, Whisper
 integration, and transcript segment normalization.
 
-For in-cluster paper ingestion, the repo includes
-[k8s/ingest-gpu-job.yaml](k8s/ingest-gpu-job.yaml).
+Nightly in-cluster reference ingestion is defined in
+[k8s/reference-ingest-cronjob.yaml](k8s/reference-ingest-cronjob.yaml). Apply the manifest to
+install the `ihv-reference-ingest-nightly` CronJob, its filter ConfigMap, and its durable
+incremental-state claim:
+
+```bash
+kubectl -n ihv-cenic apply -f mcp/k8s/reference-ingest-cronjob.yaml
+```
+
+At 04:00 Pacific time, an rclone init container reads `s3://ihv-cenic/IHV_UPLOAD/_reference/`
+directly into the shared `ihv-papers` PVC. It does not use recursive `--fast-list`, so
+directory exclusions prune traversal instead of enumerating every object below an excluded
+tree. The GPU indexer then runs `ihv.index_papers` without `--force`;
+`/storage/data/reference_papers_state.json` on the `ihv-index-state` CephFS claim allows
+unchanged PDFs to be skipped on later nights.
+
+The `ihv-reference-ingest-config` ConfigMap owns ordered rclone filter rules. Exclusion rules
+must appear before the PDF include rules. The default policy excludes Finder metadata and
+`research-papers/_datasets/**`, then admits PDFs at the reference root and below any remaining
+folder. Add another `- /relative/path/**` rule before the include rules to omit a folder, or an
+exact `- /relative/path/file.pdf` rule to omit one file. `--delete-excluded` keeps the
+dedicated local staging tree aligned when that policy changes; it does not delete S3 objects.
+
+Trigger an immediate run without changing the schedule when validating a new filter or image:
+
+```bash
+kubectl -n ihv-cenic create job \
+  --from=cronjob/ihv-reference-ingest-nightly \
+  ihv-reference-ingest-manual-$(date -u +%Y%m%d%H%M%S)
+```
 
 ## Related operational files
 

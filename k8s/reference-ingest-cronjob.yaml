@@ -1,0 +1,202 @@
+# Nightly direct-S3 ingestion for MCP reference documents.
+#
+# The sync container mirrors only filter-approved objects below
+# s3://ihv-cenic/IHV_UPLOAD/_reference/ into the shared papers PVC. The indexer then uses its
+# durable state file to process only new or changed PDFs. Add exclusion rules to the ConfigMap
+# before the PDF include rules; excluded directories are pruned during non-ListR traversal.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ihv-reference-ingest-config
+  namespace: ihv-cenic
+data:
+  filter.rules: |
+    - /research-papers/_datasets/**
+    - /.DS_Store
+    - /**/.DS_Store
+    - /._*
+    - /**/._*
+    + /*.[pP][dD][fF]
+    + /**/*.[pP][dD][fF]
+    - /**
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ihv-index-state
+  namespace: ihv-cenic
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: rook-cephfs
+  resources:
+    requests:
+      storage: 10Gi
+
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ihv-reference-ingest-nightly
+  namespace: ihv-cenic
+spec:
+  schedule: "0 4 * * *"
+  timeZone: America/Los_Angeles
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 21600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 43200
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels:
+            app: ihv-reference-ingest
+        spec:
+          restartPolicy: Never
+          terminationGracePeriodSeconds: 120
+          nodeSelector:
+            kubernetes.io/arch: amd64
+          imagePullSecrets:
+            - name: gitlab-registry-push
+          initContainers:
+            - name: sync-reference
+              image: rclone/rclone:1.69
+              imagePullPolicy: IfNotPresent
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  : "${AWS_ACCESS_KEY_ID:?Missing AWS_ACCESS_KEY_ID}"
+                  : "${AWS_SECRET_ACCESS_KEY:?Missing AWS_SECRET_ACCESS_KEY}"
+                  : "${S3_ENDPOINT_URL:?Missing S3_ENDPOINT_URL}"
+                  echo "Syncing s3://${S3_BUCKET}/${REFERENCE_S3_PREFIX}/ to /storage/papers"
+                  rclone sync \
+                    ":s3:${S3_BUCKET}/${REFERENCE_S3_PREFIX}" \
+                    /storage/papers \
+                    --filter-from /config/filter.rules \
+                    --delete-excluded \
+                    --checksum \
+                    --check-first \
+                    --checkers 16 \
+                    --transfers 8 \
+                    --stats 1m \
+                    --stats-one-line
+              env:
+                - name: AWS_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: s3-credentials
+                      key: AWS_ACCESS_KEY_ID
+                - name: AWS_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: s3-credentials
+                      key: AWS_SECRET_ACCESS_KEY
+                - name: S3_ENDPOINT_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: s3-credentials
+                      key: S3_ENDPOINT_URL
+                - name: S3_BUCKET
+                  value: ihv-cenic
+                - name: REFERENCE_S3_PREFIX
+                  value: IHV_UPLOAD/_reference
+                - name: AWS_EC2_METADATA_DISABLED
+                  value: "true"
+                - name: RCLONE_S3_PROVIDER
+                  value: Ceph
+                - name: RCLONE_S3_ENV_AUTH
+                  value: "true"
+                - name: RCLONE_S3_ENDPOINT
+                  valueFrom:
+                    secretKeyRef:
+                      name: s3-credentials
+                      key: S3_ENDPOINT_URL
+                - name: RCLONE_S3_REGION
+                  value: us-east-1
+                - name: RCLONE_S3_USE_DATA_INTEGRITY_PROTECTIONS
+                  value: "false"
+              resources:
+                requests:
+                  cpu: "2"
+                  memory: 4Gi
+                limits:
+                  cpu: "2"
+                  memory: 4Gi
+              volumeMounts:
+                - name: ingest-config
+                  mountPath: /config
+                  readOnly: true
+                - name: ihv-papers
+                  mountPath: /storage/papers
+          containers:
+            - name: index-papers
+              image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-mcp-gpu@sha256:900c61821f765e35459b579280503e96ff5c46e1e3434586bed804f4e95093fc
+              imagePullPolicy: IfNotPresent
+              command: ["/bin/sh", "-lc"]
+              args:
+                - |
+                  set -eu
+                  export PYTHONPATH="/app/mcp/src${PYTHONPATH:+:${PYTHONPATH}}"
+                  python -m ihv.index_papers \
+                    --papers-dir /storage/papers \
+                    --qdrant-url http://qdrant:6333 \
+                    --collection ihv_chunks \
+                    --state /storage/data/reference_papers_state.json \
+                    --target-tokens 300 \
+                    --overlap-tokens 50 \
+                    --parent-target-tokens 1200 \
+                    --parent-overlap-tokens 150
+              env:
+                - name: QDRANT_URL
+                  value: http://qdrant:6333
+                - name: QDRANT_COLLECTION
+                  value: ihv_chunks
+                - name: QDRANT_TIMEOUT_SECONDS
+                  value: "60"
+                - name: EMBEDDING_CUDA
+                  value: "1"
+                - name: EMBEDDING_THREADS
+                  value: "4"
+                - name: TOKENIZERS_PARALLELISM
+                  value: "false"
+                - name: ORT_LOG_SEVERITY_LEVEL
+                  value: "3"
+                - name: EMBEDDING_BATCH_SIZE
+                  value: "128"
+              resources:
+                requests:
+                  cpu: "4"
+                  memory: 10Gi
+                  nvidia.com/gpu: "1"
+                limits:
+                  cpu: "4"
+                  memory: 12Gi
+                  nvidia.com/gpu: "1"
+              volumeMounts:
+                - name: ihv-papers
+                  mountPath: /storage/papers
+                  readOnly: true
+                - name: ihv-data
+                  mountPath: /storage/data
+                - name: dshm
+                  mountPath: /dev/shm
+          volumes:
+            - name: ingest-config
+              configMap:
+                name: ihv-reference-ingest-config
+            - name: ihv-papers
+              persistentVolumeClaim:
+                claimName: ihv-papers
+            - name: ihv-data
+              persistentVolumeClaim:
+                claimName: ihv-index-state
+            - name: dshm
+              emptyDir:
+                medium: Memory
+                sizeLimit: 2Gi

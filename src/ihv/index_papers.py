@@ -101,7 +101,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             run_indexer=_run_indexer,
             summary_style="single-line",
             summary_label="Indexed PDFs",
-            include_failed=False,
         ),
         argv=argv,
     )

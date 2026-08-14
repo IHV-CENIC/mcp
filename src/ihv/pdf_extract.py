@@ -12,11 +12,15 @@ fall back to filename heuristics for the publication year.
 
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass
 from pathlib import Path
 
 from pypdf import PdfReader  # pyright: ignore[reportMissingImports]
+
+
+LOGGER = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -135,7 +139,17 @@ def extract_pdf_pages(pdf_path: str | Path) -> list[PdfPageText]:
 
     pages: list[PdfPageText] = []
     for i, page in enumerate(reader.pages, start=1):
-        text = page.extract_text() or ""
+        try:
+            text = page.extract_text() or ""
+        except Exception as exc:
+            LOGGER.warning(
+                "Could not extract PDF page %s from %s: %s: %s",
+                i,
+                path,
+                type(exc).__name__,
+                exc,
+            )
+            text = ""
         pages.append(
             PdfPageText(
                 source_path=str(path.as_posix()),

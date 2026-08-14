@@ -13,6 +13,8 @@ from qdrant_client.http.models import (
     VectorParams,
 )
 
+from ihv.env_helpers import parse_int
+
 
 def build_qdrant_client(
     *,
@@ -23,15 +25,20 @@ def build_qdrant_client(
 
     Args:
         qdrant_url: Base URL for the target Qdrant deployment.
-        timeout: Optional client timeout in seconds.
+        timeout: Optional client timeout in seconds. When omitted,
+            ``QDRANT_TIMEOUT_SECONDS`` may provide the shared runtime override.
 
     Returns:
         Configured Qdrant client.
     """
     api_key = os.environ.get("QDRANT_API_KEY")
-    if timeout is None:
+    resolved_timeout = timeout
+    raw_timeout = os.environ.get("QDRANT_TIMEOUT_SECONDS")
+    if resolved_timeout is None and raw_timeout is not None:
+        resolved_timeout = parse_int(raw_timeout, default=0, allow_float=True)
+    if resolved_timeout is None:
         return QdrantClient(url=qdrant_url, api_key=api_key)
-    return QdrantClient(url=qdrant_url, api_key=api_key, timeout=int(timeout))
+    return QdrantClient(url=qdrant_url, api_key=api_key, timeout=int(resolved_timeout))
 
 
 def recreate_collection_if_requested(
