@@ -3,17 +3,72 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, TypedDict
 
 from ihv.bm25 import BM25Index
 from ihv.retrieval_config import RetrievalConfig
-from ihv.retrieval_filters import build_child_chunk_filter
-from ihv.retrieval_support import (
-    RetrievalSearchCandidate,
-    build_search_candidate,
-    normalize_payload_fields,
+from ihv.retrieval_filters import (
+    build_child_chunk_filter,
     path_allowed,
 )
+from ihv.retrieval_payloads import normalize_payload_fields
+
+
+class RetrievalSearchCandidate(TypedDict):
+    """Normalized search candidate fields shared across vector and keyword branches.
+
+    Attributes:
+        id: Chunk identifier used for later fetch operations.
+        title: Human-readable title shown in search results.
+        url: Source path or canonical URL for the candidate.
+        text: Candidate text retained for reranking or fallback formatting.
+        vec_score: Raw vector-search score before normalization.
+        kw_score: Raw keyword-search score before normalization.
+        parent_id: Parent chunk identifier when hierarchical retrieval is active.
+    """
+
+    id: str
+    title: str
+    url: str
+    text: str
+    vec_score: float
+    kw_score: float
+    parent_id: str | None
+
+
+def build_search_candidate(
+    *,
+    chunk_id: str,
+    title: str,
+    source_path: str,
+    text: str,
+    vec_score: float = 0.0,
+    kw_score: float = 0.0,
+    parent_id: str | None = None,
+) -> RetrievalSearchCandidate:
+    """Build the candidate shape shared by vector and keyword collection.
+
+    Args:
+        chunk_id: Candidate chunk identifier.
+        title: Human-readable title for result formatting.
+        source_path: Source path or URL associated with the chunk.
+        text: Candidate text retained for reranking and fetch fallback.
+        vec_score: Raw vector score before normalization.
+        kw_score: Raw keyword score before normalization.
+        parent_id: Parent chunk identifier when hierarchical retrieval is enabled.
+
+    Returns:
+        A normalized typed-dict candidate record.
+    """
+    return {
+        "id": chunk_id,
+        "title": title,
+        "url": source_path,
+        "text": text,
+        "vec_score": float(vec_score),
+        "kw_score": float(kw_score),
+        "parent_id": parent_id,
+    }
 
 
 @dataclass(frozen=True)
@@ -148,4 +203,10 @@ def merge_keyword_candidates(
     return keyword_ids, keyword_scores
 
 
-__all__ = ["DenseSearchResult", "merge_keyword_candidates", "query_dense_candidates"]
+__all__ = [
+    "DenseSearchResult",
+    "RetrievalSearchCandidate",
+    "build_search_candidate",
+    "merge_keyword_candidates",
+    "query_dense_candidates",
+]

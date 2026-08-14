@@ -42,14 +42,15 @@ The retrieval implementation is organized by direct ownership:
   optional Tesseract/BLIP extraction, while `image_metadata.py` owns Pillow availability and
   normalized source dimensions. The former mixed `qdrant_helpers.py` and `image_extract.py`
   modules are removed; the latter's unconsumed base64 encoder is also retired.
-- Retrieval modules (`retrieval_config.py`, `retrieval_support.py`, `retrieval_filters.py`,
+- Retrieval modules (`retrieval_config.py`, `retrieval_payloads.py`, `retrieval_filters.py`,
   `retrieval_candidates.py`, `retrieval_ranking.py`, `retrieval_bm25.py`,
   `retrieval_search.py`, and `retrieval_fetch.py`) own shared settings, normalized payload
-  fields, child filtering, dense/keyword candidate collection, score normalization/fusion and
-  reranking, BM25 refresh, cached search orchestration, and parent-aware fetch resolution.
-  `bm25.py` exposes only its document and in-memory index contracts; generic score policy stays
-  in `retrieval_ranking.py`. The MCP server composes `HybridSearch.search_results` and
-  `fetch_retrieval_result` directly; there is no aggregate search/fetch facade.
+  fields, Qdrant/path filtering, candidate records and dense/keyword collection, score
+  normalization/fusion and reranking, BM25 refresh, cached search orchestration, and
+  parent-aware fetch resolution. `bm25.py` exposes only its document and in-memory index
+  contracts; generic score policy stays in `retrieval_ranking.py`. The MCP server composes
+  `HybridSearch.search_results` and `fetch_retrieval_result` directly; there is no aggregate
+  search/fetch or support facade.
 
 ## Layout
 

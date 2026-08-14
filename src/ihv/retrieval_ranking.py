@@ -7,7 +7,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from ihv.retrieval_support import RetrievalSearchCandidate
+from ihv.retrieval_candidates import RetrievalSearchCandidate
 
 
 @dataclass(frozen=True)

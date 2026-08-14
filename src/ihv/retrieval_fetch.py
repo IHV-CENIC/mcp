@@ -5,11 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 from ihv.retrieval_config import RetrievalConfig
-from ihv.retrieval_support import (
-    normalize_payload_fields,
-    path_allowed,
-    payload_result_url,
-)
+from ihv.retrieval_filters import path_allowed
+from ihv.retrieval_payloads import normalize_payload_fields, payload_result_url
 from ihv.result_formatting import format_fetch_result
 
 

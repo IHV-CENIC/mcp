@@ -7,7 +7,7 @@ from typing import Any
 
 from ihv.bm25 import BM25Doc, BM25Index
 from ihv.retrieval_filters import build_child_chunk_filter
-from ihv.retrieval_support import build_bm25_doc_from_payload
+from ihv.retrieval_payloads import normalize_payload_fields
 
 
 @dataclass(frozen=True)
@@ -16,6 +16,23 @@ class BM25RefreshResult:
 
     index: BM25Index | None
     refreshed: bool
+
+
+def _build_bm25_doc_from_payload(
+    *,
+    point_id: Any,
+    payload: dict[str, Any],
+) -> BM25Doc | None:
+    """Convert one stored payload into a BM25 document when text is available."""
+    fields = normalize_payload_fields(payload)
+    if not fields.text:
+        return None
+    return BM25Doc(
+        id=str(point_id),
+        title=fields.title,
+        url=fields.source_path,
+        text=fields.text,
+    )
 
 
 def refresh_bm25_index(
@@ -57,7 +74,7 @@ def refresh_bm25_index(
                 offset=offset,
             )
             for point in points:
-                doc = build_bm25_doc_from_payload(
+                doc = _build_bm25_doc_from_payload(
                     point_id=point.id,
                     payload=point.payload or {},
                 )

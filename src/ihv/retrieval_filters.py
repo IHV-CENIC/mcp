@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from qdrant_client.http.models import FieldCondition, Filter, MatchValue
 
 
@@ -32,4 +34,19 @@ def build_child_chunk_filter(
     )
 
 
-__all__ = ["build_child_chunk_filter"]
+def path_allowed(source_path: str, allowed_path_prefixes: Sequence[str]) -> bool:
+    """Return whether a retrieval result is allowed by prefix scope.
+
+    Args:
+        source_path: Candidate source path to test.
+        allowed_path_prefixes: Prefixes allowed for the current retrieval request.
+
+    Returns:
+        `True` when the result is in scope, or when no path restrictions are configured.
+    """
+    if not allowed_path_prefixes:
+        return True
+    return any(source_path.startswith(prefix) for prefix in allowed_path_prefixes)
+
+
+__all__ = ["build_child_chunk_filter", "path_allowed"]
