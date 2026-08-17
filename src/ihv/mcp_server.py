@@ -71,7 +71,7 @@ _ALLOWED_MCP_TOOLS = {"search", "fetch"}
 
 
 async def _assert_allowed_tools(server: FastMCP) -> None:
-    """Raise when a FastMCP v2 server exposes a tool outside the IHV contract.
+    """Raise when a FastMCP server exposes a tool outside the IHV contract.
 
     Args:
         server: Configured FastMCP server whose public tool registry is inspected.
@@ -80,7 +80,7 @@ async def _assert_allowed_tools(server: FastMCP) -> None:
         RuntimeError: If the registered tool names contain an unsupported entry.
     """
 
-    unexpected = set(await server.get_tools()) - _ALLOWED_MCP_TOOLS
+    unexpected = {tool.name for tool in await server.list_tools()} - _ALLOWED_MCP_TOOLS
     if unexpected:
         raise RuntimeError(f"Unexpected MCP tools registered: {sorted(unexpected)}")
 

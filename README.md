@@ -113,6 +113,10 @@ The ingestion and operational commands use package-owned `ihv.*` modules with th
 local package path. The MCP server itself uses the canonical `ihv.mcp_server` package module;
 container images provide the equivalent `/app/mcp/src` path themselves.
 
+The runtime dependency stays on supported FastMCP 3.4 releases: that line uses `joserfc` for
+JWT verification and no longer imports deprecated `authlib.jose`. FastMCP 4 remains capped
+until the repository deliberately adopts its MCP Python SDK 2 protocol boundary.
+
 For macOS login-time local startup, use the moved launchd helpers:
 
 ```bash
