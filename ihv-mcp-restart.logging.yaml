@@ -41,7 +41,7 @@ spec:
           restartPolicy: Never
           containers:
             - name: rollout-restart
-              image: registry.k8s.io/kubectl:v1.29.6
+              image: alpine/k8s:1.34.9
               command:
                 [
                   "/scripts/wrap_k8s_job_with_logging.sh",

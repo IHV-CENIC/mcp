@@ -18,7 +18,7 @@ spec:
                     operator: DoesNotExist
       initContainers:
         - name: fetch-context
-          image: public.ecr.aws/aws-cli/aws-cli:2.15.57
+          image: public.ecr.aws/aws-cli/aws-cli:2.36.25
           imagePullPolicy: IfNotPresent
           env:
             - name: S3_ENDPOINT_URL
@@ -65,7 +65,7 @@ spec:
               memory: "2Gi"
 
         - name: extract-context
-          image: alpine:3.19
+          image: alpine:3.24
           imagePullPolicy: IfNotPresent
           env:
             - name: NVIDIA_VISIBLE_DEVICES

@@ -65,7 +65,7 @@ spec:
             - name: gitlab-registry-push
           initContainers:
             - name: sync-reference
-              image: rclone/rclone:1.69
+              image: rclone/rclone:1.75.0
               imagePullPolicy: IfNotPresent
               command: ["/bin/sh", "-c"]
               args:

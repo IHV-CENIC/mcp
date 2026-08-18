@@ -43,7 +43,7 @@ source "${root}/scripts/k8s_image_build_common.sh"
 : "${S3_CONTEXT_KEY_PREFIX:=buildctx}"
 : "${REGISTRY_SECRET_NAME:=gitlab-registry-push}"
 : "${BUILDKIT_IMAGE:=moby/buildkit:rootless}"
-: "${SKOPEO_IMAGE:=quay.io/skopeo/stable:v1.21.0}"
+: "${SKOPEO_IMAGE:=quay.io/skopeo/stable:v1.22.2}"
 : "${SKIP_CONTEXT_UPLOAD:=0}"
 : "${WAIT_FOR_COMPLETION:=1}"
 
