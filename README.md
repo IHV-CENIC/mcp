@@ -324,9 +324,11 @@ bash mcp/scripts/install_sort_unsorted_cronjob.sh
 ```
 
 The sorter image is built from [Dockerfile.sort-unsorted](Dockerfile.sort-unsorted). It
-installs a current `Image::ExifTool` via CPAN and includes the sorter, shared `ihv`, GIS, and
-map-ingestion packages needed at runtime. Build it through the in-cluster BuildKit/Skopeo path
-so the image is `linux/amd64` and uses the same push Secret as the other cluster images:
+uses checksum-verifying installs for current ExifTool, rclone, and AWS CLI v2; the ExifTool
+and rclone logic lives in reusable repo-level installers. It also includes the sorter, shared
+`ihv`, GIS, and map-ingestion packages needed at runtime. Build it through the in-cluster
+BuildKit/Skopeo path so the image is `linux/amd64` and uses the same push Secret as the other
+cluster images:
 
 ```bash
 eval "$(IMAGE_NAME=ihv-sort-unsorted TAG=sorter-<tag> \

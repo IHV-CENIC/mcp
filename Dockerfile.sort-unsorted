@@ -1,6 +1,15 @@
 # Sorter job container with a current Image::ExifTool build.
 
-FROM python:3.12.14-slim-trixie
+FROM python:3.14.7-slim-trixie@sha256:ce40764625a4ff50df3548277632e7f96c4e77fe75fa848aae9885476e7df5a4
+
+ARG AWS_CLI_VERSION=2.36.25
+ARG AWS_CLI_X86_64_SHA256=7c09cb85649d9fafef78993df08cd0672c8615c97f9b9f657c229fa5445f35c8
+ARG AWS_CLI_AARCH64_SHA256=f2eb71f9a9412d51670cd7f2f383691262c5c5f0646be60369499e6a9aaa7168
+ARG EXIFTOOL_VERSION=13.59
+ARG EXIFTOOL_SHA256=668ea3acececb7235fbd0f4900e72d5f12c9b07e5c778fd36cb1e9b5828fd65a
+ARG RCLONE_RELEASE=1.75.0
+ARG RCLONE_AMD64_SHA256=aa2804e08f48250e71009c727124b6341cd0288465804a9a09d14663cabafbaa
+ARG RCLONE_ARM64_SHA256=d0ad88ba4c8e285b7c9efa591e0ab643280a91741e13c27f3a9c0957ccfa5203
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -10,17 +19,40 @@ WORKDIR /work/repo
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-      awscli \
       ca-certificates \
+      curl \
       make \
       perl \
-      cpanminus \
-      rclone \
+      unzip \
     && rm -rf /var/lib/apt/lists/*
+
+RUN case "$(dpkg --print-architecture)" in \
+      amd64) aws_arch=x86_64; aws_cli_sha256="${AWS_CLI_X86_64_SHA256}" ;; \
+      arm64) aws_arch=aarch64; aws_cli_sha256="${AWS_CLI_AARCH64_SHA256}" ;; \
+      *) echo "Unsupported AWS CLI architecture: $(dpkg --print-architecture)" >&2; exit 1 ;; \
+    esac \
+    && curl --fail --silent --show-error --location \
+      "https://awscli.amazonaws.com/awscli-exe-linux-${aws_arch}-${AWS_CLI_VERSION}.zip" \
+      --output /tmp/awscliv2.zip \
+    && printf '%s  %s\n' "${aws_cli_sha256}" /tmp/awscliv2.zip > /tmp/awscliv2.sha256 \
+    && sha256sum --check --strict /tmp/awscliv2.sha256 \
+    && unzip -q /tmp/awscliv2.zip -d /tmp \
+    && /tmp/aws/install \
+    && aws --version \
+    && rm -rf /tmp/aws /tmp/awscliv2.zip /tmp/awscliv2.sha256
 
 RUN python -m pip install --no-cache-dir "psycopg2-binary>=2.9.12,<3"
 
-RUN cpanm --notest Image::ExifTool
+COPY scripts/install_exiftool.sh /usr/local/src/install_exiftool.sh
+
+RUN sh /usr/local/src/install_exiftool.sh "${EXIFTOOL_VERSION}" "${EXIFTOOL_SHA256}" \
+    && rm -f /usr/local/src/install_exiftool.sh
+
+COPY scripts/install_rclone.sh /usr/local/src/install_rclone.sh
+
+RUN sh /usr/local/src/install_rclone.sh \
+      "${RCLONE_RELEASE}" "${RCLONE_AMD64_SHA256}" "${RCLONE_ARM64_SHA256}" \
+    && rm -f /usr/local/src/install_rclone.sh
 
 # The sorter is application code, so the scheduled and manual Jobs run the exact source that
 # was validated and published with this image instead of reconstructing packages from a
