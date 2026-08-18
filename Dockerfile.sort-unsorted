@@ -26,20 +26,11 @@ RUN apt-get update \
       unzip \
     && rm -rf /var/lib/apt/lists/*
 
-RUN case "$(dpkg --print-architecture)" in \
-      amd64) aws_arch=x86_64; aws_cli_sha256="${AWS_CLI_X86_64_SHA256}" ;; \
-      arm64) aws_arch=aarch64; aws_cli_sha256="${AWS_CLI_AARCH64_SHA256}" ;; \
-      *) echo "Unsupported AWS CLI architecture: $(dpkg --print-architecture)" >&2; exit 1 ;; \
-    esac \
-    && curl --fail --silent --show-error --location \
-      "https://awscli.amazonaws.com/awscli-exe-linux-${aws_arch}-${AWS_CLI_VERSION}.zip" \
-      --output /tmp/awscliv2.zip \
-    && printf '%s  %s\n' "${aws_cli_sha256}" /tmp/awscliv2.zip > /tmp/awscliv2.sha256 \
-    && sha256sum --check --strict /tmp/awscliv2.sha256 \
-    && unzip -q /tmp/awscliv2.zip -d /tmp \
-    && /tmp/aws/install \
-    && aws --version \
-    && rm -rf /tmp/aws /tmp/awscliv2.zip /tmp/awscliv2.sha256
+COPY scripts/install_aws_cli.sh /usr/local/src/install_aws_cli.sh
+
+RUN sh /usr/local/src/install_aws_cli.sh \
+      "${AWS_CLI_VERSION}" "${AWS_CLI_X86_64_SHA256}" "${AWS_CLI_AARCH64_SHA256}" \
+    && rm -f /usr/local/src/install_aws_cli.sh
 
 RUN python -m pip install --no-cache-dir "psycopg2-binary>=2.9.12,<3"
 
