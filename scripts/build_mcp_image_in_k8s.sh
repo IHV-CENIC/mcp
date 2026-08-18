@@ -21,7 +21,7 @@ set -euo pipefail
 #   S3_CONTEXT_KEY_PREFIX    S3 key prefix for the uploaded build-context tarball
 #   REGISTRY_SECRET_NAME     Registry Secret for BuildKit push auth
 #   BUILDKIT_IMAGE           Rootless BuildKit image
-#   SKOPEO_IMAGE             skopeo image used by the retrying push container
+#   IMAGE_ARCHIVE_PUBLISHER_IMAGE  Canonical image-archive publisher image
 #   SKIP_CONTEXT_UPLOAD      Set to 1 to reuse an existing S3 context object
 #   WAIT_FOR_COMPLETION      Set to 0 to submit the build and return immediately
 
@@ -43,7 +43,7 @@ source "${root}/scripts/k8s_image_build_common.sh"
 : "${S3_CONTEXT_KEY_PREFIX:=buildctx}"
 : "${REGISTRY_SECRET_NAME:=gitlab-registry-push}"
 : "${BUILDKIT_IMAGE:=moby/buildkit:v0.32.2-rootless}"
-: "${SKOPEO_IMAGE:=quay.io/skopeo/stable:v1.22.2}"
+: "${IMAGE_ARCHIVE_PUBLISHER_IMAGE:=$(image_archive_publisher_default_image)}"
 : "${SKIP_CONTEXT_UPLOAD:=0}"
 : "${WAIT_FOR_COMPLETION:=1}"
 
@@ -79,6 +79,11 @@ mkdir -p "${tmpdir}/context/$(dirname "${DOCKERFILE}")"
 cp "${root}/${DOCKERFILE}" "${tmpdir}/context/${DOCKERFILE}"
 cp -R "${root}/mcp/src" "${tmpdir}/context/mcp/src"
 cp -R "${root}/mcp/scripts" "${tmpdir}/context/mcp/scripts"
+if [[ "${DOCKERFILE}" == "scripts/k8s/Dockerfile.image-archive-publisher" ]]; then
+	mkdir -p "${tmpdir}/context/scripts/k8s"
+	cp "${root}/scripts/k8s/publish_image_archive.sh" \
+		"${tmpdir}/context/scripts/k8s/publish_image_archive.sh"
+fi
 if [[ "${DOCKERFILE}" == "mcp/Dockerfile.sort-unsorted" ]]; then
 	mkdir -p \
 		"${tmpdir}/context/GIS" \
@@ -122,7 +127,7 @@ render_placeholder_template \
 	S3_CONTEXT_BUCKET "${S3_CONTEXT_BUCKET}" \
 	S3_CONTEXT_KEY "${s3_context_key}" \
 	BUILDKIT_IMAGE "${BUILDKIT_IMAGE}" \
-	SKOPEO_IMAGE "${SKOPEO_IMAGE}" >"${job_yaml}"
+	IMAGE_ARCHIVE_PUBLISHER_IMAGE "${IMAGE_ARCHIVE_PUBLISHER_IMAGE}" >"${job_yaml}"
 
 kubectl -n "${K8S_NAMESPACE}" apply -f "${job_yaml}"
 

@@ -125,35 +125,23 @@ spec:
               cpu: "4"
               memory: "32Gi"
       containers:
-        - name: skopeo-push
-          image: __SKOPEO_IMAGE__
+        - name: image-publish
+          image: __IMAGE_ARCHIVE_PUBLISHER_IMAGE__
           imagePullPolicy: IfNotPresent
-          command: ["/bin/sh", "-ceu"]
-          args:
-            - |
-              mkdir -p /image-tar/skopeo-tmp
-              export TMPDIR=/image-tar/skopeo-tmp
-              attempt=1
-              while true; do
-                if timeout --signal=TERM --kill-after=30s 60m skopeo copy \
-                  --debug \
-                  --dest-authfile=/docker-config/config.json \
-                  --dest-precompute-digests \
-                  --image-parallel-copies=1 \
-                  --retry-times=20 \
-                  docker-archive:/image-tar/image.tar:__DESTINATION_IMAGE__ \
-                  docker://__DESTINATION_IMAGE__; then
-                  break
-                fi
-                if [ "${attempt}" -ge 20 ]; then
-                  echo "ERROR: Skopeo push failed after ${attempt} attempts." >&2
-                  exit 1
-                fi
-                attempt=$((attempt + 1))
-                echo "Retrying Skopeo push with reusable digests (attempt ${attempt}/20)." >&2
-                sleep 15
-              done
-              echo "OK: image push complete: __DESTINATION_IMAGE__"
+          command: ["/usr/local/bin/publish-image-archive"]
+          env:
+            - name: IMAGE_ARCHIVE_PATH
+              value: /image-tar/image.tar
+            - name: IMAGE_ARCHIVE_REFERENCE
+              value: __DESTINATION_IMAGE__
+            - name: DESTINATION_IMAGE
+              value: __DESTINATION_IMAGE__
+            - name: REGISTRY_AUTH_FILE
+              value: /docker-config/config.json
+            - name: IMAGE_PUBLISH_ATTEMPT_TIMEOUT
+              value: 60m
+            - name: IMAGE_PUBLISH_PARALLEL_COPIES
+              value: "1"
           volumeMounts:
             - name: docker-config
               mountPath: /docker-config
