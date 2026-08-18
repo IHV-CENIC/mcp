@@ -136,7 +136,7 @@ spec:
                   mountPath: /storage/papers
           containers:
             - name: index-papers
-              image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-mcp-gpu@sha256:900c61821f765e35459b579280503e96ff5c46e1e3434586bed804f4e95093fc
+              image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-mcp-gpu@sha256:8a598e3e453c08e258621f650ef828b81ffbcf5e8e5622441972c43236b0d778
               imagePullPolicy: IfNotPresent
               command: ["/bin/sh", "-lc"]
               args:

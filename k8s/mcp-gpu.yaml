@@ -160,7 +160,7 @@ spec:
         kubernetes.io/arch: amd64
       containers:
         - name: ihv-mcp
-          image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-mcp-gpu@sha256:7704967131e9b771c9fb83e8688b8882b469a3ed8ebda726301c81fe028635f5
+          image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-mcp-gpu@sha256:8a598e3e453c08e258621f650ef828b81ffbcf5e8e5622441972c43236b0d778
           imagePullPolicy: Always
           ports:
             - name: http

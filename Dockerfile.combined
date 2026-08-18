@@ -27,7 +27,8 @@ COPY --from=qdrant /qdrant /qdrant
 
 # Python deps
 COPY requirements.txt ./requirements.txt
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt \
+    && pip check
 
 # App code
 COPY mcp/src ./mcp/src

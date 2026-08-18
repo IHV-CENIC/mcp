@@ -80,7 +80,12 @@ async def _assert_allowed_tools(server: FastMCP) -> None:
         RuntimeError: If the registered tool names contain an unsupported entry.
     """
 
-    unexpected = {tool.name for tool in await server.list_tools()} - _ALLOWED_MCP_TOOLS
+    # This is construction-time registry validation, not an MCP request. FastMCP 3.4 runs
+    # request middleware for ``list_tools`` by default, which would incorrectly ask the HTTP
+    # access-control layer to authorize a request that does not exist yet.
+    unexpected = {
+        tool.name for tool in await server.list_tools(run_middleware=False)
+    } - _ALLOWED_MCP_TOOLS
     if unexpected:
         raise RuntimeError(f"Unexpected MCP tools registered: {sorted(unexpected)}")
 

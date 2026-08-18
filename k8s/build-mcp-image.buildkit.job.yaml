@@ -131,12 +131,28 @@ spec:
           command: ["/bin/sh", "-ceu"]
           args:
             - |
-              skopeo copy \
-                --debug \
-                --dest-authfile=/docker-config/config.json \
-                --retry-times=20 \
-                docker-archive:/image-tar/image.tar:__DESTINATION_IMAGE__ \
-                docker://__DESTINATION_IMAGE__
+              mkdir -p /image-tar/skopeo-tmp
+              export TMPDIR=/image-tar/skopeo-tmp
+              attempt=1
+              while true; do
+                if timeout --signal=TERM --kill-after=30s 60m skopeo copy \
+                  --debug \
+                  --dest-authfile=/docker-config/config.json \
+                  --dest-precompute-digests \
+                  --image-parallel-copies=1 \
+                  --retry-times=20 \
+                  docker-archive:/image-tar/image.tar:__DESTINATION_IMAGE__ \
+                  docker://__DESTINATION_IMAGE__; then
+                  break
+                fi
+                if [ "${attempt}" -ge 20 ]; then
+                  echo "ERROR: Skopeo push failed after ${attempt} attempts." >&2
+                  exit 1
+                fi
+                attempt=$((attempt + 1))
+                echo "Retrying Skopeo push with reusable digests (attempt ${attempt}/20)." >&2
+                sleep 15
+              done
               echo "OK: image push complete: __DESTINATION_IMAGE__"
           volumeMounts:
             - name: docker-config

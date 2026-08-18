@@ -42,7 +42,7 @@ source "${root}/scripts/k8s_image_build_common.sh"
 : "${S3_CONTEXT_BUCKET:=ihv-cenic}"
 : "${S3_CONTEXT_KEY_PREFIX:=buildctx}"
 : "${REGISTRY_SECRET_NAME:=gitlab-registry-push}"
-: "${BUILDKIT_IMAGE:=moby/buildkit:rootless}"
+: "${BUILDKIT_IMAGE:=moby/buildkit:v0.32.2-rootless}"
 : "${SKOPEO_IMAGE:=quay.io/skopeo/stable:v1.22.2}"
 : "${SKIP_CONTEXT_UPLOAD:=0}"
 : "${WAIT_FOR_COMPLETION:=1}"
@@ -132,7 +132,7 @@ if [[ "${WAIT_FOR_COMPLETION}" == "1" ]]; then
 		echo "Missing wait helper: ${root}/scripts/wait_job.sh" >&2
 		exit 2
 	}
-	"${root}/scripts/wait_job.sh" "${job_name}" "${K8S_NAMESPACE}"
+	WAIT_TIMEOUT=2h "${root}/scripts/wait_job.sh" "${job_name}" "${K8S_NAMESPACE}"
 	registry_repo="${REGISTRY_REPO#*/}"
 	probe_output="$(
 		PYTHONPATH="${root}:${root}/mcp/src${PYTHONPATH:+:${PYTHONPATH}}" python3 -m scripts.dev.gitlab_registry_v2_probe \
