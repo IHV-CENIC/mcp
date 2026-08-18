@@ -89,7 +89,7 @@ spec:
           restartPolicy: Never
           containers:
             - name: rollout-restart
-              image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-k8s-restart-tools:20260603-k8s1
+              image: alpine/k8s:1.34.9
               imagePullPolicy: Always
               command:
                 - /scripts/wrap_k8s_job_with_logging.sh
