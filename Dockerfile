@@ -2,7 +2,7 @@
 #
 # Use this image when running Qdrant separately (e.g., on Kubernetes).
 
-FROM python:3.12-slim
+FROM python:3.12.14-slim-trixie
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
