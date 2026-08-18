@@ -16,7 +16,7 @@ authenticated request parsing and search/fetch response shaping; `mcp_server_con
 composes focused nested access and transport config objects instead of mixing them into one
 flat surface.
 
-The server requires FastMCP v2 and checks its registered `search` and `fetch` tools through the
+The server requires FastMCP v3 and checks its registered `search` and `fetch` tools through the
 public tool registry before startup; it does not inspect version-specific private registry
 fields.
 
@@ -161,7 +161,7 @@ and generic token estimation and sliding-window grouping under `chunk_windowing.
 
 Qdrant and MCP now live under the same manifest subtree. Deploy with one of these manifests:
 
-- Qdrant StatefulSet and restart CronJob: [k8s/qdrant.yaml](k8s/qdrant.yaml)
+- Qdrant 1.19.0 StatefulSet and restart CronJob: [k8s/qdrant.yaml](k8s/qdrant.yaml)
 - CPU deployment: [k8s/mcp.yaml](k8s/mcp.yaml)
 - GPU deployment: [k8s/mcp-gpu.yaml](k8s/mcp-gpu.yaml)
 - Ingress: [k8s/ingress.yaml](k8s/ingress.yaml)

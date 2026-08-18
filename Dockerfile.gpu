@@ -32,7 +32,7 @@ COPY requirements.txt ./requirements.txt
 # Install app deps, then switch ONNX Runtime to GPU build.
 # (fastembed will use CUDAExecutionProvider when EMBEDDING_CUDA=1 and GPU is available.)
 RUN pip install --no-cache-dir -r requirements.txt \
-    && pip install --no-cache-dir onnxruntime-gpu \
+    && pip install --no-cache-dir onnxruntime-gpu==1.29.0 \
     --extra-index-url https://aiinfra.pkgs.visualstudio.com/PublicPackages/_packaging/onnxruntime-cuda-12/pypi/simple/
 
 COPY mcp/src ./mcp/src

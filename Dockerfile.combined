@@ -3,7 +3,7 @@
 # This bundles both services in one image
 # Qdrant runs locally in-container; the MCP server talks to it via http://127.0.0.1:6333.
 
-FROM qdrant/qdrant:latest AS qdrant
+FROM qdrant/qdrant:v1.19.0 AS qdrant
 
 FROM python:3.12-slim
 
