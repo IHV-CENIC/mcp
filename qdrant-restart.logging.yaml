@@ -49,7 +49,7 @@ spec:
           restartPolicy: Never
           containers:
             - name: safe-restart
-              image: python:3.12-alpine
+              image: python:3.12.14-alpine3.24
               command: ["/scripts/wrap_k8s_job_with_logging.sh", "python", "-u", "-c"]
               args:
                 - |
