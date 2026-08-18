@@ -159,11 +159,10 @@ and generic token estimation and sliding-window grouping under `chunk_windowing.
 
 ## Deploy on Kubernetes
 
-Qdrant and MCP now live under the same manifest subtree. Deploy with one of these manifests:
+Qdrant and MCP now live under the same manifest subtree. Deploy these manifests:
 
 - Qdrant 1.19.0 StatefulSet and restart CronJob: [k8s/qdrant.yaml](k8s/qdrant.yaml)
-- CPU deployment: [k8s/mcp.yaml](k8s/mcp.yaml)
-- GPU deployment: [k8s/mcp-gpu.yaml](k8s/mcp-gpu.yaml)
+- MCP deployment: [k8s/mcp-gpu.yaml](k8s/mcp-gpu.yaml)
 - Ingress: [k8s/ingress.yaml](k8s/ingress.yaml)
 
 The Qdrant manifest includes a bi-daily safe restart CronJob for the singleton `qdrant`
@@ -172,7 +171,7 @@ to terminate, gives the `qdrant-storage` ReadWriteOnce volume time to detach cle
 scales back to 1 so the pod stays under the namespace `<72h` freshness window without
 re-triggering a cross-node attach race.
 
-Typical CPU deployment flow:
+Typical deployment flow:
 
 ```bash
 export MCP_API_KEY="$(openssl rand -hex 32)"
@@ -180,7 +179,7 @@ kubectl -n ihv-cenic create secret generic ihv-mcp-api-key \
   --from-literal=MCP_API_KEY="$MCP_API_KEY" \
   --dry-run=client -o yaml | kubectl apply -f -
 kubectl -n ihv-cenic apply -f mcp/k8s/qdrant.yaml
-kubectl -n ihv-cenic apply -f mcp/k8s/mcp.yaml
+kubectl -n ihv-cenic apply -f mcp/k8s/mcp-gpu.yaml
 kubectl -n ihv-cenic apply -f mcp/k8s/ingress.yaml
 unset MCP_API_KEY
 ```
@@ -189,10 +188,10 @@ The checked-in MCP/Qdrant manifests also set `metadata.namespace: ihv-cenic` on 
 resources so applying them from a kubeconfig whose default namespace is `ordingj` cannot create
 a second Qdrant stack or stale MCP ingress in the wrong namespace.
 
-The manifests launch `python -m ihv.mcp_server` from the image's `mcp/src` package path, so if
-you publish to your own registry update the image reference in the selected manifest before
-applying it. The live GPU deployment uses a pinned GitLab image tag rather than Docker Hub
-`latest` so the running package version stays explicit.
+The manifest launches `python -m ihv.mcp_server` from the image's `mcp/src` package path, so if
+you publish to your own registry update its image reference before applying it. The maintained
+deployment uses the live GPU artifact's immutable GitLab digest rather than the retired Docker
+Hub `latest` reference, so the running package version stays explicit.
 
 ## Validate the deployment
 
