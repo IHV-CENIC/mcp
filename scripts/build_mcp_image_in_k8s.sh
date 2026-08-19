@@ -30,6 +30,8 @@ root="$(cd "${here}/../.." && pwd)"
 
 # shellcheck source=../../splat/scripts/manifest_rendering.sh
 source "${root}/splat/scripts/manifest_rendering.sh"
+# shellcheck source=../../scripts/k8s_runtime_images.sh
+source "${root}/scripts/k8s_runtime_images.sh"
 # shellcheck source=../../scripts/k8s_image_build_common.sh
 source "${root}/scripts/k8s_image_build_common.sh"
 
@@ -51,17 +53,32 @@ k8s_image_require_cmd kubectl
 k8s_image_require_cmd python3
 k8s_image_require_cmd tar
 
-[[ -f "${root}/${DOCKERFILE}" ]] || { echo "Missing Dockerfile: ${root}/${DOCKERFILE}" >&2; exit 2; }
-[[ -f "${root}/requirements.txt" ]] || { echo "Missing requirements.txt" >&2; exit 2; }
-[[ -d "${root}/mcp" ]] || { echo "Missing mcp directory" >&2; exit 2; }
-[[ -f "${root}/mcp/k8s/build-mcp-image.buildkit.job.yaml" ]] || { echo "Missing BuildKit Job template" >&2; exit 2; }
+[[ -f "${root}/${DOCKERFILE}" ]] || {
+	echo "Missing Dockerfile: ${root}/${DOCKERFILE}" >&2
+	exit 2
+}
+[[ -f "${root}/requirements.txt" ]] || {
+	echo "Missing requirements.txt" >&2
+	exit 2
+}
+[[ -d "${root}/mcp" ]] || {
+	echo "Missing mcp directory" >&2
+	exit 2
+}
+[[ -f "${root}/mcp/k8s/build-mcp-image.buildkit.job.yaml" ]] || {
+	echo "Missing BuildKit Job template" >&2
+	exit 2
+}
 [[ -f "${root}/splat/scripts/upload_buildctx_from_archive.sh" ]] || {
 	echo "Missing upload helper: ${root}/splat/scripts/upload_buildctx_from_archive.sh" >&2
 	exit 2
 }
 
 TAG="$(k8s_image_sanitize_tag "${TAG}")"
-[[ -n "${TAG}" ]] || { echo "Resolved empty tag after sanitization." >&2; exit 2; }
+[[ -n "${TAG}" ]] || {
+	echo "Resolved empty tag after sanitization." >&2
+	exit 2
+}
 
 destination_image="${REGISTRY_REPO}/${IMAGE_NAME}:${TAG}"
 job_name="$(k8s_image_sanitize_k8s_name "build-${IMAGE_NAME}-${TAG}-$(date +%H%M%S)")"
@@ -112,11 +129,11 @@ tar -czf "${tmpdir}/mcp-context.tgz" -C "${tmpdir}/context" .
 
 if [[ "${SKIP_CONTEXT_UPLOAD}" != "1" ]]; then
 	ARCHIVE_PATH="${tmpdir}/mcp-context.tgz" \
-	K8S_NAMESPACE="${K8S_NAMESPACE}" \
-	S3_SECRET_NAME="${S3_SECRET_NAME}" \
-	S3_CONTEXT_BUCKET="${S3_CONTEXT_BUCKET}" \
-	S3_CONTEXT_KEY="${s3_context_key}" \
-	bash "${root}/splat/scripts/upload_buildctx_from_archive.sh"
+		K8S_NAMESPACE="${K8S_NAMESPACE}" \
+		S3_SECRET_NAME="${S3_SECRET_NAME}" \
+		S3_CONTEXT_BUCKET="${S3_CONTEXT_BUCKET}" \
+		S3_CONTEXT_KEY="${s3_context_key}" \
+		bash "${root}/splat/scripts/upload_buildctx_from_archive.sh"
 else
 	echo "Reusing existing S3 build context: s3://${S3_CONTEXT_BUCKET}/${s3_context_key}" >&2
 fi
