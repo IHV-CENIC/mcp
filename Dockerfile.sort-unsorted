@@ -48,7 +48,7 @@ RUN sh /usr/local/src/install_rclone.sh \
 # The sorter is application code, so the scheduled and manual Jobs run the exact source that
 # was validated and published with this image instead of reconstructing packages from a
 # mutable ConfigMap at pod startup.
-COPY scripts/__init__.py scripts/s3_cli.py scripts/s3_object_metadata.py scripts/s3_uri.py /work/repo/scripts/
+COPY scripts/*.py /work/repo/scripts/
 COPY scripts/ihv_sorter/ /work/repo/scripts/ihv_sorter/
 COPY mcp/src/ihv/ /work/repo/ihv/
 COPY GIS/scripts/ /work/repo/GIS/scripts/
@@ -58,6 +58,7 @@ COPY map/ingestion/ /work/repo/map/ingestion/
 
 RUN test -f /work/repo/scripts/ihv_sorter/sort_unsorted_media_by_block.py \
     && test -f /work/repo/scripts/ihv_sorter/scan_discovery_policy.py \
+    && python -c "import scripts.json_helpers; import scripts.send_k8s_failure_alert" \
     && test -f /work/repo/ihv/subprocess_helpers.py \
     && test -f /work/repo/GIS/kmz/kml_tree_queries.py \
     && test -f /work/repo/GIS/kmz/kml_tree_mutations.py \

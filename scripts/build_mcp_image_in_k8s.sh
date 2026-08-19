@@ -104,6 +104,8 @@ if [[ "${DOCKERFILE}" == "scripts/k8s/Dockerfile.image-archive-publisher" ]]; th
 		"${tmpdir}/context/scripts/k8s/publish_image_directory_chunks.sh"
 fi
 if [[ "${DOCKERFILE}" == "mcp/Dockerfile.sort-unsorted" ]]; then
+	# shellcheck source=../../scripts/failure_logging_asset_paths.sh
+	source "${root}/scripts/failure_logging_asset_paths.sh"
 	mkdir -p \
 		"${tmpdir}/context/GIS" \
 		"${tmpdir}/context/map" \
@@ -122,6 +124,14 @@ if [[ "${DOCKERFILE}" == "mcp/Dockerfile.sort-unsorted" ]]; then
 	cp "${root}/scripts/s3_object_metadata.py" "${tmpdir}/context/scripts/s3_object_metadata.py"
 	cp "${root}/scripts/s3_uri.py" "${tmpdir}/context/scripts/s3_uri.py"
 	cp -R "${root}/scripts/ihv_sorter" "${tmpdir}/context/scripts/ihv_sorter"
+	while IFS= read -r relative_path; do
+		case "${relative_path}" in
+		*.py)
+			mkdir -p "${tmpdir}/context/$(dirname "${relative_path}")"
+			cp "${root}/${relative_path}" "${tmpdir}/context/${relative_path}"
+			;;
+		esac
+	done < <(failure_logging_asset_paths)
 fi
 find "${tmpdir}/context" -type d -name __pycache__ -prune -exec rm -rf {} +
 find "${tmpdir}/context" -type f -name '*.pyc' -delete
