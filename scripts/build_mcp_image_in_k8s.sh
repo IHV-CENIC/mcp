@@ -83,6 +83,8 @@ if [[ "${DOCKERFILE}" == "scripts/k8s/Dockerfile.image-archive-publisher" ]]; th
 	mkdir -p "${tmpdir}/context/scripts/k8s"
 	cp "${root}/scripts/k8s/publish_image_archive.sh" \
 		"${tmpdir}/context/scripts/k8s/publish_image_archive.sh"
+	cp "${root}/scripts/k8s/publish_image_directory_chunks.sh" \
+		"${tmpdir}/context/scripts/k8s/publish_image_directory_chunks.sh"
 fi
 if [[ "${DOCKERFILE}" == "mcp/Dockerfile.sort-unsorted" ]]; then
 	mkdir -p \
