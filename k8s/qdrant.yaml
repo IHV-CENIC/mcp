@@ -85,12 +85,13 @@ spec:
                 - |
                   import json
                   import os
-                  import ssl
                   import sys
                   import time
                   import urllib.error
                   import urllib.parse
                   import urllib.request
+
+                  from scripts.k8s_service_account import build_service_account_ssl_context
 
                   namespace = os.environ["POD_NAMESPACE"]
                   resource_kind = os.environ["TARGET_RESOURCE_KIND"]
@@ -104,9 +105,7 @@ spec:
                       "r",
                       encoding="utf-8",
                   ).read().strip()
-                  ctx = ssl.create_default_context(
-                      cafile="/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
-                  )
+                  ctx = build_service_account_ssl_context()
                   service_host = os.environ.get("KUBERNETES_SERVICE_HOST", "kubernetes.default.svc")
                   service_port = os.environ.get("KUBERNETES_SERVICE_PORT_HTTPS", "443")
                   base_url = f"https://{service_host}:{service_port}"
