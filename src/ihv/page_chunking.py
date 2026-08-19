@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Iterable
 
 from ihv.chunk_models import ChunkRecord, PageRecord
-from ihv.chunk_records import build_chunk_records_for_document
+from ihv.chunk_records import ChunkRecordFields, build_chunk_records_for_document
 from ihv.chunk_source import prepare_source_chunk_items
 from ihv.chunk_windowing import estimate_tokens, sliding_window_chunks_with_overlap
 
@@ -101,15 +101,15 @@ def chunk_pages(
         context=document,
         last_modified=last_modified,
         chunk_id_kind=chunk_id_kind,
-        build_fields=lambda chunk_segments: {
-            "title": title,
-            "text": "\n\n".join(seg.text for seg in chunk_segments),
-            "authors": authors,
-            "year": year,
-            "language": language,
-            "page_start": min(seg.page_number for seg in chunk_segments),
-            "page_end": max(seg.page_number for seg in chunk_segments),
-        },
+        build_fields=lambda chunk_segments: ChunkRecordFields(
+            title=title,
+            text="\n\n".join(seg.text for seg in chunk_segments),
+            authors=authors,
+            year=year,
+            language=language,
+            page_start=min(seg.page_number for seg in chunk_segments),
+            page_end=max(seg.page_number for seg in chunk_segments),
+        ),
     )
 
 

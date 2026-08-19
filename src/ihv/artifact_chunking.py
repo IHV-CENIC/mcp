@@ -10,7 +10,7 @@ lives in ``ihv.chunk_windowing``.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
-from typing import Any, TypeVar
+from typing import TypeVar
 
 from ihv.chunk_models import (
     ChunkRecord,
@@ -18,7 +18,7 @@ from ihv.chunk_models import (
     ImageTextChunk,
     VideoTextSegment,
 )
-from ihv.chunk_records import build_chunk_records_for_document
+from ihv.chunk_records import ChunkRecordFields, build_chunk_records_for_document
 from ihv.chunk_source import (
     ChunkDocumentContext,
     prepare_source_chunk_items,
@@ -35,7 +35,7 @@ def _chunk_prepared_items(
     *,
     last_modified: str,
     chunk_id_kind: str,
-    build_fields: Callable[[ChunkItemT], dict[str, Any]],
+    build_fields: Callable[[ChunkItemT], ChunkRecordFields],
 ) -> list[ChunkRecord]:
     """Build chunk records for one prepared source-backed item collection.
 
@@ -120,19 +120,17 @@ def chunk_code_symbols(
         prepared,
         last_modified=last_modified,
         chunk_id_kind=chunk_id_kind,
-        build_fields=lambda symbol: {
-            "title": (
+        build_fields=lambda symbol: ChunkRecordFields(
+            title=(
                 f"{symbol.module}.{symbol.symbol_name}"
                 if symbol.module
                 else symbol.symbol_name
             ),
-            "text": symbol.text,
-            "authors": None,
-            "year": None,
-            "language": symbol.language,
-            "page_start": symbol.line_start,
-            "page_end": symbol.line_end,
-        },
+            text=symbol.text,
+            language=symbol.language,
+            page_start=symbol.line_start,
+            page_end=symbol.line_end,
+        ),
     )
 
 
@@ -160,15 +158,10 @@ def chunk_images(
         prepared,
         last_modified=last_modified,
         chunk_id_kind=chunk_id_kind,
-        build_fields=lambda image: {
-            "title": title_from_source_path(image.source_path),
-            "text": image.text,
-            "authors": None,
-            "year": None,
-            "language": None,
-            "page_start": 1,
-            "page_end": 1,
-        },
+        build_fields=lambda image: ChunkRecordFields(
+            title=title_from_source_path(image.source_path),
+            text=image.text,
+        ),
     )
 
 
@@ -207,17 +200,12 @@ def chunk_video_segments(
         (grouped_segments, document),
         last_modified=last_modified,
         chunk_id_kind=chunk_id_kind,
-        build_fields=lambda chunk_segments: {
-            "title": title,
-            "text": "\n\n".join(seg.text for seg in chunk_segments),
-            "authors": None,
-            "year": None,
-            "language": None,
-            "page_start": 1,
-            "page_end": 1,
-            "t_start": min(seg.t_start for seg in chunk_segments),
-            "t_end": max(seg.t_end for seg in chunk_segments),
-        },
+        build_fields=lambda chunk_segments: ChunkRecordFields(
+            title=title,
+            text="\n\n".join(seg.text for seg in chunk_segments),
+            t_start=min(seg.t_start for seg in chunk_segments),
+            t_end=max(seg.t_end for seg in chunk_segments),
+        ),
     )
 
 
