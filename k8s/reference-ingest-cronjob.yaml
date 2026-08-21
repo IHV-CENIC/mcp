@@ -134,6 +134,32 @@ spec:
                   readOnly: true
                 - name: ihv-papers
                   mountPath: /storage/papers
+            - name: ensure-qdrant-payload-indexes
+              image: curlimages/curl:8.15.0@sha256:4026b29997dc7c823b51c164b71e2b51e0fd95cce4601f78202c513d97da2922
+              imagePullPolicy: IfNotPresent
+              command: ["/bin/sh", "-ceu"]
+              args:
+                - |
+                  for field_name in chunk_level doc_id; do
+                    curl --fail --silent --show-error \
+                      --retry 5 \
+                      --retry-all-errors \
+                      --connect-timeout 5 \
+                      --max-time 60 \
+                      --request PUT \
+                      --header 'content-type: application/json' \
+                      --data "{\"field_name\":\"${field_name}\",\"field_schema\":\"keyword\"}" \
+                      'http://qdrant:6333/collections/ihv_chunks/index?wait=true' \
+                      >/dev/null
+                    echo "Ensured Qdrant keyword index: ${field_name}"
+                  done
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  cpu: 50m
+                  memory: 64Mi
           containers:
             - name: index-papers
               image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-mcp-gpu@sha256:8a598e3e453c08e258621f650ef828b81ffbcf5e8e5622441972c43236b0d778

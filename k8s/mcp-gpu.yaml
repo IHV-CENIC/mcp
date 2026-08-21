@@ -1,7 +1,7 @@
-# Kubernetes resources for running the MCP server with GPU-capable embeddings.
-#
-# This uses the GPU-enabled MCP image and requests NVIDIA GPU resources so
-# `fastembed` can use ONNX Runtime CUDAExecutionProvider when enabled.
+# Kubernetes resources for the always-on MCP search API. The image remains
+# GPU-capable so the same immutable artifact can serve batch indexers, but
+# single-query embeddings run on CPU here. GPU-heavy ingestion is isolated in
+# reference-ingest-cronjob.yaml and reserves a GPU only while that Job runs.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -158,6 +158,16 @@ spec:
     spec:
       nodeSelector:
         kubernetes.io/arch: amd64
+      # Two cross-site nodes timed out Pod-to-Service Qdrant traffic during the
+      # 2026-08-20 rollout. The API cannot serve searches without Qdrant, so
+      # colocate the light CPU process with that singular StatefulSet.
+      affinity:
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: qdrant
+              topologyKey: kubernetes.io/hostname
       containers:
         - name: ihv-mcp
           image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-mcp-gpu@sha256:8a598e3e453c08e258621f650ef828b81ffbcf5e8e5622441972c43236b0d778
@@ -200,31 +210,33 @@ spec:
               value: "http://qdrant:6333"
             - name: QDRANT_COLLECTION
               value: "ihv_chunks"
-            # Enable GPU embeddings.
+            # Single-query search embeddings are fast enough on CPU; reserve
+            # GPUs only for the separate batch indexer Jobs.
             - name: EMBEDDING_CUDA
-              value: "1"
-            # If you have multiple GPUs, you can pin it (e.g. "0" or "0,1").
-            # - name: EMBEDDING_DEVICE_IDS
-            #   value: "0"
+              value: "0"
             # Thread env vars still matter for tokenization / CPU-side work.
             - name: EMBEDDING_THREADS
-              value: "4"
+              value: "2"
             - name: TOKENIZERS_PARALLELISM
               value: "false"
             - name: OMP_NUM_THREADS
-              value: "4"
+              value: "2"
             - name: MKL_NUM_THREADS
-              value: "4"
+              value: "2"
             - name: OPENBLAS_NUM_THREADS
-              value: "4"
+              value: "2"
             - name: NUMEXPR_NUM_THREADS
-              value: "4"
+              value: "2"
             - name: OMP_PROC_BIND
               value: "false"
             - name: ORT_LOG_SEVERITY_LEVEL
               value: "3"
             - name: EMBEDDING_BATCH_SIZE
-              value: "64"
+              value: "16"
+            # Reference ingestion is nightly. Avoid rescanning the full Qdrant
+            # payload every five minutes while retaining same-day keyword refresh.
+            - name: HYBRID_BM25_REFRESH_SECONDS
+              value: "21600"
           readinessProbe:
             tcpSocket:
               port: http
@@ -241,13 +253,11 @@ spec:
             failureThreshold: 6
           resources:
             requests:
-              cpu: "4"
-              memory: 10Gi
-              nvidia.com/gpu: "1"
+              cpu: "1"
+              memory: 2Gi
             limits:
-              cpu: "4"
-              memory: 12Gi
-              nvidia.com/gpu: "1"
+              cpu: 1200m
+              memory: 2400Mi
       volumes:
         - name: ihv-papers
           persistentVolumeClaim:

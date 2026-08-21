@@ -56,7 +56,8 @@ The retrieval implementation is organized by direct ownership:
 ## Layout
 
 - `Dockerfile` - CPU image for the MCP server
-- `Dockerfile.gpu` - GPU-capable image for embedding-heavy workloads
+- `Dockerfile.gpu` - shared runtime image; the API uses CPU embeddings while bounded batch
+  indexers request the image's GPU support
 - `Dockerfile.combined` - single-container local image bundling Qdrant and the MCP server
 - `src/ihv/` - retrieval implementation package used by the MCP server and ingestion tools
 - `k8s/` - Qdrant, MCP, ingress, and ingestion manifests for the retrieval stack
@@ -191,8 +192,18 @@ a second Qdrant stack or stale MCP ingress in the wrong namespace.
 
 The manifest launches `python -m ihv.mcp_server` from the image's `mcp/src` package path, so if
 you publish to your own registry update its image reference before applying it. The maintained
-deployment uses the live GPU artifact's immutable GitLab digest rather than the retired Docker
-Hub `latest` reference, so the running package version stays explicit.
+deployment uses the live GPU-capable artifact's immutable GitLab digest rather than the retired
+Docker Hub `latest` reference, so the running package version stays explicit. The always-on API
+does not request a GPU: a representative single-query CPU embedding takes about 0.18 seconds
+and keeps the public search path responsive. The nightly reference-ingestion CronJob retains
+its 4-CPU/10-GiB/GPU request because batch embedding is the resource-intensive path; those
+resources exist only while the scheduled Job runs. The API excludes cross-site placement by
+requiring Pod affinity with Qdrant; two otherwise healthy remote nodes timed out Pod-to-Service
+retrieval traffic during the 2026-08-20 rollout. The batch indexer also maintains keyword
+payload indexes for `chunk_level` and `doc_id`; these keep hierarchical searches and
+per-document replacement from falling back to full scans. Because source ingestion is nightly,
+the in-memory BM25 cache refreshes at most every six hours instead of rescanning all Qdrant
+payload text every five minutes.
 
 ## Validate the deployment
 
