@@ -66,10 +66,6 @@ The retrieval implementation is organized by direct ownership:
 - `src/ihv/smoke_mcp_sse.py` - end-to-end health and SSE smoke test
 - `src/ihv/index_*.py` - ingestion entrypoints for papers, code, images, and video
 - `src/ihv/qdrant_counts.py` - collection sizing helper for Qdrant validation
-- `scripts/macos_bootstrap.sh` - local MCP + ngrok bootstrap for launchd
-- `scripts/ngrok_tunnel.sh` - local ngrok tunnel helper for the MCP SSE endpoint
-- `scripts/install_launchagent.sh` - install the macOS LaunchAgent for local MCP boot
-- `scripts/uninstall_launchagent.sh` - uninstall the macOS LaunchAgent
 - `.env` - optional untracked local environment file for MCP/Qdrant defaults
 
 ## What the server exposes
@@ -98,7 +94,7 @@ TAG=20260609-mcp-cpu \
 bash mcp/scripts/build_mcp_image_in_k8s.sh
 ```
 
-## Run locally
+## Local development only
 
 Create the repository virtualenv once, then run the server directly from the repository root:
 
@@ -111,6 +107,10 @@ PYTHONPATH=mcp/src ./.venv/bin/python -m ihv.mcp_server
 For local defaults, create `mcp/.env` with the values you need from the environment-variable
 list below, then export that file before starting the server.
 
+This path is for isolated development and tests only. Production MCP runs in Kubernetes; do not
+supervise a repository checkout with launchd or publish a workstation process through a tunnel.
+The former MCP/ngrok LaunchAgent owners have been removed.
+
 The ingestion and operational commands use package-owned `ihv.*` modules with the same explicit
 local package path. The MCP server itself uses the canonical `ihv.mcp_server` package module;
 container images provide the equivalent `/app/mcp/src` path themselves.
@@ -118,17 +118,6 @@ container images provide the equivalent `/app/mcp/src` path themselves.
 The runtime dependency stays on supported FastMCP 3.4 releases: that line uses `joserfc` for
 JWT verification and no longer imports deprecated `authlib.jose`. FastMCP 4 remains capped
 until the repository deliberately adopts its MCP Python SDK 2 protocol boundary.
-
-For macOS login-time local startup, use the moved launchd helpers:
-
-```bash
-sh mcp/scripts/install_launchagent.sh
-```
-
-The installer and bootstrap both require that exact repository virtualenv; they never fall back
-to a global Python interpreter. The LaunchAgent helpers document their install/uninstall
-entrypoints, log locations, bootstrap env overrides, and wrapper-level failure modes inline so
-local debugging can start from the script headers before digging into launchd state.
 
 Useful environment variables:
 
@@ -435,12 +424,12 @@ incremental-state claim:
 kubectl -n ihv-cenic apply -f mcp/k8s/reference-ingest-cronjob.yaml
 ```
 
-At 04:00 Pacific time, an rclone init container reads `s3://ihv-cenic/IHV_UPLOAD/_reference/`
-directly into the shared `ihv-papers` PVC. It does not use recursive `--fast-list`, so
-directory exclusions prune traversal instead of enumerating every object below an excluded
-tree. The GPU indexer then runs `ihv.index_papers` without `--force`;
-`/storage/data/reference_papers_state.json` on the `ihv-index-state` CephFS claim allows
-unchanged PDFs to be skipped on later nights.
+At 04:00 Pacific time, an rclone init container uses the dedicated `s3-readonly-credentials`
+Secret to read `s3://ihv-cenic/IHV_UPLOAD/_reference/` directly into the shared `ihv-papers`
+PVC. It does not use recursive `--fast-list`, so directory exclusions prune traversal instead
+of enumerating every object below an excluded tree. The GPU indexer then runs
+`ihv.index_papers` without `--force`; `/storage/data/reference_papers_state.json` on the
+`ihv-index-state` CephFS claim allows unchanged PDFs to be skipped on later nights.
 
 The `ihv-reference-ingest-config` ConfigMap owns ordered rclone filter rules. Exclusion rules
 must appear before the PDF include rules. The default policy excludes Finder metadata and
@@ -459,13 +448,7 @@ kubectl -n ihv-cenic create job \
 
 ## Related operational files
 
-- Combined local container: [Dockerfile.combined](Dockerfile.combined)
-- Supervisor process definition: [supervisord.conf](supervisord.conf)
-- macOS bootstrap helper: [scripts/macos_bootstrap.sh](scripts/macos_bootstrap.sh)
-- ngrok helper: [scripts/ngrok_tunnel.sh](scripts/ngrok_tunnel.sh)
-- LaunchAgent install helper: [scripts/install_launchagent.sh](scripts/install_launchagent.sh)
-- LaunchAgent uninstall helper:
-  [scripts/uninstall_launchagent.sh](scripts/uninstall_launchagent.sh)
-- The shell helpers above now include inline usage notes, env/arg expectations, and
-  failure-mode comments for local tunnel setup plus manual restart-CronJob validation.
+- Combined development container: [Dockerfile.combined](Dockerfile.combined)
+- Development supervisor process definition: [supervisord.conf](supervisord.conf)
+- Kubernetes deployment and ingestion assets: [k8s/](k8s/)
 - Change log: [CHANGELOG.md](../CHANGELOG.md)
