@@ -128,15 +128,9 @@ spec:
 
               trap cleanup_tmp EXIT INT TERM
 
-              if ! python -m scripts.ihv_sorter.postgis_boundaries export --output-kmz /work/boundaries.kmz; then
-                echo "Failed to export block polygons from PostGIS" >&2
-                exit 1
-              fi
-
               set -- \
                 python -m scripts.ihv_sorter.sort_unsorted_media_by_block \
                 --unsorted-root "/cephfs/${cephfs_source_path#/}" \
-                --boundary-source /work/boundaries.kmz \
                 --output "/work/out/${out_name}" \
                 --json-output "${curr_json}" \
                 --progress-json-output "${progress_json}" \
