@@ -10,23 +10,37 @@ from __future__ import annotations
 import argparse
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
 
 from ihv.indexer_cli_arguments import (
     add_chunking_args,
     add_toggle_arg_pair,
-    positive_int_or_none,
 )
 from ihv.indexer_cli_parser import (
     IndexerCommandParserSpec,
     build_indexer_command_parser,
 )
-from ihv.indexer_entrypoint_helpers import IndexerRunSettings
-from ihv.indexer_cli_runner import IndexerCliRunSpec, run_indexer_cli
+from ihv.indexer_cli_runner import (
+    IndexerCliRunSpec,
+    build_indexer_run_settings,
+    run_indexer_cli,
+)
 from ihv.video_indexer import VideoIndexRequest, index_videos
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+_PARSER_SPEC = IndexerCommandParserSpec(
+    description="Index videos into Qdrant",
+    path_flag="--videos-dir",
+    path_help="Directory containing videos to index",
+    path_required=True,
+    collection_default="ihv_videos",
+    embedding_model_default="BAAI/bge-small-en-v1.5",
+    state_flag="--state-path",
+    state_default=REPO_ROOT / "data" / "video_index_state.json",
+    state_help="Path to state file tracking indexed videos",
+    extensions_default=(".mp4", ".mov", ".mkv", ".avi", ".webm"),
+    extensions_help="Video file extensions to index",
+)
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -36,21 +50,7 @@ def _build_parser() -> argparse.ArgumentParser:
         Parser containing shared index settings and video extraction controls.
     """
 
-    parser = build_indexer_command_parser(
-        IndexerCommandParserSpec(
-            description="Index videos into Qdrant",
-            path_flag="--videos-dir",
-            path_help="Directory containing videos to index",
-            path_required=True,
-            collection_default="ihv_videos",
-            embedding_model_default="BAAI/bge-small-en-v1.5",
-            state_flag="--state-path",
-            state_default=REPO_ROOT / "data" / "video_index_state.json",
-            state_help="Path to state file tracking indexed videos",
-            extensions_default=(".mp4", ".mov", ".mkv", ".avi", ".webm"),
-            extensions_help="Video file extensions to index",
-        )
-    )
+    parser = build_indexer_command_parser(_PARSER_SPEC)
     add_chunking_args(parser, target_default=300, overlap_default=50)
     add_toggle_arg_pair(
         parser,
@@ -99,7 +99,7 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _run_indexer(args: Any) -> dict[str, object]:
+def _run_indexer(args: argparse.Namespace) -> dict[str, object]:
     """Map parsed CLI arguments onto the video indexer entrypoint.
 
     Args:
@@ -111,17 +111,7 @@ def _run_indexer(args: Any) -> dict[str, object]:
 
     return index_videos(
         VideoIndexRequest(
-            run=IndexerRunSettings(
-                root_dir=args.videos_dir,
-                state_path=args.state_path,
-                qdrant_url=args.qdrant_url,
-                collection=args.collection,
-                embedding_model=args.embedding_model,
-                extensions=args.extensions,
-                max_files=positive_int_or_none(args.max_files),
-                force_reindex=args.force_reindex,
-                recreate_collection=args.recreate_collection,
-            ),
+            run=build_indexer_run_settings(args, _PARSER_SPEC),
             target_tokens=args.target_tokens,
             overlap_tokens=args.overlap_tokens,
             use_asr=args.use_asr,

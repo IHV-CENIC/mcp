@@ -390,12 +390,12 @@ four indexers import modality payload factories directly from `qdrant_payload_fa
 the JSONL point generator imports only the shared serializer from `qdrant_payloads.py`. Shared
 CLI dispatch and the standard multiline `Indexing complete` summary for code, image, and video
 commands remain in `indexer_cli_runner.py`; the PDF command keeps its explicit compact summary.
-Each CLI now constructs one shared `IndexerRunSettings` value for its source directory,
-incremental state, Qdrant target, extension override, and execution controls. Image, paper, and
-video extraction policy travels in an immutable artifact-specific request instead of extending
-the shared settings or restoring long entrypoint parameter lists. Discovery/config handoff,
-state/config persistence, and runtime orchestration remain in `indexer_entrypoint_helpers.py`,
-`indexing_state.py`, and `indexing_runtime.py`.
+The CLI runner maps every parser specification through one shared `IndexerRunSettings`
+constructor for source directory, incremental state, Qdrant target, extension override, and
+execution controls. Image, paper, and video extraction policy travels in an immutable
+artifact-specific request instead of extending the shared settings or restoring long entrypoint
+parameter lists. Discovery/config handoff, state/config persistence, and runtime orchestration
+remain in `indexer_entrypoint_helpers.py`, `indexing_state.py`, and `indexing_runtime.py`.
 
 For the lower-level paper data-preparation pipeline, use the same package-owned command shape
 from the repository root:

@@ -10,19 +10,33 @@ from __future__ import annotations
 import argparse
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
 
 from ihv.code_indexer import index_code_files
-from ihv.indexer_cli_arguments import positive_int_or_none
-from ihv.indexer_entrypoint_helpers import IndexerRunSettings
 from ihv.indexer_cli_parser import (
     IndexerCommandParserSpec,
     build_indexer_command_parser,
 )
-from ihv.indexer_cli_runner import IndexerCliRunSpec, run_indexer_cli
+from ihv.indexer_cli_runner import (
+    IndexerCliRunSpec,
+    build_indexer_run_settings,
+    run_indexer_cli,
+)
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+_PARSER_SPEC = IndexerCommandParserSpec(
+    description="Index code files into Qdrant",
+    path_flag="--repo-root",
+    path_help="Root directory of the repository to index",
+    path_default=REPO_ROOT,
+    collection_default="ihv_code",
+    embedding_model_default="BAAI/bge-small-en-v1.5",
+    state_flag="--state-path",
+    state_default=REPO_ROOT / "data" / "code_index_state.json",
+    state_help="Path to state file tracking indexed files",
+    extensions_default=(".py",),
+    extensions_help="File extensions to index (default: .py)",
+)
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -32,24 +46,10 @@ def _build_parser() -> argparse.ArgumentParser:
         Parser containing the shared source, target, and execution settings.
     """
 
-    return build_indexer_command_parser(
-        IndexerCommandParserSpec(
-            description="Index code files into Qdrant",
-            path_flag="--repo-root",
-            path_help="Root directory of the repository to index",
-            path_default=REPO_ROOT,
-            collection_default="ihv_code",
-            embedding_model_default="BAAI/bge-small-en-v1.5",
-            state_flag="--state-path",
-            state_default=REPO_ROOT / "data" / "code_index_state.json",
-            state_help="Path to state file tracking indexed files",
-            extensions_default=(".py",),
-            extensions_help="File extensions to index (default: .py)",
-        )
-    )
+    return build_indexer_command_parser(_PARSER_SPEC)
 
 
-def _run_indexer(args: Any) -> dict[str, object]:
+def _run_indexer(args: argparse.Namespace) -> dict[str, object]:
     """Map parsed CLI arguments onto the code indexer entrypoint.
 
     Args:
@@ -59,19 +59,7 @@ def _run_indexer(args: Any) -> dict[str, object]:
         Standard processed, skipped, and failed indexing summary.
     """
 
-    return index_code_files(
-        IndexerRunSettings(
-            root_dir=args.repo_root,
-            state_path=args.state_path,
-            qdrant_url=args.qdrant_url,
-            collection=args.collection,
-            embedding_model=args.embedding_model,
-            extensions=args.extensions,
-            max_files=positive_int_or_none(args.max_files),
-            force_reindex=args.force_reindex,
-            recreate_collection=args.recreate_collection,
-        )
-    )
+    return index_code_files(build_indexer_run_settings(args, _PARSER_SPEC))
 
 
 def main(argv: Sequence[str] | None = None) -> int:
