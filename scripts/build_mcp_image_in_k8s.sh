@@ -123,6 +123,7 @@ if [[ "${DOCKERFILE}" == "mcp/Dockerfile.sort-unsorted" ]]; then
 	cp "${root}/scripts/s3_cli.py" "${tmpdir}/context/scripts/s3_cli.py"
 	cp "${root}/scripts/s3_object_metadata.py" "${tmpdir}/context/scripts/s3_object_metadata.py"
 	cp "${root}/scripts/s3_uri.py" "${tmpdir}/context/scripts/s3_uri.py"
+	cp "${root}/scripts/text_values.py" "${tmpdir}/context/scripts/text_values.py"
 	cp -R "${root}/scripts/ihv_sorter" "${tmpdir}/context/scripts/ihv_sorter"
 	while IFS= read -r relative_path; do
 		case "${relative_path}" in
