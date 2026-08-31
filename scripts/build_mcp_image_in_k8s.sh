@@ -119,6 +119,7 @@ if [[ "${DOCKERFILE}" == "mcp/Dockerfile.sort-unsorted" ]]; then
 	cp "${root}/scripts/install_aws_cli.sh" "${tmpdir}/context/scripts/install_aws_cli.sh"
 	cp "${root}/scripts/install_exiftool.sh" "${tmpdir}/context/scripts/install_exiftool.sh"
 	cp "${root}/scripts/install_rclone.sh" "${tmpdir}/context/scripts/install_rclone.sh"
+	cp "${root}/scripts/numeric_values.py" "${tmpdir}/context/scripts/numeric_values.py"
 	cp "${root}/scripts/s3_cli.py" "${tmpdir}/context/scripts/s3_cli.py"
 	cp "${root}/scripts/s3_object_metadata.py" "${tmpdir}/context/scripts/s3_object_metadata.py"
 	cp "${root}/scripts/s3_uri.py" "${tmpdir}/context/scripts/s3_uri.py"
