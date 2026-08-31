@@ -3,18 +3,10 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-
-def _iso_utc_now() -> str:
-    """Return the current time as an ISO-8601 UTC string.
-
-    Returns:
-        The current UTC timestamp encoded with `datetime.isoformat()`.
-    """
-    return datetime.now(tz=timezone.utc).isoformat()
+from scripts.time_helpers import utc_now_iso_offset as _utc_now_iso_offset
 
 
 def load_state(state_path: Path) -> dict[str, Any]:
@@ -30,7 +22,7 @@ def load_state(state_path: Path) -> dict[str, Any]:
     if not state_path.exists():
         return {
             "version": 1,
-            "generated_at": _iso_utc_now(),
+            "generated_at": _utc_now_iso_offset(),
             "docs": {},
         }
 
@@ -54,7 +46,7 @@ def save_state(state_path: Path, state: dict[str, Any]) -> None:
         state_path: Destination JSON state path.
         state: Mutable state dictionary to stamp and write.
     """
-    state["generated_at"] = _iso_utc_now()
+    state["generated_at"] = _utc_now_iso_offset()
     state_path.parent.mkdir(parents=True, exist_ok=True)
     with state_path.open("w", encoding="utf-8") as handle:
         json.dump(state, handle, ensure_ascii=False, indent=2)

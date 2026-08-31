@@ -398,6 +398,8 @@ execution controls. Image, paper, and video extraction policy travels in an immu
 artifact-specific request instead of extending the shared settings or restoring long entrypoint
 parameter lists. Discovery/config handoff, state/config persistence, and runtime orchestration
 remain in `indexer_entrypoint_helpers.py`, `indexing_state.py`, and `indexing_runtime.py`.
+Indexer state timestamps reuse the repository time owner while retaining their persisted
+explicit `+00:00` offset.
 
 For the lower-level paper data-preparation pipeline, use the same package-owned command shape
 from the repository root:
