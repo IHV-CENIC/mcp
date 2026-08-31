@@ -25,10 +25,11 @@ The retrieval implementation is organized by direct ownership:
 - Chunk modules (`chunk_models.py`, `chunk_source.py`, `chunk_records.py`,
   `chunk_windowing.py`, `page_chunking.py`, and `artifact_chunking.py`) build normalized
   records for paper, code, image, and video indexers. `chunk_source.py` owns source
-  normalization, stable document/chunk identity, shared item preparation, titles, and UTC
-  mtimes; `chunk_records.py` owns the typed source-specific field contract and canonical batch
-  record envelope without a separate single-record builder. The former mixed `chunk_utils.py`
-  module is removed. `qdrant_payloads.py` owns only shared dataclass/mapping serialization and
+  normalization, stable document/chunk identity, shared item preparation, and titles;
+  `scripts.time_helpers` owns the byte-compatible UTC projection of filesystem mtimes.
+  `chunk_records.py` owns the typed source-specific field contract and canonical batch record
+  envelope without a separate single-record builder. The former mixed `chunk_utils.py` module
+  is removed. `qdrant_payloads.py` owns only shared dataclass/mapping serialization and
   defaults; `qdrant_payload_factories.py` adds direct paper hierarchy, code symbol, image, and
   video retrieval metadata.
 - Code-source modules (`code_metadata.py` and `python_symbol_extraction.py`) own file metadata
@@ -113,7 +114,8 @@ The former MCP/ngrok LaunchAgent owners have been removed.
 
 The ingestion and operational commands use package-owned `ihv.*` modules with the same explicit
 local package path. The MCP server itself uses the canonical `ihv.mcp_server` package module;
-container images provide the equivalent `/app/mcp/src` path themselves.
+container images provide the equivalent `/app/mcp/src` path themselves and stage the shared
+time owner beside it.
 
 The runtime dependency stays on supported FastMCP 3.4 releases: that line uses `joserfc` for
 JWT verification and no longer imports deprecated `authlib.jose`. FastMCP 4 remains capped

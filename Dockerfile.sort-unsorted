@@ -58,7 +58,7 @@ COPY map/ingestion/ /work/repo/map/ingestion/
 
 RUN test -f /work/repo/scripts/ihv_sorter/sort_unsorted_media_by_block.py \
     && test -f /work/repo/scripts/ihv_sorter/scan_discovery_policy.py \
-    && python -c "import GIS.scripts.ugcs_route_points; import GIS.scripts.xml_namespaces; import scripts.json_helpers; import scripts.numeric_values; import scripts.send_k8s_failure_alert; import scripts.text_values" \
+    && python -c "import GIS.scripts.ugcs_route_points; import GIS.scripts.xml_namespaces; import scripts.json_helpers; import scripts.numeric_values; import scripts.send_k8s_failure_alert; import scripts.text_values; import scripts.time_helpers" \
     && test -f /work/repo/ihv/subprocess_helpers.py \
     && test -f /work/repo/GIS/kmz/kml_tree_queries.py \
     && test -f /work/repo/GIS/kmz/kml_tree_mutations.py \

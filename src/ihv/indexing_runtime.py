@@ -6,7 +6,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
-from ihv.chunk_source import iso_utc_from_mtime
 from ihv.embedding_config import load_embedding_runtime_config
 from ihv.embeddings import create_text_embedder
 from ihv.indexing_results import IndexingPathResult, build_failed_result
@@ -18,6 +17,7 @@ from ihv.indexing_progress import (
 )
 from ihv.indexing_state import load_state, save_state
 from ihv import qdrant_transport
+from scripts.time_helpers import format_file_mtime_utc as _format_file_mtime_utc
 
 
 IndexingPathProcessor = Callable[
@@ -160,7 +160,7 @@ def run_indexing_loop(request: IndexingLoopRequest) -> dict[str, int]:
             break
 
         source_path = path.as_posix()
-        mtime_iso = iso_utc_from_mtime(path.stat().st_mtime)
+        mtime_iso = _format_file_mtime_utc(path.stat().st_mtime)
 
         if should_skip_indexing_path(
             request.context,

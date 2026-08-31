@@ -2,7 +2,7 @@
 
 Artifact chunkers prepare one :class:`ChunkDocumentContext` per source before delegating
 record construction to :mod:`ihv.chunk_records`. Indexing entrypoints also use this owner for
-stable source titles and UTC modification timestamps.
+stable source titles; repository time helpers own filesystem modification timestamps.
 """
 
 from __future__ import annotations
@@ -10,7 +10,6 @@ from __future__ import annotations
 import uuid
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, TypeVar
 
@@ -90,19 +89,6 @@ def prepare_source_chunk_items(
     return items_list, prepare_chunk_document(get_source_path(items_list[0]))
 
 
-def iso_utc_from_mtime(mtime_seconds: float) -> str:
-    """Convert a UNIX modification timestamp to an ISO-8601 UTC string.
-
-    Args:
-        mtime_seconds: UNIX timestamp in seconds.
-
-    Returns:
-        ISO-8601 UTC timestamp string.
-    """
-
-    return datetime.fromtimestamp(mtime_seconds, tz=timezone.utc).isoformat()
-
-
 def title_from_source_path(source_path: str) -> str:
     """Derive a display title from a source path basename.
 
@@ -148,7 +134,6 @@ def _doc_id_for_source_path(source_path: str) -> str:
 __all__ = [
     "ChunkDocumentContext",
     "chunk_id_for_document",
-    "iso_utc_from_mtime",
     "prepare_chunk_document",
     "prepare_source_chunk_items",
     "title_from_source_path",

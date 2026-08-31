@@ -96,6 +96,9 @@ mkdir -p "${tmpdir}/context/$(dirname "${DOCKERFILE}")"
 cp "${root}/${DOCKERFILE}" "${tmpdir}/context/${DOCKERFILE}"
 cp -R "${root}/mcp/src" "${tmpdir}/context/mcp/src"
 cp -R "${root}/mcp/scripts" "${tmpdir}/context/mcp/scripts"
+mkdir -p "${tmpdir}/context/scripts"
+cp "${root}/scripts/__init__.py" "${tmpdir}/context/scripts/__init__.py"
+cp "${root}/scripts/time_helpers.py" "${tmpdir}/context/scripts/time_helpers.py"
 if [[ "${DOCKERFILE}" == "scripts/k8s/Dockerfile.image-archive-publisher" ]]; then
 	mkdir -p "${tmpdir}/context/scripts/k8s"
 	cp "${root}/scripts/k8s/publish_image_archive.sh" \
@@ -108,14 +111,12 @@ if [[ "${DOCKERFILE}" == "mcp/Dockerfile.sort-unsorted" ]]; then
 	source "${root}/scripts/failure_logging_asset_paths.sh"
 	mkdir -p \
 		"${tmpdir}/context/GIS" \
-		"${tmpdir}/context/map" \
-		"${tmpdir}/context/scripts"
+		"${tmpdir}/context/map"
 	cp -R "${root}/GIS/kmz" "${tmpdir}/context/GIS/kmz"
 	cp -R "${root}/GIS/scripts" "${tmpdir}/context/GIS/scripts"
 	cp "${root}/map/__init__.py" "${tmpdir}/context/map/__init__.py"
 	cp "${root}/map/postgres_json.py" "${tmpdir}/context/map/postgres_json.py"
 	cp -R "${root}/map/ingestion" "${tmpdir}/context/map/ingestion"
-	cp "${root}/scripts/__init__.py" "${tmpdir}/context/scripts/__init__.py"
 	cp "${root}/scripts/install_aws_cli.sh" "${tmpdir}/context/scripts/install_aws_cli.sh"
 	cp "${root}/scripts/install_exiftool.sh" "${tmpdir}/context/scripts/install_exiftool.sh"
 	cp "${root}/scripts/install_rclone.sh" "${tmpdir}/context/scripts/install_rclone.sh"
