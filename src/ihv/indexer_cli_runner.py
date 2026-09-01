@@ -7,10 +7,10 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from ihv.indexer_cli_arguments import positive_int_or_none
 from ihv.indexer_cli_parser import IndexerCommandParserSpec
 from ihv.indexer_cli_summary import print_index_summary
 from ihv.indexer_entrypoint_helpers import IndexerRunSettings
+from scripts.numeric_values import positive_int_or_none as _positive_int_or_none
 
 
 @dataclass(frozen=True)
@@ -59,7 +59,7 @@ def build_indexer_run_settings(
         collection=args.collection,
         embedding_model=args.embedding_model,
         extensions=getattr(args, "extensions", None),
-        max_files=positive_int_or_none(args.max_files),
+        max_files=_positive_int_or_none(args.max_files),
         force_reindex=bool(getattr(args, parser_spec.force_dest)),
         recreate_collection=bool(args.recreate_collection),
     )

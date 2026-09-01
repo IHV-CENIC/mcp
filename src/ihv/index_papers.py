@@ -14,7 +14,6 @@ from pathlib import Path
 from ihv.indexer_cli_arguments import (
     add_chunking_args,
     add_parent_chunking_args,
-    positive_int_or_none,
 )
 from ihv.indexer_cli_parser import (
     IndexerCommandParserSpec,
@@ -26,6 +25,7 @@ from ihv.indexer_cli_runner import (
     run_indexer_cli,
 )
 from ihv.paper_indexer import PaperIndexRequest, index_papers
+from scripts.numeric_values import positive_int_or_none as _positive_int_or_none
 
 
 _PARSER_SPEC = IndexerCommandParserSpec(
@@ -71,7 +71,7 @@ def _run_indexer(args: argparse.Namespace) -> dict[str, object]:
             run=build_indexer_run_settings(args, _PARSER_SPEC),
             target_tokens=args.target_tokens,
             overlap_tokens=args.overlap_tokens,
-            parent_target_tokens=positive_int_or_none(args.parent_target_tokens),
+            parent_target_tokens=_positive_int_or_none(args.parent_target_tokens),
             parent_overlap_tokens=args.parent_overlap_tokens,
         )
     )

@@ -182,13 +182,6 @@ def add_toggle_arg_pair(
     )
 
 
-def positive_int_or_none(value: int | None) -> int | None:
-    """Return positive integers unchanged and collapse non-positive values to None."""
-    if value is None or value <= 0:
-        return None
-    return value
-
-
 __all__ = [
     "add_chunking_args",
     "add_collection_arg",
@@ -202,5 +195,4 @@ __all__ = [
     "add_recreate_collection_arg",
     "add_state_path_arg",
     "add_toggle_arg_pair",
-    "positive_int_or_none",
 ]
