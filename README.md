@@ -40,10 +40,12 @@ The retrieval implementation is organized by direct ownership:
   `qdrant_embedded_upsert.py`, `indexing_state.py`, `indexing_runtime.py`, `indexer_cli_*.py`,
   `file_discovery.py`, and `subprocess_helpers.py`) own environment-backed embedding settings,
   FastEmbed execution/cache recovery, collection transport, embedded-batch upserts, state, CLI,
-  and per-path processing. Image and video indexers consume `image_text.py` directly for
-  optional Tesseract/BLIP extraction, while `image_metadata.py` owns Pillow availability and
-  normalized source dimensions. The former mixed `qdrant_helpers.py` and `image_extract.py`
-  modules are removed; the latter's unconsumed base64 encoder is also retired.
+  and per-path processing. Raw environment values are parsed by the repository
+  `scripts.environment` owner staged in every MCP image; there is no MCP-local parser facade.
+  Image and video indexers consume `image_text.py` directly for optional Tesseract/BLIP
+  extraction, while `image_metadata.py` owns Pillow availability and normalized source
+  dimensions. The former mixed `qdrant_helpers.py` and `image_extract.py` modules are removed;
+  the latter's unconsumed base64 encoder is also retired.
 - Retrieval modules (`retrieval_config.py`, `retrieval_payloads.py`, `retrieval_filters.py`,
   `retrieval_candidates.py`, `retrieval_ranking.py`, `retrieval_bm25.py`,
   `retrieval_search.py`, and `retrieval_fetch.py`) own shared settings, normalized payload

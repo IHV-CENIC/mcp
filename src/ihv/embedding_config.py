@@ -6,7 +6,11 @@ from dataclasses import dataclass
 import os
 from typing import TypedDict, cast
 
-from ihv.env_helpers import parse_bool, parse_csv_ints, parse_positive_int
+from scripts.environment import (
+    parse_bool as _parse_bool,
+    parse_csv_ints as _parse_csv_ints,
+    parse_positive_int as _parse_positive_int,
+)
 
 
 class _TextEmbeddingKwargs(TypedDict):
@@ -65,11 +69,11 @@ def load_embedding_runtime_config(*, default_batch_size: int = 64) -> EmbeddingR
         Runtime configuration reflecting the current environment.
     """
     return EmbeddingRuntimeConfig(
-        threads=parse_positive_int(os.environ.get("EMBEDDING_THREADS")),
-        cuda=parse_bool(os.environ.get("EMBEDDING_CUDA"), default=False),
-        device_ids=parse_csv_ints(os.environ.get("EMBEDDING_DEVICE_IDS")),
+        threads=_parse_positive_int(os.environ.get("EMBEDDING_THREADS")),
+        cuda=_parse_bool(os.environ.get("EMBEDDING_CUDA"), default=False),
+        device_ids=_parse_csv_ints(os.environ.get("EMBEDDING_DEVICE_IDS")),
         batch_size=(
-            parse_positive_int(os.environ.get("EMBEDDING_BATCH_SIZE")) or default_batch_size
+            _parse_positive_int(os.environ.get("EMBEDDING_BATCH_SIZE")) or default_batch_size
         ),
     )
 

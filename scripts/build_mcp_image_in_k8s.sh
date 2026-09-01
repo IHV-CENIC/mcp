@@ -98,6 +98,7 @@ cp -R "${root}/mcp/src" "${tmpdir}/context/mcp/src"
 cp -R "${root}/mcp/scripts" "${tmpdir}/context/mcp/scripts"
 mkdir -p "${tmpdir}/context/scripts"
 cp "${root}/scripts/__init__.py" "${tmpdir}/context/scripts/__init__.py"
+cp "${root}/scripts/environment.py" "${tmpdir}/context/scripts/environment.py"
 cp "${root}/scripts/numeric_values.py" "${tmpdir}/context/scripts/numeric_values.py"
 cp "${root}/scripts/time_helpers.py" "${tmpdir}/context/scripts/time_helpers.py"
 if [[ "${DOCKERFILE}" == "scripts/k8s/Dockerfile.image-archive-publisher" ]]; then

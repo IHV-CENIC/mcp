@@ -6,8 +6,13 @@ from dataclasses import dataclass
 import ipaddress
 import os
 
-from ihv.env_helpers import parse_bool, parse_csv, parse_float, parse_int
 from ihv.retrieval_config import RetrievalConfig
+from scripts.environment import (
+    parse_bool as _parse_bool,
+    parse_csv as _parse_csv,
+    parse_float as _parse_float,
+    parse_int as _parse_int,
+)
 
 AllowedNetwork = ipaddress.IPv4Network | ipaddress.IPv6Network
 
@@ -76,7 +81,7 @@ def load_access_config() -> MCPAccessConfig:
         api_key_header=os.environ.get("MCP_API_KEY_HEADER", "x-api-key"),
         allowed_networks=tuple(
             ipaddress.ip_network(cidr, strict=False)
-            for cidr in parse_csv(os.environ.get("MCP_ALLOWED_CIDRS"))
+            for cidr in _parse_csv(os.environ.get("MCP_ALLOWED_CIDRS"))
         ),
     )
 
@@ -89,7 +94,7 @@ def load_transport_config() -> MCPTransportConfig:
     """
     return MCPTransportConfig(
         host=os.environ.get("MCP_HOST", "0.0.0.0"),
-        port=parse_int(os.environ.get("MCP_PORT"), default=9291),
+        port=_parse_int(os.environ.get("MCP_PORT"), default=9291),
         sse_path=os.environ.get("MCP_SSE_PATH", "/sse/"),
     )
 
@@ -103,27 +108,27 @@ def load_retrieval_config() -> RetrievalConfig:
     """
     return RetrievalConfig(
         collection=os.environ.get("QDRANT_COLLECTION", "ihv_chunks"),
-        hybrid_enabled=parse_bool(os.environ.get("HYBRID_RETRIEVAL"), default=True),
-        bm25_refresh_seconds=parse_int(
+        hybrid_enabled=_parse_bool(os.environ.get("HYBRID_RETRIEVAL"), default=True),
+        bm25_refresh_seconds=_parse_int(
             os.environ.get("HYBRID_BM25_REFRESH_SECONDS"),
             default=300,
         ),
-        keyword_weight=parse_float(
+        keyword_weight=_parse_float(
             os.environ.get("HYBRID_KEYWORD_WEIGHT"),
             default=0.35,
         ),
-        rerank_enabled=parse_bool(os.environ.get("RERANKING"), default=False),
-        rerank_top_n_default=parse_int(os.environ.get("RERANK_TOP_N"), default=24),
-        rerank_text_chars=parse_int(os.environ.get("RERANK_TEXT_CHARS"), default=2000),
-        hierarchical_enabled=parse_bool(
+        rerank_enabled=_parse_bool(os.environ.get("RERANKING"), default=False),
+        rerank_top_n_default=_parse_int(os.environ.get("RERANK_TOP_N"), default=24),
+        rerank_text_chars=_parse_int(os.environ.get("RERANK_TEXT_CHARS"), default=2000),
+        hierarchical_enabled=_parse_bool(
             os.environ.get("HIERARCHICAL_CONTEXT"),
             default=True,
         ),
-        hierarchical_use_child_filter=parse_bool(
+        hierarchical_use_child_filter=_parse_bool(
             os.environ.get("HIERARCHICAL_CHILD_FILTER"),
             default=True,
         ),
-        allowed_path_prefixes=parse_csv(os.environ.get("MCP_ALLOWED_PATH_PREFIXES")),
+        allowed_path_prefixes=_parse_csv(os.environ.get("MCP_ALLOWED_PATH_PREFIXES")),
     )
 
 
@@ -136,7 +141,7 @@ def load_server_config() -> MCPServerConfig:
     """
     return MCPServerConfig(
         qdrant_url=os.environ.get("QDRANT_URL", "http://localhost:6333"),
-        qdrant_timeout_seconds=parse_int(
+        qdrant_timeout_seconds=_parse_int(
             os.environ.get("QDRANT_TIMEOUT_SECONDS"),
             default=30,
             allow_float=True,
@@ -146,7 +151,7 @@ def load_server_config() -> MCPServerConfig:
             "BAAI/bge-base-en-v1.5",
         ),
         retrieval_config=load_retrieval_config(),
-        search_top_k_default=parse_int(os.environ.get("SEARCH_TOP_K"), default=8),
+        search_top_k_default=_parse_int(os.environ.get("SEARCH_TOP_K"), default=8),
         access=load_access_config(),
         transport=load_transport_config(),
     )

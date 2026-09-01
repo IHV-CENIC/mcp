@@ -13,7 +13,7 @@ from qdrant_client.http.models import (
     VectorParams,
 )
 
-from ihv.env_helpers import parse_int
+from scripts.environment import parse_int as _parse_int
 
 
 def build_qdrant_client(
@@ -35,7 +35,7 @@ def build_qdrant_client(
     resolved_timeout = timeout
     raw_timeout = os.environ.get("QDRANT_TIMEOUT_SECONDS")
     if resolved_timeout is None and raw_timeout is not None:
-        resolved_timeout = parse_int(raw_timeout, default=0, allow_float=True)
+        resolved_timeout = _parse_int(raw_timeout, default=0, allow_float=True)
     if resolved_timeout is None:
         return QdrantClient(url=qdrant_url, api_key=api_key)
     return QdrantClient(url=qdrant_url, api_key=api_key, timeout=int(resolved_timeout))
