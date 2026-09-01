@@ -46,7 +46,8 @@ def index_code_files(settings: IndexerRunSettings) -> dict[str, object]:
         """
         meta = extract_code_metadata(code_path, repo_root=settings.root_dir)
         if meta.language != "python":
-            return indexing_results.build_skipped_result(
+            return indexing_results.build_unprocessed_result(
+                status="skipped",
                 error=f"Unsupported language: {meta.language}",
             )
 

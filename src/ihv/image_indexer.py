@@ -99,7 +99,10 @@ def index_images(request: ImageIndexRequest) -> dict[str, object]:
 
         combined_text = "\n\n".join(text_parts).strip()
         if not combined_text:
-            return indexing_results.build_skipped_result(error="No text extracted")
+            return indexing_results.build_unprocessed_result(
+                status="skipped",
+                error="No text extracted",
+            )
 
         image_chunk = ImageTextChunk(
             source_path=source_path,

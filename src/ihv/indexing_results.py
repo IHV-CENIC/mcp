@@ -32,7 +32,17 @@ def build_processed_result(
     doc_id: str | None = None,
     extra_fields: dict[str, object] | None = None,
 ) -> IndexingPathResult:
-    """Convert indexed chunks into the standard processed-path result."""
+    """Convert indexed chunks into the standard processed-path result.
+
+    Args:
+        chunks: Indexed chunks persisted for the source path.
+        doc_id: Optional explicit document identifier. When omitted, the first chunk's
+            identifier is used when available.
+        extra_fields: Additional state fields to persist with the result.
+
+    Returns:
+        A processed result containing the resolved document identifier and chunk count.
+    """
 
     resolved_doc_id = doc_id
     if resolved_doc_id is None and chunks:
@@ -46,33 +56,27 @@ def build_processed_result(
     )
 
 
-def build_skipped_result(
+def build_unprocessed_result(
     *,
+    status: Literal["skipped", "failed"],
     error: str,
     doc_id: str | None = None,
     extra_fields: dict[str, object] | None = None,
 ) -> IndexingPathResult:
-    """Build the standard skipped-path result for extraction short-circuits."""
+    """Build a standard skipped or failed result without indexed chunks.
+
+    Args:
+        status: Final unprocessed disposition selected by the caller.
+        error: Failure or skip reason stored in incremental state.
+        doc_id: Optional document identifier associated with the source path.
+        extra_fields: Additional state fields to persist with the result.
+
+    Returns:
+        An unprocessed result with a zero chunk count and the supplied state fields.
+    """
 
     return IndexingPathResult(
-        status="skipped",
-        doc_id=doc_id,
-        chunks=0,
-        error=error,
-        extra_fields=extra_fields,
-    )
-
-
-def build_failed_result(
-    *,
-    error: str,
-    doc_id: str | None = None,
-    extra_fields: dict[str, object] | None = None,
-) -> IndexingPathResult:
-    """Build the standard failed-path result for unrecoverable per-file errors."""
-
-    return IndexingPathResult(
-        status="failed",
+        status=status,
         doc_id=doc_id,
         chunks=0,
         error=error,
@@ -82,7 +86,6 @@ def build_failed_result(
 
 __all__ = [
     "IndexingPathResult",
-    "build_failed_result",
     "build_processed_result",
-    "build_skipped_result",
+    "build_unprocessed_result",
 ]

@@ -129,12 +129,14 @@ def index_papers(request: PaperIndexRequest) -> dict[str, object]:
             with pdf_path.open("rb") as handle:
                 header = handle.read(5)
         except Exception as exc:
-            return indexing_results.build_failed_result(
+            return indexing_results.build_unprocessed_result(
+                status="failed",
                 error=f"Unreadable file: {type(exc).__name__}: {exc}",
             )
 
         if not header.startswith(b"%PDF-"):
-            return indexing_results.build_failed_result(
+            return indexing_results.build_unprocessed_result(
+                status="failed",
                 error="Invalid PDF header (missing %PDF-)",
             )
         meta = extract_pdf_metadata(pdf_path)

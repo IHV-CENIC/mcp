@@ -8,7 +8,7 @@ from typing import Any, Callable, Iterable
 
 from ihv.embedding_config import load_embedding_runtime_config
 from ihv.embeddings import create_text_embedder
-from ihv.indexing_results import IndexingPathResult, build_failed_result
+from ihv.indexing_results import IndexingPathResult, build_unprocessed_result
 from ihv.indexing_progress import (
     IndexingRunContext,
     increment_indexing_count,
@@ -174,7 +174,8 @@ def run_indexing_loop(request: IndexingLoopRequest) -> dict[str, int]:
         try:
             result = request.process_path(path, source_path, mtime_iso)
         except Exception as exc:
-            result = build_failed_result(
+            result = build_unprocessed_result(
+                status="failed",
                 error=f"{type(exc).__name__}: {exc}",
             )
 

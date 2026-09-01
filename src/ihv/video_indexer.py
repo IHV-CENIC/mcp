@@ -144,8 +144,8 @@ def index_videos(request: VideoIndexRequest) -> dict[str, object]:
             )
 
         if not segments:
-            return indexing_results.build_skipped_result(
-                error="No transcript or keyframe text extracted"
+            return indexing_results.build_unprocessed_result(
+                status="skipped", error="No transcript or keyframe text extracted"
             )
 
         chunks = chunk_video_segments(
