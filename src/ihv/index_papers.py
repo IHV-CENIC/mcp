@@ -8,7 +8,7 @@ entrypoint.
 from __future__ import annotations
 
 import argparse
-from collections.abc import Sequence
+from functools import partial
 from pathlib import Path
 
 from ihv.indexer_cli_arguments import (
@@ -20,9 +20,8 @@ from ihv.indexer_cli_parser import (
     build_indexer_command_parser,
 )
 from ihv.indexer_cli_runner import (
-    IndexerCliRunSpec,
     build_indexer_run_settings,
-    run_indexer_cli,
+    run_indexer_cli_main as _run_indexer_cli_main,
 )
 from ihv.paper_indexer import PaperIndexRequest, index_papers
 from scripts.numeric_values import positive_int_or_none as _positive_int_or_none
@@ -77,25 +76,13 @@ def _run_indexer(args: argparse.Namespace) -> dict[str, object]:
     )
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    """Run the paper-indexing CLI and return its process exit code.
-
-    Args:
-        argv: Optional command-line arguments excluding the executable name.
-
-    Returns:
-        A process-style status code after indexing or parser handling completes.
-    """
-
-    return run_indexer_cli(
-        IndexerCliRunSpec(
-            parser=_build_parser(),
-            run_indexer=_run_indexer,
-            summary_style="single-line",
-            summary_label="Indexed PDFs",
-        ),
-        argv=argv,
-    )
+main = partial(
+    _run_indexer_cli_main,
+    parser_factory=_build_parser,
+    run_indexer=_run_indexer,
+    summary_style="single-line",
+    summary_label="Indexed PDFs",
+)
 
 
 if __name__ == "__main__":

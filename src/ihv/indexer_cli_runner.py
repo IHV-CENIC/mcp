@@ -102,8 +102,48 @@ def run_indexer_cli(
     return 0
 
 
+def run_indexer_cli_main(
+    argv: Sequence[str] | None = None,
+    *,
+    parser_factory: Callable[[], argparse.ArgumentParser],
+    run_indexer: Callable[[argparse.Namespace], Mapping[str, Any]],
+    summary_style: str = "multiline",
+    summary_label: str = "Indexing complete",
+    include_failed: bool = True,
+) -> int:
+    """Build and run one package-owned indexer command.
+
+    This adapter keeps parser construction lazy so repeated in-process command calls retain the
+    former fresh-parser behavior while entrypoint modules can bind their local parser and typed
+    request mapper without repeating the same ``main`` wrapper.
+
+    Args:
+        argv: Optional argument vector to parse instead of process-level ``sys.argv``.
+        parser_factory: Callback that returns a fresh artifact-specific parser.
+        run_indexer: Callback that maps parsed arguments to an indexing result.
+        summary_style: Summary output style passed to ``print_index_summary``.
+        summary_label: Summary label passed to ``print_index_summary``.
+        include_failed: Whether the summary should include the failed count.
+
+    Returns:
+        ``0`` after successful parser construction and shared CLI dispatch.
+    """
+
+    return run_indexer_cli(
+        IndexerCliRunSpec(
+            parser=parser_factory(),
+            run_indexer=run_indexer,
+            summary_style=summary_style,
+            summary_label=summary_label,
+            include_failed=include_failed,
+        ),
+        argv=argv,
+    )
+
+
 __all__ = [
     "IndexerCliRunSpec",
     "build_indexer_run_settings",
     "run_indexer_cli",
+    "run_indexer_cli_main",
 ]

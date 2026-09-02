@@ -8,7 +8,7 @@ entrypoint.
 from __future__ import annotations
 
 import argparse
-from collections.abc import Sequence
+from functools import partial
 from pathlib import Path
 
 from ihv.code_indexer import index_code_files
@@ -17,9 +17,8 @@ from ihv.indexer_cli_parser import (
     build_indexer_command_parser,
 )
 from ihv.indexer_cli_runner import (
-    IndexerCliRunSpec,
     build_indexer_run_settings,
-    run_indexer_cli,
+    run_indexer_cli_main as _run_indexer_cli_main,
 )
 
 
@@ -62,23 +61,11 @@ def _run_indexer(args: argparse.Namespace) -> dict[str, object]:
     return index_code_files(build_indexer_run_settings(args, _PARSER_SPEC))
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    """Run the code-indexing CLI and return its process exit code.
-
-    Args:
-        argv: Optional command-line arguments excluding the executable name.
-
-    Returns:
-        A process-style status code after indexing or parser handling completes.
-    """
-
-    return run_indexer_cli(
-        IndexerCliRunSpec(
-            parser=_build_parser(),
-            run_indexer=_run_indexer,
-        ),
-        argv=argv,
-    )
+main = partial(
+    _run_indexer_cli_main,
+    parser_factory=_build_parser,
+    run_indexer=_run_indexer,
+)
 
 
 if __name__ == "__main__":
