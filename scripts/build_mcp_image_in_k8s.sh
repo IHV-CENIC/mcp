@@ -19,8 +19,8 @@ set -euo pipefail
 #   S3_SECRET_NAME           Secret used for S3 build-context upload
 #   S3_CONTEXT_BUCKET        Bucket for the temporary build-context tarball
 #   S3_CONTEXT_KEY_PREFIX    S3 key prefix for the uploaded build-context tarball
-#   REGISTRY_SECRET_NAME     Registry Secret for BuildKit push auth
-#   BUILDKIT_IMAGE           Rootless BuildKit image
+#   REGISTRY_SECRET_NAME     Registry Secret for image publication auth
+#   KANIKO_IMAGE             Kaniko executor image
 #   IMAGE_ARCHIVE_PUBLISHER_IMAGE  Canonical image-archive publisher image
 #   SKIP_CONTEXT_UPLOAD      Set to 1 to reuse an existing S3 context object
 #   WAIT_FOR_COMPLETION      Set to 0 to submit the build and return immediately
@@ -44,7 +44,7 @@ source "${root}/scripts/k8s_image_build_common.sh"
 : "${S3_CONTEXT_BUCKET:=ihv-cenic}"
 : "${S3_CONTEXT_KEY_PREFIX:=buildctx}"
 : "${REGISTRY_SECRET_NAME:=gitlab-registry-push}"
-: "${BUILDKIT_IMAGE:=moby/buildkit:v0.32.2-rootless}"
+: "${KANIKO_IMAGE:=gcr.io/kaniko-project/executor:v1.24.0-slim}"
 : "${IMAGE_ARCHIVE_PUBLISHER_IMAGE:=$(image_archive_publisher_default_image)}"
 : "${SKIP_CONTEXT_UPLOAD:=0}"
 : "${WAIT_FOR_COMPLETION:=1}"
@@ -65,8 +65,8 @@ k8s_image_require_cmd tar
 	echo "Missing mcp directory" >&2
 	exit 2
 }
-[[ -f "${root}/mcp/k8s/build-mcp-image.buildkit.job.yaml" ]] || {
-	echo "Missing BuildKit Job template" >&2
+[[ -f "${root}/mcp/k8s/build-mcp-image.kaniko.job.yaml" ]] || {
+	echo "Missing Kaniko Job template" >&2
 	exit 2
 }
 [[ -f "${root}/splat/scripts/upload_buildctx_from_archive.sh" ]] || {
@@ -154,7 +154,7 @@ fi
 
 job_yaml="${tmpdir}/build-mcp-image.yaml"
 render_placeholder_template \
-	"${root}/mcp/k8s/build-mcp-image.buildkit.job.yaml" \
+	"${root}/mcp/k8s/build-mcp-image.kaniko.job.yaml" \
 	JOB_NAME "${job_name}" \
 	DESTINATION_IMAGE "${destination_image}" \
 	DOCKERFILE "${DOCKERFILE}" \
@@ -162,7 +162,7 @@ render_placeholder_template \
 	S3_SECRET_NAME "${S3_SECRET_NAME}" \
 	S3_CONTEXT_BUCKET "${S3_CONTEXT_BUCKET}" \
 	S3_CONTEXT_KEY "${s3_context_key}" \
-	BUILDKIT_IMAGE "${BUILDKIT_IMAGE}" \
+	KANIKO_IMAGE "${KANIKO_IMAGE}" \
 	IMAGE_ARCHIVE_PUBLISHER_IMAGE "${IMAGE_ARCHIVE_PUBLISHER_IMAGE}" >"${job_yaml}"
 
 kubectl -n "${K8S_NAMESPACE}" apply -f "${job_yaml}"

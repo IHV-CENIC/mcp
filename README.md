@@ -83,10 +83,10 @@ Tool result payloads follow the OpenAI MCP shape and are returned as JSON-encode
 ## Build images
 
 Build and push MCP images only inside Kubernetes. The helper uploads a minimal MCP build
-context to S3 and submits the rootless BuildKit Job template in
-[k8s/build-mcp-image.buildkit.job.yaml](k8s/build-mcp-image.buildkit.job.yaml); the Job writes
-an image archive in the cluster and pushes it with retrying Skopeo copy. The default is the GPU
-image; select the CPU Dockerfile explicitly when needed:
+context to S3 and submits the Kaniko Job template in
+[k8s/build-mcp-image.kaniko.job.yaml](k8s/build-mcp-image.kaniko.job.yaml); the Job writes an
+image archive in the cluster and pushes it with the shared retrying Skopeo publisher. The
+default is the GPU image; select the CPU Dockerfile explicitly when needed:
 
 ```bash
 TAG=20260609-mcp-gpu-fix bash mcp/scripts/build_mcp_image_in_k8s.sh
@@ -331,7 +331,7 @@ The sorter image is built from [Dockerfile.sort-unsorted](Dockerfile.sort-unsort
 checksum-verifying installs for current ExifTool, rclone, and AWS CLI v2; the ExifTool and
 rclone logic lives in reusable repo-level installers. It also includes the sorter, shared
 `ihv`, GIS, and map-ingestion packages needed at runtime. Build it through the in-cluster
-BuildKit/Skopeo path so the image is `linux/amd64` and uses the same push Secret as the other
+Kaniko/Skopeo path so the image is `linux/amd64` and uses the same push Secret as the other
 cluster images:
 
 ```bash
@@ -439,7 +439,9 @@ Secret to read `s3://ihv-cenic/IHV_UPLOAD/_reference/` directly into the shared 
 PVC. It does not use recursive `--fast-list`, so directory exclusions prune traversal instead
 of enumerating every object below an excluded tree. The GPU indexer then runs
 `ihv.index_papers` without `--force`; `/storage/data/reference_papers_state.json` on the
-`ihv-index-state` CephFS claim allows unchanged PDFs to be skipped on later nights.
+`ihv-index-state` CephFS claim allows unchanged PDFs to be skipped on later nights. The
+required node affinity excludes `hcc-chase-shor-c4705.unl.edu`, whose failing GPU and NVLink
+conditions caused Kubernetes admission to reject both pod attempts on September 3, 2026.
 
 The `ihv-reference-ingest-config` ConfigMap owns ordered rclone filter rules. Exclusion rules
 must appear before the PDF include rules. The default policy excludes Finder metadata and

@@ -23,6 +23,26 @@ from pypdf import PdfReader  # pyright: ignore[reportMissingImports]
 LOGGER = logging.getLogger(__name__)
 
 
+def _replace_invalid_unicode_surrogates(text: str) -> str:
+    """Replace code points that cannot be encoded as valid UTF-8.
+
+    Malformed PDF character maps can make pypdf emit lone UTF-16 surrogate code points.
+    Rust-backed tokenizers reject those otherwise string-typed inputs, so normalize them at
+    the extraction boundary while preserving the surrounding page text.
+
+    Args:
+        text: Extracted PDF page text.
+
+    Returns:
+        Text with each surrogate replaced by the Unicode replacement character.
+    """
+
+    return "".join(
+        "\N{REPLACEMENT CHARACTER}" if 0xD800 <= ord(character) <= 0xDFFF else character
+        for character in text
+    )
+
+
 @dataclass(frozen=True)
 class PdfPageText:
     """A single extracted page of text.
@@ -140,7 +160,7 @@ def extract_pdf_pages(pdf_path: str | Path) -> list[PdfPageText]:
     pages: list[PdfPageText] = []
     for i, page in enumerate(reader.pages, start=1):
         try:
-            text = page.extract_text() or ""
+            text = _replace_invalid_unicode_surrogates(page.extract_text() or "")
         except Exception as exc:
             LOGGER.warning(
                 "Could not extract PDF page %s from %s: %s: %s",
