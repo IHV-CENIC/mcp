@@ -11,6 +11,7 @@ import argparse
 import json
 from collections import defaultdict
 from pathlib import Path
+from typing import Any
 
 from ihv.chunk_models import PageRecord
 from ihv.chunk_source import title_from_source_path
@@ -25,6 +26,30 @@ def main() -> int:
     Reads JSONL page records from :mod:`ihv.extract_papers`, groups by source PDF, and writes
     JSONL chunk records suitable for embedding and upsert.
     """
+
+    args = _parse_args()
+    out_path = Path(args.out)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    grouped = _pages_by_source(Path(args.pages))
+    count_chunks = 0
+    with out_path.open("w", encoding="utf-8") as out:
+        for source_path, pages in sorted(grouped.items(), key=lambda item: item[0]):
+            for chunk in _document_chunks(
+                source_path,
+                pages,
+                target_tokens=args.target_tokens,
+                overlap_tokens=args.overlap_tokens,
+            ):
+                out.write(json.dumps(chunk.__dict__, ensure_ascii=False) + "\n")
+                count_chunks += 1
+
+    print(f"Wrote {count_chunks} chunks from {len(grouped)} docs -> {out_path}")
+    return 0
+
+
+def _parse_args() -> argparse.Namespace:
+    """Parse the input and output paths and the chunking window."""
 
     parser = argparse.ArgumentParser(
         description=("Chunk extracted PDF pages into overlapping text chunks.")
@@ -41,12 +66,21 @@ def main() -> int:
     )
     parser.add_argument("--target-tokens", type=int, default=900)
     parser.add_argument("--overlap-tokens", type=int, default=150)
+    return parser.parse_args()
 
-    args = parser.parse_args()
 
-    pages_path = Path(args.pages)
-    out_path = Path(args.out)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
+def _pages_by_source(pages_path: Path) -> dict[str, list[PageRecord]]:
+    """Group the extracted page records by the document each came from.
+
+    Chunks overlap across page boundaries, so a document has to be chunked whole
+    rather than page by page.
+
+    Args:
+        pages_path: JSONL page records produced by the extractor.
+
+    Returns:
+        The page records for each source document, keyed by its path.
+    """
 
     grouped: dict[str, list[PageRecord]] = defaultdict(list)
     for record in iter_jsonl_records(pages_path):
@@ -61,48 +95,50 @@ def main() -> int:
                 language=record.get("language"),
             )
         )
+    return grouped
 
-    count_chunks = 0
-    count_docs = 0
 
-    with out_path.open("w", encoding="utf-8") as out:
-        sorted_items = sorted(grouped.items(), key=lambda item: item[0])
-        for source_path, pages in sorted_items:
-            count_docs += 1
-            pages_sorted = sorted(pages, key=lambda p: p.page_number)
+def _document_chunks(
+    source_path: str,
+    pages: list[PageRecord],
+    *,
+    target_tokens: int,
+    overlap_tokens: int,
+) -> list[Any]:
+    """Chunk one document's pages, carrying its metadata onto every chunk.
 
-            try:
-                mtime = Path(source_path).stat().st_mtime
-            except FileNotFoundError:
-                mtime = 0.0
+    The pages are sorted before chunking, because the overlap window spans page
+    boundaries and out-of-order pages would splice unrelated text. The first page
+    supplies the document metadata, and a document with no recorded title falls back
+    to one derived from its path. A source file that is gone reports no modification
+    time rather than failing the run.
 
-            first_title = pages_sorted[0].title
-            if first_title:
-                doc_title = first_title
-            else:
-                doc_title = title_from_source_path(source_path)
-            doc_authors = pages_sorted[0].authors
-            doc_year = pages_sorted[0].year
-            doc_language = pages_sorted[0].language
+    Args:
+        source_path: Path the pages were extracted from.
+        pages: That document's page records, in any order.
+        target_tokens: Chunk size the chunker aims for.
+        overlap_tokens: Overlap the chunker keeps between chunks.
 
-            chunks = chunk_pages(
-                pages_sorted,
-                target_tokens=args.target_tokens,
-                overlap_tokens=args.overlap_tokens,
-                title=doc_title,
-                authors=doc_authors,
-                year=doc_year,
-                language=doc_language,
-                last_modified=_format_file_mtime_utc(mtime),
-            )
+    Returns:
+        The document's chunks, in reading order.
+    """
 
-            for chunk in chunks:
-                line = json.dumps(chunk.__dict__, ensure_ascii=False)
-                out.write(line + "\n")
-                count_chunks += 1
-
-    print(f"Wrote {count_chunks} chunks from {count_docs} docs -> {out_path}")
-    return 0
+    pages_sorted = sorted(pages, key=lambda page: page.page_number)
+    try:
+        mtime = Path(source_path).stat().st_mtime
+    except FileNotFoundError:
+        mtime = 0.0
+    first_page = pages_sorted[0]
+    return chunk_pages(
+        pages_sorted,
+        target_tokens=target_tokens,
+        overlap_tokens=overlap_tokens,
+        title=first_page.title or title_from_source_path(source_path),
+        authors=first_page.authors,
+        year=first_page.year,
+        language=first_page.language,
+        last_modified=_format_file_mtime_utc(mtime),
+    )
 
 
 if __name__ == "__main__":
