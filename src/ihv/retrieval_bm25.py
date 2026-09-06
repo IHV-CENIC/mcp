@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 
@@ -57,36 +58,63 @@ def refresh_bm25_index(
         completed successfully.
     """
 
-    docs: list[BM25Doc] = []
     try:
-        offset: Any = None
-        scroll_filter = build_child_chunk_filter(
-            hierarchical_enabled=hierarchical_enabled,
-            hierarchical_use_child_filter=hierarchical_use_child_filter,
-        )
-        while True:
-            points, next_offset = qdrant.scroll(
-                collection_name=collection,
-                limit=256,
-                with_payload=["text", "title", "source_path"],
-                with_vectors=False,
-                scroll_filter=scroll_filter,
-                offset=offset,
+        docs = list(
+            _scrolled_docs(
+                qdrant,
+                collection=collection,
+                scroll_filter=build_child_chunk_filter(
+                    hierarchical_enabled=hierarchical_enabled,
+                    hierarchical_use_child_filter=hierarchical_use_child_filter,
+                ),
             )
-            for point in points:
-                doc = _build_bm25_doc_from_payload(
-                    point_id=point.id,
-                    payload=point.payload or {},
-                )
-                if doc is not None:
-                    docs.append(doc)
-            if next_offset is None:
-                break
-            offset = next_offset
+        )
     except Exception:
         return BM25RefreshResult(index=fallback, refreshed=False)
 
     return BM25RefreshResult(index=BM25Index(docs), refreshed=True)
+
+
+def _scrolled_docs(
+    qdrant: Any,
+    *,
+    collection: str,
+    scroll_filter: Any,
+) -> Iterator[BM25Doc]:
+    """Yield every stored chunk the collection holds, one scroll page at a time.
+
+    Only the three payload fields BM25 needs are requested, and vectors are excluded,
+    so a full refresh does not transfer the embeddings it will never use.
+
+    Args:
+        qdrant: Qdrant client used to scroll stored chunk payloads.
+        collection: Qdrant collection containing indexed chunks.
+        scroll_filter: Filter limiting which chunks the scroll returns.
+
+    Yields:
+        One document per stored chunk whose payload carries usable text.
+    """
+
+    offset: Any = None
+    while True:
+        points, next_offset = qdrant.scroll(
+            collection_name=collection,
+            limit=256,
+            with_payload=["text", "title", "source_path"],
+            with_vectors=False,
+            scroll_filter=scroll_filter,
+            offset=offset,
+        )
+        for point in points:
+            doc = _build_bm25_doc_from_payload(
+                point_id=point.id,
+                payload=point.payload or {},
+            )
+            if doc is not None:
+                yield doc
+        if next_offset is None:
+            return
+        offset = next_offset
 
 
 __all__ = ["BM25RefreshResult", "refresh_bm25_index"]

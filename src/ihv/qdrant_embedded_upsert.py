@@ -74,35 +74,7 @@ def upsert_embedded_chunks(request: QdrantEmbeddedUpsertRequest) -> QdrantUpsert
     for offset in range(0, len(request.chunks), request.batch_size):
         batch_chunks = request.chunks[offset : offset + request.batch_size]
         batch_vectors = request.embedder.embed([chunk.text for chunk in batch_chunks])
-
-        points: list[PointStruct] = []
-        for chunk, vector_nd in zip(batch_chunks, batch_vectors, strict=True):
-            vector = vector_nd.tolist()
-            if current_state.vector_size is None:
-                current_state.vector_size = len(vector)
-
-            if not current_state.collection_ready:
-                _transport_owner.ensure_collection(
-                    request.client,
-                    collection=request.collection,
-                    vector_size=current_state.vector_size,
-                )
-                if request.doc_id is not None:
-                    _transport_owner.delete_doc_points(
-                        request.client,
-                        collection=request.collection,
-                        doc_id=request.doc_id,
-                    )
-                current_state.collection_ready = True
-
-            points.append(
-                PointStruct(
-                    id=chunk.chunk_id,
-                    vector=vector,
-                    payload=request.build_payload(chunk),
-                )
-            )
-
+        points = _batch_points(request, current_state, batch_chunks, batch_vectors)
         if points:
             request.client.upsert(
                 collection_name=request.collection,
@@ -110,6 +82,75 @@ def upsert_embedded_chunks(request: QdrantEmbeddedUpsertRequest) -> QdrantUpsert
             )
 
     return current_state
+
+
+def _batch_points(
+    request: QdrantEmbeddedUpsertRequest,
+    state: QdrantUpsertState,
+    batch_chunks: Sequence[Any],
+    batch_vectors: Sequence[Any],
+) -> list[PointStruct]:
+    """Build one batch's points, preparing the collection on the first vector.
+
+    Args:
+        request: Typed Qdrant embedded-upsert configuration.
+        state: Upsert state, updated in place with the vector size and readiness.
+        batch_chunks: Chunks in this batch.
+        batch_vectors: Embedding vectors for those chunks, in the same order.
+
+    Returns:
+        The points to upsert for this batch.
+    """
+
+    points: list[PointStruct] = []
+    for chunk, vector_nd in zip(batch_chunks, batch_vectors, strict=True):
+        vector = vector_nd.tolist()
+        if state.vector_size is None:
+            state.vector_size = len(vector)
+        _prepare_collection(request, state, vector_size=state.vector_size)
+        points.append(
+            PointStruct(
+                id=chunk.chunk_id,
+                vector=vector,
+                payload=request.build_payload(chunk),
+            )
+        )
+    return points
+
+
+def _prepare_collection(
+    request: QdrantEmbeddedUpsertRequest,
+    state: QdrantUpsertState,
+    *,
+    vector_size: int,
+) -> None:
+    """Create the collection and clear the document's prior points, once per run.
+
+    The collection is created lazily rather than up front, because its vector size is
+    only known once the first batch has been embedded. Clearing the document's prior
+    points happens in the same step, so a re-index replaces that document instead of
+    adding a second copy of it.
+
+    Args:
+        request: Typed Qdrant embedded-upsert configuration.
+        state: Upsert state, updated in place once the collection is ready.
+        vector_size: Embedding width the collection must accept.
+    """
+
+    if state.collection_ready:
+        return
+    _transport_owner.ensure_collection(
+        request.client,
+        collection=request.collection,
+        vector_size=vector_size,
+    )
+    if request.doc_id is not None:
+        _transport_owner.delete_doc_points(
+            request.client,
+            collection=request.collection,
+            doc_id=request.doc_id,
+        )
+    state.collection_ready = True
 
 
 __all__ = [
