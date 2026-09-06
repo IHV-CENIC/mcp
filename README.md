@@ -28,10 +28,9 @@ The retrieval implementation is organized by direct ownership:
   normalization, stable document/chunk identity, shared item preparation, and titles;
   `scripts.time_helpers` owns the byte-compatible UTC projection of filesystem mtimes.
   `chunk_records.py` owns the typed source-specific field contract and canonical batch record
-  envelope without a separate single-record builder. The former mixed `chunk_utils.py` module
-  is removed. `qdrant_payloads.py` owns only shared dataclass/mapping serialization and
-  defaults; `qdrant_payload_factories.py` adds direct paper hierarchy, code symbol, image, and
-  video retrieval metadata.
+  envelope without a separate single-record builder. `qdrant_payloads.py` owns only shared
+  dataclass/mapping serialization and defaults; `qdrant_payload_factories.py` adds direct paper
+  hierarchy, code symbol, image, and video retrieval metadata.
 - Code-source modules (`code_metadata.py` and `python_symbol_extraction.py`) own file metadata
   and Python AST extraction directly. Symbol extraction emits the canonical
   `chunk_models.CodeSymbolRecord`; there is no aggregate extraction module or duplicate symbol
@@ -44,8 +43,7 @@ The retrieval implementation is organized by direct ownership:
   `scripts.environment` owner staged in every MCP image; there is no MCP-local parser facade.
   Image and video indexers consume `image_text.py` directly for optional Tesseract/BLIP
   extraction, while `image_metadata.py` owns Pillow availability and normalized source
-  dimensions. The former mixed `qdrant_helpers.py` and `image_extract.py` modules are removed;
-  the latter's unconsumed base64 encoder is also retired.
+  dimensions. No module exports a base64 encoder that nothing consumes.
 - Retrieval modules (`retrieval_config.py`, `retrieval_payloads.py`, `retrieval_filters.py`,
   `retrieval_candidates.py`, `retrieval_ranking.py`, `retrieval_bm25.py`,
   `retrieval_search.py`, and `retrieval_fetch.py`) own shared settings, normalized payload
@@ -185,11 +183,11 @@ a second Qdrant stack or stale MCP ingress in the wrong namespace.
 
 The manifest launches `python -m ihv.mcp_server` from the image's `mcp/src` package path, so if
 you publish to your own registry update its image reference before applying it. The maintained
-deployment uses the live GPU-capable artifact's immutable GitLab digest rather than the retired
-Docker Hub `latest` reference, so the running package version stays explicit. The always-on API
-does not request a GPU: a representative single-query CPU embedding takes about 0.18 seconds
-and keeps the public search path responsive. The nightly reference-ingestion CronJob retains
-its 4-CPU/10-GiB/GPU request because batch embedding is the resource-intensive path; those
+deployment uses the live GPU-capable artifact's immutable GitLab digest rather than a Docker
+Hub `latest` tag, so the running package version stays explicit. The always-on API does not
+request a GPU: a representative single-query CPU embedding takes about 0.18 seconds and keeps
+the public search path responsive. The nightly reference-ingestion CronJob retains its
+4-CPU/10-GiB/GPU request because batch embedding is the resource-intensive path; those
 resources exist only while the scheduled Job runs. The API excludes cross-site placement by
 requiring Pod affinity with Qdrant; two otherwise healthy remote nodes timed out Pod-to-Service
 retrieval traffic during the 2026-08-20 rollout. The batch indexer also maintains keyword
@@ -419,7 +417,7 @@ PYTHONPATH=mcp/src python -m ihv.upsert_points --points data/points.jsonl
 ```
 
 Each module owns one pipeline stage: PDF page extraction, page chunking, vector embedding, and
-Qdrant upsert. The former direct paths under `mcp/scripts/` are retired.
+Qdrant upsert. No direct path under `mcp/scripts/` performs this work.
 
 Video media extraction is split by concern: `video_extract.py` owns ffmpeg/ffprobe frame work
 and keyframe segments, while `video_transcription.py` owns audio extraction, Whisper
