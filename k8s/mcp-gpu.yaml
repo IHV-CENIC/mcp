@@ -87,6 +87,33 @@ spec:
             - name: gitlab-registry-push
           serviceAccountName: ihv-mcp-restart
           restartPolicy: Never
+          initContainers:
+            - name: install-runtime-scripts
+              image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-failure-runtime@sha256:ffd680b2076a7ced1caf9d807814178a358ff9c209c646f1a198ec6ff409b1cb
+              imagePullPolicy: IfNotPresent
+              command:
+                - /bin/sh
+                - -ec
+              args:
+                - cp -R /opt/ihv-runtime/scripts/. /runtime/
+              securityContext:
+                runAsUser: 0
+                runAsGroup: 0
+                runAsNonRoot: false
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  cpu: 50m
+                  memory: 64Mi
+              volumeMounts:
+                - name: scripts-volume
+                  mountPath: /runtime
           containers:
             - name: rollout-restart
               image: alpine/k8s:1.34.9
@@ -135,9 +162,7 @@ spec:
                   memory: "512Mi"
           volumes:
             - name: scripts-volume
-              configMap:
-                name: k8s-failure-logging-scripts
-                defaultMode: 493
+              emptyDir: {}
 ---
 apiVersion: apps/v1
 kind: Deployment
