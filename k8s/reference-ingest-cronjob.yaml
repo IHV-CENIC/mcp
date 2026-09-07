@@ -68,7 +68,7 @@ spec:
                   - matchExpressions:
                       - key: kubernetes.io/hostname
                         operator: NotIn
-                        values:
+                        values: # node-exclusions: reference-ingest
                           - hcc-chase-shor-c4705.unl.edu
           imagePullSecrets:
             - name: gitlab-registry-push
