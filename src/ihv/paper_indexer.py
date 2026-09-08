@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
 from ihv import indexing_results, indexing_runtime, indexing_upsert
@@ -153,29 +154,26 @@ def index_papers(request: PaperIndexRequest) -> dict[str, object]:
             )
             for page in extract_pdf_pages(pdf_path)
         ]
-        child_chunks = chunk_pages(
+        chunk_document = partial(
+            chunk_pages,
             pages,
-            target_tokens=request.target_tokens,
-            overlap_tokens=request.overlap_tokens,
             title=meta.title or title_from_source_path(source_path),
             authors=meta.authors,
             year=meta.year,
             language=meta.language,
             last_modified=mtime_iso,
+        )
+        child_chunks = chunk_document(
+            target_tokens=request.target_tokens,
+            overlap_tokens=request.overlap_tokens,
             chunk_id_kind="child",
         )
 
         parent_chunks: list[ChunkRecord] = []
         if parent_enabled:
-            parent_chunks = chunk_pages(
-                pages,
+            parent_chunks = chunk_document(
                 target_tokens=int(request.parent_target_tokens or 0),
                 overlap_tokens=int(request.parent_overlap_tokens or 0),
-                title=meta.title or title_from_source_path(source_path),
-                authors=meta.authors,
-                year=meta.year,
-                language=meta.language,
-                last_modified=mtime_iso,
                 chunk_id_kind="parent",
             )
 
