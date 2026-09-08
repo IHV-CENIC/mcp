@@ -6,7 +6,7 @@ hybrid retrieval (dense vectors + keyword search) in the MCP server.
 Design goals:
 - Keep indexing and scoring in-memory and fast for small/medium corpora.
 - Avoid external search services for simple keyword fallback.
-- Provide a minimal normalization helper for score fusion.
+- Leave score normalization and fusion to the retrieval ranking module.
 """
 
 from __future__ import annotations
@@ -83,16 +83,14 @@ class BM25Index:
 
         # postings[token] -> list of (doc_idx, tf)
         postings: dict[str, list[tuple[int, int]]] = {}
-        df: Counter[str] = Counter()
 
         for doc_idx, toks in enumerate(tokenized):
             counts = Counter(toks)
-            df.update(counts.keys())
             for token, tf in counts.items():
                 postings.setdefault(token, []).append((doc_idx, tf))
 
         self._postings = postings
-        self._idf = _compute_idf(df, n_docs=len(docs))
+        self._idf = _compute_idf(postings, n_docs=len(docs))
 
     @property
     def docs(self) -> list[BM25Doc]:
@@ -138,11 +136,13 @@ class BM25Index:
         return scored[: max(1, int(limit))]
 
 
-def _compute_idf(df: Counter[str], *, n_docs: int) -> dict[str, float]:
+def _compute_idf(
+    postings: dict[str, list[tuple[int, int]]], *, n_docs: int
+) -> dict[str, float]:
     """Compute per-token IDF values using Okapi BM25's IDF formula.
 
     Args:
-        df: Document frequency counts per token.
+        postings: One entry per document containing each token.
         n_docs: Total number of documents in the corpus.
 
     Returns:
@@ -152,7 +152,8 @@ def _compute_idf(df: Counter[str], *, n_docs: int) -> dict[str, float]:
     # idf = ln(1 + (N - df + 0.5)/(df + 0.5))
     idf: dict[str, float] = {}
     n = max(1, int(n_docs))
-    for token, freq in df.items():
+    for token, entries in postings.items():
+        freq = len(entries)
         idf[token] = math.log(1.0 + ((n - freq + 0.5) / (freq + 0.5)))
     return idf
 
