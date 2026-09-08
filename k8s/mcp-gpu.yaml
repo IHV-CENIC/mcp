@@ -89,7 +89,7 @@ spec:
           restartPolicy: Never
           initContainers:
             - name: install-runtime-scripts
-              image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-failure-runtime@sha256:ffd680b2076a7ced1caf9d807814178a358ff9c209c646f1a198ec6ff409b1cb
+              image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-failure-runtime@sha256:137fdd66dd30a6ef223ed3b5f66f7f5e79bdcae21b768759fafd8d24159f8d1d
               imagePullPolicy: IfNotPresent
               command:
                 - /bin/sh
@@ -148,6 +148,9 @@ spec:
                     name: s3-credentials
                 - secretRef:
                     name: jhub-hub-restart-email
+                    optional: true
+                - secretRef:
+                    name: ihv-failure-slack
                     optional: true
               volumeMounts:
                 - name: scripts-volume
