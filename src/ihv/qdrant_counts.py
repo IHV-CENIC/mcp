@@ -52,40 +52,25 @@ def main() -> None:
         assert last is not None
         raise last
 
-    child = client.count(
-        collection_name=args.collection,
-        count_filter=Filter(
-            must=[
-                FieldCondition(
-                    key="chunk_level",
-                    match=MatchValue(value="child"),
-                )
-            ]
-        ),
-        exact=True,
-    ).count
-
-    parent = client.count(
-        collection_name=args.collection,
-        count_filter=Filter(
-            must=[
-                FieldCondition(
-                    key="chunk_level",
-                    match=MatchValue(value="parent"),
-                )
-            ]
-        ),
-        exact=True,
-    ).count
+    level_counts = {
+        level: client.count(
+            collection_name=args.collection,
+            count_filter=Filter(
+                must=[FieldCondition(key="chunk_level", match=MatchValue(value=level))]
+            ),
+            exact=True,
+        ).count
+        for level in ("child", "parent")
+    }
 
     total = info.points_count
     if total is None:
         total = client.count(collection_name=args.collection, exact=True).count
 
     print("collection_points_count", total)
-    print("child_chunks", child)
-    print("parent_chunks", parent)
-    print("unlabeled_chunks", total - child - parent)
+    print("child_chunks", level_counts["child"])
+    print("parent_chunks", level_counts["parent"])
+    print("unlabeled_chunks", total - level_counts["child"] - level_counts["parent"])
 
 
 if __name__ == "__main__":

@@ -240,6 +240,9 @@ PYTHONPATH=mcp/src python -m ihv.qdrant_counts --url http://127.0.0.1:6333 \
   --collection ihv_chunks
 ```
 
+The command reports the collection total, exact child and parent counts, and the remaining
+unlabeled count. It requests an exact total only when collection metadata omits the count.
+
 For restart-CronJob validation, use `bash mcp/scripts/validate_mcp_restart_cronjob.sh`. The
 helper now persists failed restart-job and deployment-rollout triage bundles under
 `s3://ihv-cenic/_logs/job/...`, `s3://ihv-cenic/_logs/deployment/...`, or
