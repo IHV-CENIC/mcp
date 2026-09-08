@@ -1,35 +1,36 @@
 # IHV Background Research Overview
 
-What tends to make “better wine quality” (from a vineyard standpoint) The “sweet spot” for a
-precision viticulture + ML project is to predict + steer grape composition and uniformity so
-the winery can consistently hit a desired style. In practice, “quality” is most controllable
-during the growing season via things that drive berry chemistry and fruit condition at harvest:
-Ripeness balance (sugar vs acidity): soluble solids (°Brix), titratable acidity (TA), pH are
-standard targets. Process-based viticulture models commonly treat these as core “berry
-composition” outputs/inputs to decision-making. [oai_citation:0‡[Agricultural Systems 2021-oct
-vol. 193] Knowling, Matthew J. (author)\_Bennett, Bree (author)Ostendorf, - Bridging the gap
-between data and decisions A review of process-based models for viticulture (2021, Elsevier
-BV) 10. - libgen.li.pdfL75-L90】
+## Wine quality from a vineyard standpoint
+
+The “sweet spot” for a precision viticulture + ML project is to predict + steer grape
+composition and uniformity. This helps the winery consistently hit a desired style. In
+practice, “quality” is most controllable during the growing season via things that drive berry
+chemistry and fruit condition at harvest: Ripeness balance (sugar vs acidity): soluble solids
+(°Brix), titratable acidity (TA), pH are standard targets. Process-based viticulture models
+commonly treat these as core “berry composition” outputs/inputs to decision-making.
+[oai_citation:0‡[Agricultural Systems 2021-oct vol. 193] Knowling, Matthew J.
+(author)\_Bennett, Bree (author)Ostendorf, - Bridging the gap between data and decisions A
+review of process-based models for viticulture (2021, Elsevier BV) 10. - libgen.li.pdfL75-L90】
 
 Phenolic maturity for reds (color + tannin structure): In cold-climate cultivars, monomeric
 anthocyanins and (to a lesser extent) tannins were among the more predictable indicators
 through ripening, while “total phenolics” was a weaker indicator. L1-L8】
 
 Water status / stress timing: Remote sensing vegetation index work in viticulture most
-frequently focuses on water stress monitoring and management zone delineation (which is exactly
-what you need if your goal is variable-rate irrigation, differential canopy work, or selective
-harvest). [oai_citation:3‡[Agriculture (MDPI) 2021-may 18 vol. 11 iss. 5] Giovos, Rigas
+frequently focuses on water stress monitoring and management zone delineation. These support
+variable-rate irrigation, differential canopy work, or selective harvest.
+[oai_citation:3‡[Agriculture (MDPI) 2021-may 18 vol. 11 iss. 5] Giovos, Rigas
 (author)\_Tassopoulos, Dimitrios (author)Kalivas, - Remote Sensing Vegetation Indices in
 Viticulture A Critical Review (2021, MDPI AG) 10.3390_agriculture1105045 -
 libgen.li.pdfL34-L45】
 
-Disease / defects avoidance: “Quality” collapses quickly when fruit is compromised (rot, mildew
-impacts, sunburn, desiccation, etc.), even if sugars look good.
+Disease / defects avoidance: Rot, mildew impacts, sunburn, desiccation, and other defects
+quickly reduce fruit quality, even if sugars look good.
 
 Soil function + vine balance: Practices like cover crops can materially improve soil organic
-carbon, nitrogen, microbial biomass, and enzyme activity (soil “capacity” and resilience),
-though short-term grape quality impacts may be subtle and can reduce yield in dry years (water
-competition). [oai*citation:4‡[Agronomy 2020-sep 05 vol. 10 iss. 9] Gattullo, Concetta Eliana*
+carbon, nitrogen, microbial biomass, and enzyme activity (soil “capacity” and resilience).
+Short-term grape quality impacts may be subtle. Water competition can reduce yield in dry
+years. [oai*citation:4‡[Agronomy 2020-sep 05 vol. 10 iss. 9] Gattullo, Concetta Eliana*
 Mezzapesa, Giuseppe Natale*Stellacci - Cover Crop for a Sustainable Viticulture* Effects on
 Soil Properties and Table Grape Production (2020) 10.3390_agronomy1 - libgen.li.pdfL1-L12】
 
@@ -39,7 +40,7 @@ zones)
 
 Water stress trajectories
 
-Harvest readiness proxies (Brix/TA/pH; and, with enough ground truth, phenolics) Ripeness
+Harvest readiness proxies (Brix/TA/pH, and, with enough ground truth, phenolics) Ripeness
 balance: sugar/acid/pH trajectories and uniformity (spatial + temporal)
 
 Phenolic maturity (esp. reds): tannin/anthocyanin development and extraction potential
@@ -55,28 +56,30 @@ Disease/virus pressure: directly hurts yield and can degrade fruit/wine outcomes
 
 Harvest timing + within-block variability: a huge lever - often where sensing/AI pays off
 fastest The Scharfetter paper is a good “target selection” reminder: some measurements are
-stable and useful (Brix/TA/pH, anthocyanins; sometimes tannins/protein), while others are
+stable and useful (Brix/TA/pH, anthocyanins, sometimes tannins/protein), while others are
 noisier/less useful (e.g., total phenolics). Select/steer: yes - through zone-based actions
 Once you can map and forecast zones, you can act: Variable rate irrigation (and timing of
 deficits)
 
 Targeted canopy ops (leaf removal/hedging) where exposure or vigor is off
 
-Differential sampling + selective harvest (pick zones separately; ferment separately)
+Differential sampling + selective harvest (pick zones separately. Ferment separately)
 
-Why a sensor + imaging stack is a strong fit Remote sensing (UAV multispectral) = “field-scale
-physiology map” The viticulture VI review shows UAVs are heavily used, and VIs are commonly
-applied to water stress and management zones. [oai_citation:7‡[Agriculture (MDPI) 2021-may 18
-vol. 11 iss. 5] Giovos, Rigas (author)\_Tassopoulos, Dimitrios (author)Kalivas, - Remote
-Sensing Vegetation Indices in Viticulture A Critical Review (2021, MDPI AG)
-10.3390_agriculture1105045 - libgen.li.pdf A practical note from that same review:
-medium-resolution imagery (e.g., Sentinel-2) can be useful, but row extraction and mixed pixels
-(inter-row soil, canopy gaps) are a real issue - so your row-aware workflows matter a lot.
-[oai_citation:8‡[Agriculture (MDPI) 2021-may 18 vol. 11 iss. 5] Giovos, Rigas
+## Sensor and imaging roles
+
+Remote sensing (UAV multispectral) = “field-scale physiology map”. The viticulture VI review
+reports frequent UAV use and VI applications for water stress and management zones.
+[oai_citation:7‡[Agriculture (MDPI) 2021-may 18 vol. 11 iss. 5] Giovos, Rigas
 (author)\_Tassopoulos, Dimitrios (author)Kalivas, - Remote Sensing Vegetation Indices in
-Viticulture A Critical Review (2021, MDPI AG) 10.3390_agriculture1105045 - libgen.li.pdf 360°
-row video (up/down rows) = “ground truth at scale” This is where you can beat pure VI
-approaches: canopy density / porosity and gap fraction
+Viticulture A Critical Review (2021, MDPI AG) 10.3390_agriculture1105045 - libgen.li.pdf A
+practical note from that same review: medium-resolution imagery (e.g., Sentinel-2) can be
+useful. Row extraction and mixed pixels (inter-row soil, canopy gaps) cause problems. Your
+row-aware workflows therefore matter. [oai_citation:8‡[Agriculture (MDPI) 2021-may 18 vol. 11
+iss. 5] Giovos, Rigas (author)\_Tassopoulos, Dimitrios (author)Kalivas, - Remote Sensing
+Vegetation Indices in Viticulture A Critical Review (2021, MDPI AG)
+10.3390_agriculture1105045 - libgen.li.pdf 360° row video (up/down rows) = “ground truth at
+scale” This is where you can beat pure VI approaches: canopy density / porosity and gap
+fraction
 
 cluster exposure (shade vs sun)
 
@@ -84,14 +87,14 @@ visible disease symptoms / damage
 
 berry color development (late season)
 
-yield components (cluster counts; with calibration)
+yield components (cluster counts, with calibration)
 
-Soil + environment sensors = “causal context” for the imagery Soil and plant sensing reviews
-emphasize measuring things like soil moisture, salinity/EC, nutrients (e.g., nitrate) and
-highlight the real-world constraints you’ll have to engineer around (deployment robustness,
-drift/calibration, power/communications). L52-L61】A pragmatic ML framing If the goal is
-“improve wine quality,” structure the modeling like this: Predict vine state (weekly): vigor
-class, stress class, disease risk
+Soil + environment sensors = “causal context” for the imagery. Soil and plant sensing reviews
+emphasize measurements such as soil moisture, salinity/EC, and nutrients (e.g., nitrate). They
+also highlight engineering constraints: deployment robustness, drift/calibration, and
+power/communications. L52-L61】A pragmatic ML framing If the goal is “improve wine quality,”
+structure the modeling like this: Predict vine state (weekly): vigor class, stress class,
+disease risk
 
 Inputs: multispectral features + row-video features + soil moisture/EC + weather/microclimate
 
@@ -101,7 +104,7 @@ recommended harvest window
 Train on: lab samples + (if possible) small-lot vinifications / standardized winemaking
 
 Prescribe actions: irrigation/canopy/harvest separation with estimated tradeoffs (yield vs
-composition) Your ML system will work best if you treat “quality” as: (A) a predicted
+composition). Your ML system will work best if you treat “quality” as: (A) a predicted
 probability of hitting a target style/spec + (B) a recommended action (irrigation, thinning,
 leafing, harvest partitioning) under constraints.
 
@@ -110,7 +113,7 @@ Article Summaries
 1. “The Olympic Village of Ag Tech for Vineyards” (Sonoma County Winegrowers) A practical look
    at a vineyard-scale ag-tech testbed - the kind of place where sensors, scouting workflows,
    and vendor systems get trialed together under real constraints (installation, connectivity,
-   grower adoption). For your project, it’s most relevant as a partnership + data access
+   grower adoption). For your project, it is most relevant as a partnership + data access
    blueprint: co-locate environmental/soil sensing and repeatable row imaging, and bake in
    “decision moments” (irrigation set, canopy ops, sampling plans, harvest picks) so the
    dataset naturally includes management actions and outcomes. Project hook: treat this
@@ -121,9 +124,9 @@ Article Summaries
 2. Soil Sensors & Plant Wearables for Smart/Precision Ag (Advanced Materials, 2021) A broad
    review emphasizing that soil sensors (moisture, salinity/EC, nutrients, temperature, etc.)
    and plant-wearable sensors (e.g., tracking plant water status proxies like
-   transpiration/leaf metrics) are powerful - but the hard problems are calibration drift,
-   field robustness, power/communications, and turning raw signals into decisions. The paper is
-   most relevant to your ML pipeline because it highlights what usually breaks datasets:
+   transpiration/leaf metrics) can help. The hard problems are calibration drift, field
+   robustness, power/communications, and turning raw signals into decisions. The paper is most
+   relevant to your ML pipeline because it highlights what usually breaks datasets:
    inconsistent calibrations across blocks/seasons and “pretty time series” that aren’t aligned
    to actionable labels. Project hook: design your sensing so every signal has: a known failure
    mode (drift, fouling, placement bias),
@@ -135,11 +138,11 @@ avoidance).
 
 1. Process-based models in viticulture (Agricultural Systems, 2021) A review of
    mechanistic/process-based models (phenology, growth, water balance, carbon allocation, etc.)
-   and why they often don’t translate into day-to-day decisions: parameterization burden,
+   and why they often do not translate into day-to-day decisions: parameterization burden,
    uncertainty, and usability. For you, the key value is the hybrid approach: use process
    models as structured priors/features (e.g., modeled water status, phenology stage, stress
    integrals), then let ML learn block-specific corrections using your sensor + imagery data.
-   Project hook: “physics + ML” tends to outperform either alone when you’re trying to
+   Project hook: “physics + ML” tends to outperform either alone when you are trying to
    generalize across vintages and sites.
 
 2. Remote Sensing Vegetation Indices in Viticulture (MDPI Agriculture, 2021) A critical review
@@ -148,7 +151,7 @@ avoidance).
    vineyards are visually weird: row geometry, soil/background, shadows, and phenology stage
    can dominate the index unless you standardize acquisition and processing. This aligns
    directly with your multispectral UAV + 360° row vision idea: indices are good features, but
-   you’ll likely do better with learned representations (ML features) once your capture
+   you will likely do better with learned representations (ML features) once your capture
    pipeline is consistent. Project hook: use VIs as: baseline features,
 
 sanity checks for your model,
@@ -158,7 +161,7 @@ and anchors for cross-season comparability - then move beyond them with ML.
 1. Cover Crops for Sustainable Viticulture (Agronomy, 2020) Focuses on how cover cropping
    affects soil physical/chemical properties (structure, organic matter dynamics, water
    behavior, nutrient cycling) and consequently vine performance and production outcomes (study
-   context: table grapes, but mechanisms matter broadly). It’s relevant because it’s a strong
+   context: table grapes, but mechanisms matter broadly). It is relevant because it is a strong
    reminder that “quality” signals often start below-ground: cover crops can shift water
    availability and vigor patterns - exactly the kind of spatial pattern your soil sensors +
    UAV will detect. Project hook: treat cover crop regime as an explicit model input
@@ -167,9 +170,9 @@ and anchors for cross-season comparability - then move beyond them with ML.
 
 2. Reactor engineering model for red winemaking practices (AJEV, 2019) This paper is
    winery-side: it models how winemaking/fermentation practices influence outcomes using a
-   reactor-engineering framework. For your vineyard ML project, it’s valuable as a reminder
-   that “wine quality” labels are confounded by the cellar. If your goal is truly “better
-   wine,” you either: control/standardize winemaking for experiments, or
+   reactor-engineering framework. For your vineyard ML project, it is a reminder that the
+   cellar confounds “wine quality” labels. If your goal is truly “better wine,” you either:
+   control/standardize winemaking for experiments, or
 
 model the winery steps too (or at least record them).
 
@@ -181,7 +184,7 @@ Project hook: build an end-to-end dataset where vineyard predictions feed winery
    burden, market/quality impacts depending on context). This is highly relevant because
    disease prediction is one of the best near-term wins for ML using your toolset: canopy
    imagery + microclimate sensors can produce actionable risk maps. Project hook: your model
-   outputs shouldn’t just be “disease yes/no”; they should produce: a risk surface,
+   outputs shouldn’t just be “disease yes/no”. They should produce: a risk surface,
 
 confidence/uncertainty,
 
@@ -189,7 +192,7 @@ and a recommended intervention window (or scouting priority).
 
 1. Early leaf removal + cluster thinning impacts (AJEV, 2019) A management-practice study
    showing that canopy and crop-load interventions can shift yield components and fruit
-   composition (and potentially vine health). For your system, it’s a near-perfect “decision
+   composition (and potentially vine health). For your system, it is a near-perfect “decision
    lever”: you can use row-level imagery to quantify canopy density and cluster counts, then
    predict the likely outcomes of interventions at specific timings. Project hook: this is
    ideal for a causal-ish modeling setup: predict counterfactual outcomes under different
@@ -200,7 +203,7 @@ constrain recommendations by labor capacity and target style.
 1. Heterogeneous benefits of virus screening (AJEV, 2020) An economic analysis showing virus
    screening benefits aren’t uniform - returns depend on vineyard conditions and assumptions.
    For precision viticulture, the technical takeaway is that vineyard health status is a latent
-   variable that can quietly dominate yield/quality variability. If you don’t account for it,
+   variable that can quietly dominate yield/quality variability. If you do not account for it,
    your ML model will attribute “mystery underperformance” to the wrong sensor signals. Project
    hook: combine: long-term vigor anomalies from imagery,
 
@@ -213,7 +216,7 @@ to build a “vine health status” layer your models can condition on.
 1. Ripening indicators for harvest decisions in cold-climate grapes (AJEV, 2020) Challenges the
    idea that Brix/TA/pH alone are sufficient, and explores broader chemistry as ripeness
    indicators (context: cold climate). For your project, harvest timing is the highest ROI
-   endpoint because it’s where sensing directly turns into money and style: ripeness is
+   endpoint because it is where sensing directly turns into money and style: ripeness is
    spatially variable, and partitioning harvests (or sampling smarter) can improve lot
    consistency. Project hook: train models to predict: block-level ripeness trajectory,
 
@@ -272,7 +275,7 @@ risk.”
    sequencing survey of viruses/viroids in Missouri vineyards and prevalence by cultivar/site.
 
 Key findings: Detected 16 viruses + 2 viroids, with several at high prevalence (e.g., GPGV,
-GRSPaV, GRBV, GFkV; and GYSVd-1 among viroids). [oai*citation:3‡[American Journal of Enology
+GRSPaV, GRBV, GFkV, and GYSVd-1 among viroids). [oai*citation:3‡[American Journal of Enology
 and Viticulture 2020-oct 09 vol. 72 iss. 1] Schoelz, James* Volenberg, Dean*Adhab, Mustafa*
 Fang, Zhiwei_K - A Survey of Viruses Found in Grapevine Cultivars Grown in Missouri (2020)
 10.5344_aje - libgen.li.pdf
@@ -286,11 +289,11 @@ Zhiwei_K - A Survey of Viruses Found in Grapevine Cultivars Grown in Missouri (2
 10.5344_aje - libgen.li.pdf
 
 1. Mechanization, time, and cost efficiency - Strub et al. (2020) What it studied: How
-   mechanization changes working time requirements and production costs; uses efficiency
+   mechanization changes working time requirements and production costs. Uses efficiency
    analysis (DEA + stochastic frontier).
 
-Key findings: Average technical efficiency ~0.74; analysis suggests material cost savings
-potential around 35% under more efficient operation; labor and investment are major cost
+Key findings: Average technical efficiency ~0.74. Analysis suggests material cost savings
+potential around 35% under more efficient operation. Labor and investment are major cost
 drivers. [oai*citation:5‡[American Journal of Enology and Viticulture 2020-oct 09 vol. 72 iss.
 1] Strub, Larissa* Kurth, Andreas\_ Mueller Loose, Simone - Effects of Viticultural
 Mechanization on Working Time Requirements and Production Costs (2020) - libgen.li.pdf
@@ -306,10 +309,10 @@ Working Time Requirements and Production Costs (2020) - libgen.li.pdf
    time-of-day windows to measure leaf water potential (LWP) and stem water potential (SWP) in
    N–S oriented, VSP vineyard blocks.
 
-Key findings: SWP was relatively stable 12:00–15:00, while LWP showed more variability; authors
+Key findings: SWP was relatively stable 12:00–15:00, while LWP showed more variability. Authors
 recommend using the more stable windows for consistency.
 
-Relevance to your ML stack: If you’re using water potential as a ground-truth label (for
+Relevance to your ML stack: If you are using water potential as a ground-truth label (for
 irrigation stress models, quality/stress relationships), timing consistency matters. This paper
 tells you how to standardize sampling so your ML labels aren’t noisy.
 
@@ -329,8 +332,8 @@ risk.
    Survey across 6 European countries: whether cover crops/spontaneous weeds host
    Cylindrocarpon-like fungi linked to black-foot disease in organic viticulture.
 
-Key findings: Recovered pathogens from 9.9% of sampled plants; identified Dactylonectria
-alcacerensis, D. torresensis, Ilyonectria robusta; incidence correlated with seasonal
+Key findings: Recovered pathogens from 9.9% of sampled plants. Identified Dactylonectria
+alcacerensis, D. torresensis, Ilyonectria robusta. Incidence correlated with seasonal
 temperature and soil organic matter.
 
 Relevance to your ML stack: Adds an important “soil biology / disease pressure” axis:
@@ -375,8 +378,9 @@ Relevance to your ML stack: Useful for architecture: how to handle distributed, 
 intermittent sensor data and still produce robust decisions (and where ML can sit - on-edge vs
 cloud).
 
-What these 10 papers suggest about “better wine quality” and whether you can predict/select for
-it Across them, “quality” is most actionable during growing when you treat it as a set of
+## Predicting and selecting wine quality: findings from these 10 papers
+
+Across them, “quality” is most actionable during growing when you treat it as a set of
 measurable precursors rather than a single score: Healthy, virus-free vines (avoid ripening
 delay and chemistry dilution effects): virus/disease status and chronic stress matter.
 [oai*citation:19‡[American Journal of Enology and Viticulture 2020-oct 09 vol. 72 iss. 1]
@@ -403,43 +407,42 @@ outcomes).
    canopy volume/height gaps and spatial discontinuities (stand failure, weak vines), which
    later propagate into variability in ripening and composition. Why it matters for your
    project: 3D canopy structure is a strong, mechanistic bridge between imagery and outcomes
-   (vigor balance, shading, disease risk, uneven ripening). It’s also ideal for training models
-   that need to generalize across lighting conditions better than pure RGB indices.
+   (vigor balance, shading, disease risk, uneven ripening). It is also ideal for training
+   models that need to generalize across lighting conditions better than pure RGB indices.
 
 2. Chitwood et al. (Plant Physiology, 2013) - “Modern ampelography”: genetic basis of leaf
    shape/venation This paper frames grape leaf shape as a quantitative, genetically-influenced
-   trait, and links modern morphometrics/phenotyping to underlying biology. For your stack, the
-   key idea is that stable morphological signals (leaf shape/venation patterns) can be
-   extracted from imagery as features that may correlate with cultivar identity, vigor
-   tendencies, and stress responses. Why it matters: it supports using computer vision not only
-   for “current state” monitoring, but also for variety/block characterization and potentially
-   separating genetic vs environmental drivers when training models.
+   trait, and links modern morphometrics/phenotyping to underlying biology. For your stack,
+   extract stable morphological signals (leaf shape/venation patterns) from imagery. These
+   features may correlate with cultivar identity, vigor tendencies, and stress responses. Why
+   it matters: it supports using computer vision not only for “current state” monitoring, but
+   also for variety/block characterization and potentially separating genetic vs environmental
+   drivers when training models.
 
 3. Hendgen et al. (Plants, 2020) - spatial differentiation of soil physical/chemical parameters
    across management systems They show that soil properties vary spatially and that management
-   regimes (integrated/organic/biodynamic) can be associated with different soil
-   physical/chemical patterns. The practical takeaway is that soil heterogeneity is real and
-   mappable, and it can confound (or improve) ML models depending on whether you include it as
-   a feature layer. Why it matters: this supports building a “soil baseline map”
-   (classes/zones) so your imagery-based vigor or quality predictions aren’t forced to learn
-   soil effects indirectly.
+   regimes (integrated/organic/biodynamic) can correspond to different soil physical/chemical
+   patterns. The practical takeaway is that soil heterogeneity is real and mappable, and it can
+   confound (or improve) ML models depending on whether you include it as a feature layer. Why
+   it matters: this supports building a “soil baseline map” (classes/zones) so your
+   imagery-based vigor or quality predictions aren’t forced to learn soil effects indirectly.
 
 4. Pichon et al. (Precision Agriculture, 2019) - what experts extract from UAV visible images
    They investigate what viticulture experts can reliably interpret from UAV RGB imagery for
    precision viticulture. The paper is useful because it effectively enumerates human-validated
    visual cues (symptoms, canopy density gaps, row patterns, vigor differences) that you can
-   turn into ML label schemas or intermediate targets. Why it matters: it’s a roadmap for
+   turn into ML label schemas or intermediate targets. Why it matters: it is a roadmap for
    “what’s learnable” from visible imagery and a strong basis for designing annotation tasks
    (e.g., missing vines, underperforming segments, canopy density classes, obvious
    stress/disease patterns).
 
 5. Oger et al. (Precision Agriculture, 2020) - route-optimized, targeted sampling for yield
    estimation They combine targeted sampling with within-field route optimization to improve
-   the efficiency/accuracy of yield estimation. For your program, it’s a reminder that the
+   the efficiency/accuracy of yield estimation. For your program, it is a reminder that the
    hardest part is often collecting ground truth cheaply - and you can use optimization to
    reduce labor while maintaining model-quality training data. Balde, Abdou - Estimation of
    soil classes and their relationship to grapevine vigor in a Bordeaux vineyard advancing the
-   prac - libgen.li.pdf Why it matters: if you’re planning to ground-truth yield or quality
+   prac - libgen.li.pdf Why it matters: if you are planning to ground-truth yield or quality
    proxies (Brix/TA/anthocyanins/phenolics), this kind of approach can cut sampling cost and
    improve spatial representativeness.
 
@@ -448,18 +451,18 @@ outcomes).
    vineyard. Conceptually: soil class acts like a latent driver of vigor, water availability,
    and nutrient dynamics - exactly the kind of “slow variable” that improves prediction
    stability across seasons. Why it matters: pairing soil-class layers with multispectral/3D
-   canopy features is a strong modeling strategy: soil explains baseline potential; imagery
+   canopy features is a strong modeling strategy: soil explains baseline potential. Imagery
    explains current expression.
 
 7. Mesas-Carrascosa et al. (Remote Sensing, 2020) - 3D point clouds + color vegetation indices
    for classification They classify 3D point clouds using color vegetation indices, aimed at
    precision viticulture and digitizing applications. This is directly relevant to building a
    pipeline from UAV photogrammetry/LiDAR into structured features: canopy segmentation, ground
-   vs vegetation separation, row structure, and canopy-density metrics. Why it matters: if
-   you’re capturing 360°/row video plus UAV, point-cloud approaches can become your common
+   vs vegetation separation, row structure, and canopy-density metrics. Why it matters: if you
+   are capturing 360°/row video plus UAV, point-cloud approaches can become your common
    geometry layer, with indices/texture layered on top.
 
-8. Matese & Di Gennaro (Scientific Reports, 2021) - beyond NDVI for mainstream UAV use; ML
+8. Matese & Di Gennaro (Scientific Reports, 2021) - beyond NDVI for mainstream UAV use. ML
    yield prediction They argue that relying on NDVI alone is limiting, and show improved
    results using alternative indices/approaches. In their case, a machine-learning workflow
    using a canopy-thickness indicator plus ground-penetrating radar (GPR) achieved strong yield
@@ -470,7 +473,7 @@ outcomes).
 
 9. Mulidzi et al. (S. Afr. J. Enol. Vitic., 2020) - soil vulnerability + leaching/salinity risk
    after winery wastewater irrigation They run a pot trial across six soils irrigated with
-   winery wastewater (COD ~3000 mg/L) and then simulate winter rainfall; they observe that
+   winery wastewater (COD ~3000 mg/L) and then simulate winter rainfall. They observe that
    cation leaching (esp. K⁺, Na⁺) depended strongly on soil texture and rainfall, and warn that
    low-rainfall regions may see cation accumulation and salinity increases. Why it matters: it
    highlights why continuous soil EC/salinity + moisture sensing, combined with management
@@ -478,7 +481,7 @@ outcomes).
    can change vine water relations and ripening trajectories.
 
 10. Minnaar et al. (S. Afr. J. Enol. Vitic., 2020) - canopy side (exposure) affects sensory
-    wine attributes They show that canopy side / exposure (east vs west; north vs south,
+    wine attributes They show that canopy side / exposure (east vs west. North vs south,
     depending on row orientation) can shift measured wine outcomes including color, aroma,
     mouthfeel, and overall quality, with site/cultivar-specific patterns (e.g., in some cases
     east side wines scoring higher for several attributes). They explicitly suggest future work
@@ -490,13 +493,13 @@ outcomes).
 What these 10 collectively say about “predicting better wine quality during grape growing”
 Across these papers, the strongest predictable drivers are things you can sense or infer
 remotely: Canopy structure + gaps (3D/2.5D, point clouds) → vigor balance, shading, uneven
-ripening risk (Di Gennaro 2020; Mesas-Carrascosa 2020).
+ripening risk (Di Gennaro 2020. Mesas-Carrascosa 2020).
 
 Microclimate/exposure (canopy side, radiation/temperature) → phenolic/aroma expression and
 sensory shifts (Minnaar 2020).
 
 Soil class/soil chemistry (and salinity/leaching risk) → baseline vigor/water status and
-management constraints (Hubbard 2021; Hendgen 2020; Mulidzi 2020).
+management constraints (Hubbard 2021. Hendgen 2020. Mulidzi 2020).
 
 Smarter ground-truth sampling makes ML feasible at scale (Oger 2020).
 
@@ -524,8 +527,8 @@ ML/AI, and how they connect to predicting/steering wine quality during the growi
    correlated against pruning-weight ground truth across many vines. Why it matters for us:
    “Balance” is one of the most practical quality levers: too much crop, too much vigor, or
    poor canopy architecture can push chemistry/sensory outcomes the wrong way. This paper
-   supports building row-scale, high-density structural + fruit-load proxies that can be used
-   as quality predictors or management targets.
+   supports building row-scale, high-density structural + fruit-load proxies for quality
+   prediction or management targets.
 
 3. A Collaborative Pilot Platform for Data Annotation and Enrichment in Viticulture  
    What it does: Proposes an annotation/enrichment platform combining AI automation (image +
@@ -540,7 +543,7 @@ ML/AI, and how they connect to predicting/steering wine quality during the growi
    What it does: Uses in-row video early in season (around E-L stage 9) to detect shoots, then
    infers yield-variation maps earlier than cluster-based approaches. Uses unsupervised feature
    selection + unsupervised learning to avoid manual labeling/training. Key takeaway:
-   Early-season yield mapping is feasible, but error can vary widely by block/conditions; still
+   Early-season yield mapping is feasible, but error can vary widely by block/conditions. Still
    valuable because it happens early enough to change management. Why it matters for us: This
    maps cleanly to your “360° camera up/down rows” idea. Even if final yield prediction is
    noisy, early indicators (shoot density, gaps, vigor heterogeneity) are strong management
@@ -550,8 +553,8 @@ ML/AI, and how they connect to predicting/steering wine quality during the growi
    Technology  
    What it does: Reviews ANN use in winemaking across four buckets: authenticity, electronic
    sensory systems (e-nose/e-tongue style inputs), process optimization, and computer vision
-   tasks in winery contexts. Key takeaway: ANNs are repeatedly used where relationships are
-   nonlinear and multi-factor (fermentation kinetics, composition-to-sensory mapping,
+   tasks in winery contexts. Key takeaway: Researchers repeatedly use ANNs for nonlinear,
+   multi-factor relationships (fermentation kinetics, composition-to-sensory mapping,
    classification/authenticity). Why it matters for us: It supports a two-stage strategy:
    vineyard-side ML predicts composition proxies (phenolics, acidity balance, stress history),
    then
@@ -563,12 +566,11 @@ ideally with feedback loops.
    a Raspberry Pi3  
    What it does: Edge-deployable pipeline: Pi camera → ML classifier for potassium deficiency →
    GPIO trigger for actuation (spray/indicator). Key takeaway: Shows feasibility of low-cost
-   edge ML, but reported evaluation is constrained by small datasets (good concept demo,
-   limited scientific validation). Why it matters for us: Nutrient stress is a quality driver
-   (via canopy function, ripening rate, and secondary metabolites). This paper is a reminder
-   that leaf-level deficiency detection can be integrated into your sensor stack - but you’ll
-   want far stronger dataset design (scale, seasons, cultivars, lighting) than a prototype
-   demo.
+   edge ML. Small datasets limit the reported evaluation (good concept demo, limited scientific
+   validation). Why it matters for us: Nutrient stress is a quality driver (via canopy
+   function, ripening rate, and secondary metabolites). This paper suggests integrating
+   leaf-level deficiency detection into your sensor stack. You will want far stronger dataset
+   design (scale, seasons, cultivars, lighting) than a prototype demo.
 
 2. A Digital Platform for the Management of Grapes and Wine Quality in the Winery  
    What it does: Winery-focused digital platform using IIoT concepts to integrate production
@@ -593,29 +595,30 @@ ideally with feedback loops.
 
 4. A Low-Cost Navigation Strategy for Yield Estimation in Vineyards  
    What it does: A mobile platform navigates vineyard rows using only a laser scanner for row
-   detection; captures images (e.g., GoPro) for berry/cluster detection and yield estimation.
-   Key takeaway: Navigation can be done cheaply; yield estimation quality is sensitive to
-   lighting/camera geometry; reported fits vary by variety. Why it matters for us: This is
-   directly relevant to building a reliable data-collection robot workflow. Even if you don’t
-   deploy a robot, the paper highlights the failure modes you’ll want to design around for 360°
-   video: exposure control, stabilization, consistent distance/angle, and repeatable row paths.
+   detection. Captures images (e.g., GoPro) for berry/cluster detection and yield estimation.
+   Key takeaway: Navigation can cost little. Yield estimation quality is sensitive to
+   lighting/camera geometry. Reported fits vary by variety. Why it matters for us: This is
+   directly relevant to building a reliable data-collection robot workflow. Even if you do not
+   deploy a robot, the paper highlights the failure modes you will want to design around for
+   360° video: exposure control, stabilization, consistent distance/angle, and repeatable row
+   paths.
 
 5. A method to estimate Grape Phenolic Maturity based on seed images  
    What it does: Estimates phenolic maturity (mature vs immature) using seed images,
    segmentation + descriptors, feature selection, and a simple neural classifier. Key takeaway:
    The method aligns with the practical reality that harvest timing for quality is strongly
-   tied to phenolic readiness; reports high classification performance (including near-perfect
+   tied to phenolic readiness. Reports high classification performance (including near-perfect
    separation in their evaluation). Why it matters for us: This is the most directly “wine
    quality” paper in the batch. Phenolic maturity is a credible intermediate target label for
    your ML stack - something you can try to predict from canopy microclimate history (thermal),
    vigor/structure (3D), and spectral signals (multispectral), not just from destructive lab
    chemistry.
 
-What these papers collectively suggest about “better wine quality” and predicting it during the
-season A consistent theme is that you’ll get the best traction by predicting intermediate,
-operationally meaningful targets that are known to influence quality, then mapping those to
-outcomes: Balance & canopy architecture (camera+laser/3D structure): links to shading, airflow,
-disease pressure, ripening uniformity.
+## Predicting wine quality during the season
+
+A consistent theme is to predict intermediate, operationally meaningful targets with known
+effects on quality. Then map those targets to outcomes: Balance & canopy architecture
+(camera+laser/3D structure): links to shading, airflow, disease pressure, ripening uniformity.
 
 Vigor + stress history (multispectral + thermal + 3D fusion): links to berry size, phenolic
 development, acidity/sugar trajectories.
@@ -626,7 +629,7 @@ behavior.
 Phenolic readiness (seed/phenolic maturity proxy): closer to a “quality” label than yield
 alone.
 
-Winery process linkage (digital platforms + ANN review): quality isn’t only grown; it’s also
+Winery process linkage (digital platforms + ANN review): quality is not only grown. It is also
 made, so connecting vineyard signals to fermentation decisions and final outcomes is where
 prediction gets much stronger.
 
