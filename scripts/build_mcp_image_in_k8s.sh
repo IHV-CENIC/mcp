@@ -10,6 +10,8 @@ set -euo pipefail
 #   IMAGE_NAME=ihv-sort-unsorted TAG=20260616-rclone2 \
 #     DOCKERFILE=mcp/Dockerfile.sort-unsorted bash mcp/scripts/build_mcp_image_in_k8s.sh
 #
+# Set BUILD_CONTEXT_OUTPUT to a new path to export the context without upload or publication.
+#
 # Optional environment:
 #   K8S_NAMESPACE            Namespace for upload/build Jobs (default: ihv-cenic)
 #   REGISTRY_REPO            Destination registry repo prefix
@@ -30,10 +32,10 @@ root="$(cd "${here}/../.." && pwd)"
 
 # shellcheck source=../../splat/scripts/manifest_rendering.sh
 source "${root}/splat/scripts/manifest_rendering.sh"
-# shellcheck source=../../scripts/k8s_runtime_images.sh
-source "${root}/scripts/k8s_runtime_images.sh"
-# shellcheck source=../../scripts/k8s_image_build_common.sh
-source "${root}/scripts/k8s_image_build_common.sh"
+# shellcheck source=../../k8s/k8s_runtime_images.sh
+source "${root}/k8s/k8s_runtime_images.sh"
+# shellcheck source=../../k8s/k8s_image_build_common.sh
+source "${root}/k8s/k8s_image_build_common.sh"
 
 : "${K8S_NAMESPACE:=ihv-cenic}"
 : "${REGISTRY_REPO:=gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv}"
@@ -96,21 +98,24 @@ mkdir -p "${tmpdir}/context/$(dirname "${DOCKERFILE}")"
 cp "${root}/${DOCKERFILE}" "${tmpdir}/context/${DOCKERFILE}"
 cp -R "${root}/mcp/src" "${tmpdir}/context/mcp/src"
 cp -R "${root}/mcp/scripts" "${tmpdir}/context/mcp/scripts"
-mkdir -p "${tmpdir}/context/scripts"
-cp "${root}/scripts/__init__.py" "${tmpdir}/context/scripts/__init__.py"
-cp "${root}/scripts/environment.py" "${tmpdir}/context/scripts/environment.py"
-cp "${root}/scripts/numeric_values.py" "${tmpdir}/context/scripts/numeric_values.py"
-cp "${root}/scripts/time_helpers.py" "${tmpdir}/context/scripts/time_helpers.py"
-if [[ "${DOCKERFILE}" == "scripts/k8s/Dockerfile.image-archive-publisher" ]]; then
-	mkdir -p "${tmpdir}/context/scripts/k8s"
-	cp "${root}/scripts/k8s/publish_image_archive.sh" \
-		"${tmpdir}/context/scripts/k8s/publish_image_archive.sh"
-	cp "${root}/scripts/k8s/publish_image_directory_chunks.sh" \
-		"${tmpdir}/context/scripts/k8s/publish_image_directory_chunks.sh"
+if [[ "${DOCKERFILE}" == "mcp/Dockerfile.combined" ]]; then
+    cp "${root}/mcp/supervisord.conf" "${tmpdir}/context/mcp/supervisord.conf"
+fi
+mkdir -p "${tmpdir}/context/common" "${tmpdir}/context/storage" "${tmpdir}/context/dev"
+cp "${root}/common/__init__.py" "${tmpdir}/context/common/__init__.py"
+cp "${root}/common/environment.py" "${tmpdir}/context/common/environment.py"
+cp "${root}/common/numeric_values.py" "${tmpdir}/context/common/numeric_values.py"
+cp "${root}/common/time_helpers.py" "${tmpdir}/context/common/time_helpers.py"
+if [[ "${DOCKERFILE}" == "k8s/images/Dockerfile.image-archive-publisher" ]]; then
+	mkdir -p "${tmpdir}/context/k8s/images"
+	cp "${root}/k8s/images/publish_image_archive.sh" \
+		"${tmpdir}/context/k8s/images/publish_image_archive.sh"
+	cp "${root}/k8s/images/publish_image_directory_chunks.sh" \
+		"${tmpdir}/context/k8s/images/publish_image_directory_chunks.sh"
 fi
 if [[ "${DOCKERFILE}" == "mcp/Dockerfile.sort-unsorted" ]]; then
-	# shellcheck source=../../scripts/failure_logging_asset_paths.sh
-	source "${root}/scripts/failure_logging_asset_paths.sh"
+	# shellcheck source=../../k8s/failure_logging_asset_paths.sh
+	source "${root}/k8s/failure_logging_asset_paths.sh"
 	mkdir -p \
 		"${tmpdir}/context/GIS" \
 		"${tmpdir}/context/map"
@@ -118,17 +123,20 @@ if [[ "${DOCKERFILE}" == "mcp/Dockerfile.sort-unsorted" ]]; then
 	cp -R "${root}/GIS/scripts" "${tmpdir}/context/GIS/scripts"
 	cp "${root}/map/__init__.py" "${tmpdir}/context/map/__init__.py"
 	cp "${root}/map/postgres_json.py" "${tmpdir}/context/map/postgres_json.py"
-	cp -R "${root}/map/ingestion" "${tmpdir}/context/map/ingestion"
-	cp "${root}/scripts/install_aws_cli.sh" "${tmpdir}/context/scripts/install_aws_cli.sh"
-	cp "${root}/scripts/install_exiftool.sh" "${tmpdir}/context/scripts/install_exiftool.sh"
-	cp "${root}/scripts/install_rclone.sh" "${tmpdir}/context/scripts/install_rclone.sh"
-	cp "${root}/scripts/numeric_values.py" "${tmpdir}/context/scripts/numeric_values.py"
-	cp "${root}/scripts/s3_cli.py" "${tmpdir}/context/scripts/s3_cli.py"
-	cp "${root}/scripts/s3_object_metadata.py" "${tmpdir}/context/scripts/s3_object_metadata.py"
-	cp "${root}/scripts/s3_uri.py" "${tmpdir}/context/scripts/s3_uri.py"
-	cp "${root}/scripts/text_values.py" "${tmpdir}/context/scripts/text_values.py"
-	cp -R "${root}/scripts/ihv_sorter" "${tmpdir}/context/scripts/ihv_sorter"
-	while IFS= read -r relative_path; do
+	cp -R "${root}/ingestion" "${tmpdir}/context/ingestion"
+	cp "${root}/dev/install_aws_cli.sh" "${tmpdir}/context/dev/install_aws_cli.sh"
+	cp "${root}/dev/install_exiftool.sh" "${tmpdir}/context/dev/install_exiftool.sh"
+	cp "${root}/dev/install_rclone.sh" "${tmpdir}/context/dev/install_rclone.sh"
+	cp "${root}/common/numeric_values.py" "${tmpdir}/context/common/numeric_values.py"
+	cp "${root}/storage/s3_cli.py" "${tmpdir}/context/storage/s3_cli.py"
+	cp "${root}/storage/s3_object_metadata.py" "${tmpdir}/context/storage/s3_object_metadata.py"
+	cp "${root}/storage/s3_uri.py" "${tmpdir}/context/storage/s3_uri.py"
+	cp "${root}/common/text_values.py" "${tmpdir}/context/common/text_values.py"
+	cp "${root}/common/geographic_distance.py" "${tmpdir}/context/common/geographic_distance.py"
+	cp "${root}/common/summary_values.py" "${tmpdir}/context/common/summary_values.py"
+	mkdir -p "${tmpdir}/context/k8s"
+	cp "${root}/k8s/incluster_runtime.py" "${tmpdir}/context/k8s/incluster_runtime.py"
+		while IFS= read -r relative_path; do
 		case "${relative_path}" in
 		*.py)
 			mkdir -p "${tmpdir}/context/$(dirname "${relative_path}")"
@@ -140,6 +148,11 @@ fi
 find "${tmpdir}/context" -type d -name __pycache__ -prune -exec rm -rf {} +
 find "${tmpdir}/context" -type f -name '*.pyc' -delete
 tar -czf "${tmpdir}/mcp-context.tgz" -C "${tmpdir}/context" .
+
+if [[ -n "${BUILD_CONTEXT_OUTPUT:-}" ]]; then
+    k8s_image_export_build_context "${tmpdir}/mcp-context.tgz" "${BUILD_CONTEXT_OUTPUT}"
+    exit 0
+fi
 
 if [[ "${SKIP_CONTEXT_UPLOAD}" != "1" ]]; then
 	ARCHIVE_PATH="${tmpdir}/mcp-context.tgz" \
@@ -169,11 +182,11 @@ kubectl -n "${K8S_NAMESPACE}" apply -f "${job_yaml}"
 
 published_image="${destination_image}"
 if [[ "${WAIT_FOR_COMPLETION}" == "1" ]]; then
-	[[ -x "${root}/scripts/wait_job.sh" ]] || {
-		echo "Missing wait helper: ${root}/scripts/wait_job.sh" >&2
+	[[ -x "${root}/k8s/wait_job.sh" ]] || {
+		echo "Missing wait helper: ${root}/k8s/wait_job.sh" >&2
 		exit 2
 	}
-	WAIT_TIMEOUT=2h "${root}/scripts/wait_job.sh" "${job_name}" "${K8S_NAMESPACE}"
+	WAIT_TIMEOUT=2h "${root}/k8s/wait_job.sh" "${job_name}" "${K8S_NAMESPACE}"
 	image_digest="$(k8s_image_registry_digest "${root}" "${destination_image}" \
 	    "${K8S_NAMESPACE}" "${REGISTRY_SECRET_NAME}")"
 	published_image="${REGISTRY_REPO}/${IMAGE_NAME}@${image_digest}"

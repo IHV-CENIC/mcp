@@ -17,7 +17,7 @@ from ihv.indexing_progress import (
 )
 from ihv.indexing_state import load_state, save_state
 from ihv import qdrant_transport
-from scripts.time_helpers import format_file_mtime_utc as _format_file_mtime_utc
+from common.time_helpers import format_file_mtime_utc as _format_file_mtime_utc
 
 
 IndexingPathProcessor = Callable[

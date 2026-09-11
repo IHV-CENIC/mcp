@@ -29,7 +29,7 @@ Direct ownership organizes the retrieval implementation.
 `chunk_models.py`, `chunk_source.py`, `chunk_records.py`, `chunk_windowing.py`,
 `page_chunking.py`, and `artifact_chunking.py` build normalized records for paper, code, image,
 and video indexers. The `chunk_source.py` module owns source normalization, stable
-document/chunk identity, shared item preparation, and titles. The `scripts.time_helpers` owner
+document/chunk identity, shared item preparation, and titles. The `common.time_helpers` owner
 projects filesystem mtimes into the byte-compatible UTC form.
 
 The `chunk_records.py` module owns the typed source-specific field contract and canonical batch
@@ -51,11 +51,11 @@ Nine modules own indexing: `embedding_config.py`, `embeddings.py`, `qdrant_trans
 settings, FastEmbed execution/cache recovery, collection transport, and embedded-batch upserts.
 They also own state, CLI, and per-path processing.
 
-The repository `scripts.environment` owner parses raw environment values. Every MCP image
-stages it. There is no MCP-local parser facade. Image and video indexers consume
-`image_text.py` directly for optional Tesseract/BLIP extraction. The `image_metadata.py` module
-owns Pillow availability and normalized source dimensions. No module exports a base64 encoder
-that nothing consumes.
+The repository `common.environment` owner parses raw environment values. Every MCP image stages
+it. There is no MCP-local parser facade. Image and video indexers consume `image_text.py`
+directly for optional Tesseract/BLIP extraction. The `image_metadata.py` module owns Pillow
+availability and normalized source dimensions. No module exports a base64 encoder that nothing
+consumes.
 
 ### Retrieval modules
 
@@ -274,9 +274,10 @@ workflow and one-time setup steps.
 The repo also includes an in-cluster sorter path for `IHV_UPLOAD/_unsorted`:
 
 - Job template: [k8s/sort-unsorted-job.yaml](k8s/sort-unsorted-job.yaml)
-- Launcher: [../scripts/trigger_sort_unsorted_job.sh](../scripts/trigger_sort_unsorted_job.sh)
+- Launcher:
+  [../ingestion/trigger_sort_unsorted_job.sh](../ingestion/trigger_sort_unsorted_job.sh)
 - Sorter implementation:
-  [../scripts/ihv_sorter/sort_unsorted_media_by_block.py](../scripts/ihv_sorter/sort_unsorted_media_by_block.py)
+  [../ingestion/sorter/sort_unsorted_media_by_block.py](../ingestion/sorter/sort_unsorted_media_by_block.py)
 
 There is also a nightly CronJob installer for unattended runs at 01:00 Pacific time:
 
@@ -345,7 +346,7 @@ CEPHFS_SOURCE_PATH=IHV_UPLOAD/_unsorted \
 S3_OUTPUT_PREFIX=_test \
 SAMPLE_DENSITY=10 \
 FOLDER_DENSITY=10 \
-bash scripts/trigger_sort_unsorted_job.sh
+bash ingestion/trigger_sort_unsorted_job.sh
 ```
 
 To install the nightly CronJob with the default `ihv-cenic` namespace and `_test/` output
@@ -373,7 +374,7 @@ launching the Job or installing the CronJob. The builder verifies the registry m
 emitting `MCP_IMAGE`. The mutable tag remains available as `MCP_IMAGE_TAG` for audit probes:
 
 ```bash
-PYTHONPATH=mcp/src ./.venv/bin/python -m scripts.dev.gitlab_registry_v2_probe \
+PYTHONPATH=mcp/src ./.venv/bin/python -m k8s.dev.gitlab_registry_v2_probe \
   --registry-repo ihv-cenic1/ihv/ihv-sort-unsorted \
   --tag "${MCP_IMAGE_TAG##*:}" \
   --layer-limit 0

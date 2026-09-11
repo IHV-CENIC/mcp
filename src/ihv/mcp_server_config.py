@@ -7,7 +7,7 @@ import ipaddress
 import os
 
 from ihv.retrieval_config import RetrievalConfig
-from scripts.environment import (
+from common.environment import (
     parse_bool as _parse_bool,
     parse_csv as _parse_csv,
     parse_float as _parse_float,

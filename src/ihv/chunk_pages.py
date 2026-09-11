@@ -17,7 +17,7 @@ from ihv.chunk_models import PageRecord
 from ihv.chunk_source import title_from_source_path
 from ihv.jsonl_records import iter_jsonl_records
 from ihv.page_chunking import chunk_pages
-from scripts.time_helpers import format_file_mtime_utc as _format_file_mtime_utc
+from common.time_helpers import format_file_mtime_utc as _format_file_mtime_utc
 
 
 def main() -> int:

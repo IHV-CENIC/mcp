@@ -89,13 +89,13 @@ spec:
           restartPolicy: Never
           initContainers:
             - name: install-runtime-scripts
-              image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-failure-runtime@sha256:7d8c2862126637ac67686ebd0ac383f6d89d681df548b96298ac0f807b50aac8
+              image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-failure-runtime@sha256:97e52aa3487d8d65736c04cfc3f5b16022abc8572f5f5652839d99d500ae3113
               imagePullPolicy: IfNotPresent
               command:
                 - /bin/sh
                 - -ec
               args:
-                - cp -R /opt/ihv-runtime/scripts/. /runtime/
+                - cp -R /opt/ihv-runtime/. /runtime/
               securityContext:
                 runAsUser: 0
                 runAsGroup: 0
@@ -119,12 +119,14 @@ spec:
               image: alpine/k8s:1.34.9@sha256:72c921a10c53ab749674e828ad12b776d006481c852bba7dd89e149ceed666f3
               imagePullPolicy: Always
               command:
-                - /scripts/wrap_k8s_job_with_logging.sh
+                - /scripts/k8s/wrap_k8s_job_with_logging.sh
                 - kubectl
                 - rollout
                 - restart
                 - deployment/ihv-mcp
               env:
+                - name: PYTHONPATH
+                  value: "/scripts"
                 - name: PERSIST_FAILURE_LOGS
                   value: "1"
                 - name: POD_NAME

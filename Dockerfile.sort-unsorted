@@ -26,7 +26,7 @@ RUN apt-get update \
       unzip \
     && rm -rf /var/lib/apt/lists/*
 
-COPY scripts/install_aws_cli.sh /usr/local/src/install_aws_cli.sh
+COPY dev/install_aws_cli.sh /usr/local/src/install_aws_cli.sh
 
 RUN sh /usr/local/src/install_aws_cli.sh \
       "${AWS_CLI_VERSION}" "${AWS_CLI_X86_64_SHA256}" "${AWS_CLI_AARCH64_SHA256}" \
@@ -34,12 +34,12 @@ RUN sh /usr/local/src/install_aws_cli.sh \
 
 RUN python -m pip install --no-cache-dir "psycopg2-binary>=2.9.12,<3"
 
-COPY scripts/install_exiftool.sh /usr/local/src/install_exiftool.sh
+COPY dev/install_exiftool.sh /usr/local/src/install_exiftool.sh
 
 RUN sh /usr/local/src/install_exiftool.sh "${EXIFTOOL_VERSION}" "${EXIFTOOL_SHA256}" \
     && rm -f /usr/local/src/install_exiftool.sh
 
-COPY scripts/install_rclone.sh /usr/local/src/install_rclone.sh
+COPY dev/install_rclone.sh /usr/local/src/install_rclone.sh
 
 RUN sh /usr/local/src/install_rclone.sh \
       "${RCLONE_RELEASE}" "${RCLONE_AMD64_SHA256}" "${RCLONE_ARM64_SHA256}" \
@@ -48,19 +48,21 @@ RUN sh /usr/local/src/install_rclone.sh \
 # The sorter is application code, so the scheduled and manual Jobs run the exact source that
 # was validated and published with this image instead of reconstructing packages from a
 # mutable ConfigMap at pod startup.
-COPY scripts/*.py /work/repo/scripts/
-COPY scripts/ihv_sorter/ /work/repo/scripts/ihv_sorter/
+COPY common/ /work/repo/common/
+COPY k8s/*.py /work/repo/k8s/
+COPY storage/*.py /work/repo/storage/
 COPY mcp/src/ihv/ /work/repo/ihv/
 COPY GIS/scripts/ /work/repo/GIS/scripts/
 COPY GIS/kmz/ /work/repo/GIS/kmz/
 COPY map/__init__.py map/postgres_json.py /work/repo/map/
-COPY map/ingestion/ /work/repo/map/ingestion/
+COPY ingestion/ /work/repo/ingestion/
 
-RUN test -f /work/repo/scripts/ihv_sorter/sort_unsorted_media_by_block.py \
-    && test -f /work/repo/scripts/ihv_sorter/scan_discovery_policy.py \
-    && python -c "import GIS.scripts.ugcs_route_points; import GIS.scripts.xml_namespaces; import scripts.json_helpers; import scripts.numeric_values; import scripts.send_k8s_failure_alert; import scripts.text_values; import scripts.time_helpers" \
+RUN test -f /work/repo/ingestion/sorter/sort_unsorted_media_by_block.py \
+    && test -f /work/repo/ingestion/sorter/scan_discovery_policy.py \
+    && python -c "import GIS.scripts.ugcs_route_points; import GIS.scripts.xml_namespaces; import common.json_helpers; import common.numeric_values; import k8s.send_k8s_failure_alert; import common.text_values; import common.time_helpers" \
     && test -f /work/repo/ihv/subprocess_helpers.py \
     && test -f /work/repo/GIS/kmz/kml_tree_queries.py \
     && test -f /work/repo/GIS/kmz/kml_tree_mutations.py \
-    && test -f /work/repo/scripts/environment.py \
-    && test -f /work/repo/map/ingestion/spatial_kml.py
+    && test -f /work/repo/common/environment.py \
+    && test -f /work/repo/ingestion/spatial_kml.py \
+    && python -c "import ingestion.sorter.sort_unsorted_media_by_block"

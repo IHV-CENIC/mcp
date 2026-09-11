@@ -10,7 +10,7 @@ from typing import Any
 from ihv.indexer_cli_parser import IndexerCommandParserSpec
 from ihv.indexer_cli_summary import print_index_summary
 from ihv.indexer_entrypoint_helpers import IndexerRunSettings
-from scripts.numeric_values import positive_int_or_none as _positive_int_or_none
+from common.numeric_values import positive_int_or_none as _positive_int_or_none
 
 
 @dataclass(frozen=True)

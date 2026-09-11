@@ -25,7 +25,7 @@ RUN pip install --no-cache-dir -r requirements.txt \
 
 COPY mcp/src ./mcp/src
 COPY mcp/scripts ./mcp/scripts
-COPY scripts/__init__.py scripts/environment.py scripts/numeric_values.py scripts/time_helpers.py ./scripts/
+COPY common/__init__.py common/environment.py common/numeric_values.py common/time_helpers.py ./common/
 
 # Prefetch the default embedding model during build so runtime does not need
 # outbound access to Hugging Face.

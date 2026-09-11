@@ -13,7 +13,7 @@ from qdrant_client.http.models import (
     VectorParams,
 )
 
-from scripts.environment import parse_int as _parse_int
+from common.environment import parse_int as _parse_int
 
 
 def build_qdrant_client(

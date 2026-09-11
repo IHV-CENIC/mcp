@@ -5,7 +5,7 @@
 # storage. Block geometry comes from the live PostGIS catalog; S3 is used for report state and
 # artifact upload.
 #
-# Placeholders replaced by scripts/trigger_sort_unsorted_job.sh:
+# Placeholders replaced by ingestion/trigger_sort_unsorted_job.sh:
 # - __JOB_NAME__
 # - __NAMESPACE__
 # - __SORTER_IMAGE__
@@ -34,13 +34,13 @@ spec:
         kubernetes.io/arch: amd64
       initContainers:
         - name: install-runtime-scripts
-          image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-failure-runtime@sha256:7d8c2862126637ac67686ebd0ac383f6d89d681df548b96298ac0f807b50aac8
+          image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-failure-runtime@sha256:97e52aa3487d8d65736c04cfc3f5b16022abc8572f5f5652839d99d500ae3113
           imagePullPolicy: IfNotPresent
           command:
             - /bin/sh
             - -ec
           args:
-            - cp -R /opt/ihv-runtime/scripts/. /runtime/
+            - cp -R /opt/ihv-runtime/. /runtime/
           securityContext:
             runAsUser: 0
             runAsGroup: 0
@@ -63,7 +63,7 @@ spec:
         - name: sort-unsorted
           image: __SORTER_IMAGE__
           imagePullPolicy: IfNotPresent
-          command: ["/scripts/run_with_rclone_failure_logging.sh", "sh", "-lc"]
+          command: ["/scripts/k8s/run_with_rclone_failure_logging.sh", "sh", "-lc"]
           args:
             - |
               set -eu
@@ -156,7 +156,7 @@ spec:
               trap cleanup_tmp EXIT INT TERM
 
               set -- \
-                python -m scripts.ihv_sorter.sort_unsorted_media_by_block \
+                python -m ingestion.sorter.sort_unsorted_media_by_block \
                 --unsorted-root "/cephfs/${cephfs_source_path#/}" \
                 --output "/work/out/${out_name}" \
                 --json-output "${curr_json}" \
@@ -189,6 +189,8 @@ spec:
             - secretRef:
                 name: map-postgis-credentials
           env:
+            - name: PYTHONPATH
+              value: "/scripts"
             - name: S3_BUCKET
               value: "__S3_BUCKET__"
             - name: CEPHFS_SOURCE_PATH
