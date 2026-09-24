@@ -263,8 +263,12 @@ spec:
               value: "3"
             - name: EMBEDDING_BATCH_SIZE
               value: "16"
-            # Reference ingestion is nightly. Avoid rescanning the full Qdrant
-            # payload every five minutes while retaining same-day keyword refresh.
+            # Qdrant payload scrolling stalls during BM25 cache refresh. Keep
+            # dense retrieval available until the refresh path is repaired.
+            - name: HYBRID_RETRIEVAL
+              value: "0"
+            # Retain the six-hour refresh interval for when hybrid retrieval
+            # can safely be reenabled.
             - name: HYBRID_BM25_REFRESH_SECONDS
               value: "21600"
           readinessProbe:
