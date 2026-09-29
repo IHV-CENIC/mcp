@@ -70,6 +70,7 @@ spec:
                         operator: NotIn
                         values: # node-exclusions: reference-ingest
                           - hcc-chase-shor-c4705.unl.edu
+                          - patternlab.calit2.optiputer.net
           imagePullSecrets:
             - name: gitlab-registry-push
           initContainers:
