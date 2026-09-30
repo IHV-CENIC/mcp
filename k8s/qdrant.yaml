@@ -34,6 +34,10 @@ rules:
   - apiGroups: ["apps"]
     resources: ["statefulsets"]
     verbs: ["get", "list", "watch", "patch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["ihv-mcp"]
+    verbs: ["get", "patch"]
   - apiGroups: [""]
     resources: ["pods"]
     verbs: ["get", "list", "watch"]
@@ -64,10 +68,13 @@ spec:
   failedJobsHistoryLimit: 2
   jobTemplate:
     spec:
+      backoffLimit: 6
+      podReplacementPolicy: Failed
       template:
         spec:
           serviceAccountName: qdrant-restart
           restartPolicy: Never
+          terminationGracePeriodSeconds: 1500
           initContainers:
             - name: install-runtime-scripts
               image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-failure-runtime@sha256:97e52aa3487d8d65736c04cfc3f5b16022abc8572f5f5652839d99d500ae3113
@@ -112,6 +119,7 @@ spec:
                 - |
                   import json
                   import os
+                  import signal
                   import sys
                   import time
                   import urllib.error
@@ -121,9 +129,12 @@ spec:
                   from k8s.k8s_service_account import build_service_account_ssl_context
 
                   namespace = os.environ["POD_NAMESPACE"]
+                  job_name = os.environ["JOB_NAME"]
                   resource_kind = os.environ["TARGET_RESOURCE_KIND"]
                   resource_name = os.environ["TARGET_RESOURCE_NAME"]
                   selector = os.environ["TARGET_LABEL_SELECTOR"]
+                  mcp_name = "ihv-mcp"
+                  mcp_selector = "app=ihv-mcp"
                   detach_grace_seconds = int(os.environ.get("DETACH_GRACE_SECONDS", "300"))
                   rollout_timeout_seconds = int(os.environ.get("ROLLOUT_TIMEOUT_SECONDS", "900"))
 
@@ -140,10 +151,16 @@ spec:
                       f"{base_url}/apis/apps/v1/namespaces/{namespace}/"
                       f"{resource_kind}/{resource_name}"
                   )
+                  mcp_url = f"{base_url}/apis/apps/v1/namespaces/{namespace}/deployments/{mcp_name}"
 
                   def fail(message: str) -> None:
                       print(message, file=sys.stderr)
                       raise SystemExit(1)
+
+                  def on_termination(_signum: int, _frame: object) -> None:
+                      fail("Restart Pod was terminated; restoring service replicas.")
+
+                  signal.signal(signal.SIGTERM, on_termination)
 
                   def request(method: str, url: str, payload: dict | None = None):
                       data = None
@@ -172,69 +189,156 @@ spec:
                               parsed = {"raw": body}
                           return err.code, parsed
 
-                  def patch_replicas(replicas: int) -> None:
-                      status, body = request("PATCH", resource_url, {"spec": {"replicas": replicas}})
+                  def patch_replicas(url: str, name: str, replicas: int) -> None:
+                      status, body = request("PATCH", url, {"spec": {"replicas": replicas}})
                       if not 200 <= status < 300:
-                          fail(
-                              f"Failed scaling {resource_kind}/{resource_name} to {replicas}: "
-                              f"HTTP {status} {body}"
-                          )
+                          fail(f"Failed scaling {name} to {replicas}: HTTP {status} {body}")
 
-                  def list_pods() -> list[dict]:
+                  def current_replicas(url: str, name: str) -> int:
+                      status, body = request("GET", url)
+                      if not 200 <= status < 300:
+                          fail(f"Failed reading {name} replicas: HTTP {status} {body}")
+                      return int(body["spec"]["replicas"])
+
+                  marker_key = "ihv.org/qdrant-restart-job"
+
+                  def current_marker() -> str | None:
+                      status, body = request("GET", resource_url)
+                      if not 200 <= status < 300:
+                          fail(f"Failed reading Qdrant restart marker: HTTP {status} {body}")
+                      return body.get("metadata", {}).get("annotations", {}).get(marker_key)
+
+                  def patch_marker(value: str | None) -> None:
+                      status, body = request(
+                          "PATCH", resource_url, {"metadata": {"annotations": {marker_key: value}}}
+                      )
+                      if not 200 <= status < 300:
+                          fail(f"Failed updating Qdrant restart marker: HTTP {status} {body}")
+
+                  def list_pods(pod_selector: str) -> list[dict]:
                       pods_url = (
                           f"{base_url}/api/v1/namespaces/{namespace}/pods"
-                          f"?labelSelector={urllib.parse.quote(selector, safe='')}"
+                          f"?labelSelector={urllib.parse.quote(pod_selector, safe='')}"
                       )
                       status, body = request("GET", pods_url)
                       if not 200 <= status < 300:
-                          fail(f"Failed listing pods for {selector}: HTTP {status} {body}")
+                          fail(f"Failed listing pods for {pod_selector}: HTTP {status} {body}")
                       return body.get("items", [])
 
-                  def wait_for_no_pods() -> None:
+                  def wait_for_no_pods(pod_selector: str) -> None:
                       deadline = time.time() + rollout_timeout_seconds
                       while True:
-                          if not list_pods():
+                          if not list_pods(pod_selector):
                               return
                           if time.time() >= deadline:
-                              fail(f"Timed out waiting for pods matching {selector} to terminate.")
+                              fail(f"Timed out waiting for pods matching {pod_selector} to terminate.")
                           time.sleep(10)
 
-                  def ready_pod_count() -> int:
-                      ready = 0
-                      for pod in list_pods():
+                  def ready_pods(pod_selector: str) -> list[dict]:
+                      ready = []
+                      for pod in list_pods(pod_selector):
                           conditions = pod.get("status", {}).get("conditions", [])
                           if any(
                               condition.get("type") == "Ready"
                               and condition.get("status") == "True"
                               for condition in conditions
                           ):
-                              ready += 1
+                              ready.append(pod)
                       return ready
 
-                  def wait_for_ready_pod() -> None:
+                  def wait_for_ready_pod(pod_selector: str, name: str) -> dict:
                       deadline = time.time() + rollout_timeout_seconds
                       while True:
-                          if ready_pod_count() >= 1:
-                              return
+                          pods = ready_pods(pod_selector)
+                          if pods:
+                              return pods[0]
                           if time.time() >= deadline:
-                              fail(
-                                  f"Timed out waiting for {resource_kind}/{resource_name} to become ready."
-                              )
+                              fail(f"Timed out waiting for {name} to become ready.")
                           time.sleep(10)
 
-                  print(f"Scaling {resource_kind}/{resource_name} to 0 replicas...")
-                  patch_replicas(0)
-                  print("Waiting for existing Qdrant pods to terminate...")
-                  wait_for_no_pods()
-                  print(
-                      f"Waiting {detach_grace_seconds}s for the ReadWriteOnce volume to detach cleanly..."
+                  initial_mcp_replicas = current_replicas(mcp_url, f"deployment/{mcp_name}")
+                  initial_qdrant_replicas = current_replicas(
+                      resource_url, f"{resource_kind}/{resource_name}"
                   )
-                  time.sleep(detach_grace_seconds)
-                  print(f"Scaling {resource_kind}/{resource_name} back to 1 replica...")
-                  patch_replicas(1)
-                  print(f"Waiting for {resource_kind}/{resource_name} to become ready...")
-                  wait_for_ready_pod()
-                  print("Safe restart completed.")
+                  if initial_mcp_replicas not in (0, 1) or initial_qdrant_replicas not in (0, 1):
+                      fail("Qdrant and MCP must each have at most one replica.")
+                  marker = current_marker()
+                  if marker not in (None, job_name):
+                      fail(f"Another Job owns the Qdrant restart marker: {marker}.")
+                  if marker is None and (initial_mcp_replicas == 0 or initial_qdrant_replicas == 0):
+                      fail("A workload is stopped without this Job's restart marker.")
+                  mcp_stop_requested = False
+                  qdrant_stop_requested = False
+                  try:
+                      if marker is None:
+                          patch_marker(job_name)
+                      if initial_qdrant_replicas == 1:
+                          if initial_mcp_replicas == 1:
+                              print(f"Scaling deployment/{mcp_name} to 0 replicas...")
+                              mcp_stop_requested = True
+                              patch_replicas(mcp_url, f"deployment/{mcp_name}", 0)
+                          else:
+                              print("Resuming after MCP stopped; finishing Qdrant restart...")
+                              mcp_stop_requested = True
+                          wait_for_no_pods(mcp_selector)
+                          print(f"Scaling {resource_kind}/{resource_name} to 0 replicas...")
+                          qdrant_stop_requested = True
+                          patch_replicas(resource_url, f"{resource_kind}/{resource_name}", 0)
+                      else:
+                          print("Resuming after Qdrant stopped...")
+                          qdrant_stop_requested = True
+                          if initial_mcp_replicas == 1:
+                              mcp_stop_requested = True
+                              patch_replicas(mcp_url, f"deployment/{mcp_name}", 0)
+                          else:
+                              mcp_stop_requested = True
+                          wait_for_no_pods(mcp_selector)
+                      if qdrant_stop_requested:
+                          print("Waiting for existing Qdrant pods to terminate...")
+                          wait_for_no_pods(selector)
+                          print(
+                              f"Waiting {detach_grace_seconds}s for the ReadWriteOnce volume to detach cleanly..."
+                          )
+                          time.sleep(detach_grace_seconds)
+                          print(f"Scaling {resource_kind}/{resource_name} back to 1 replica...")
+                          patch_replicas(resource_url, f"{resource_kind}/{resource_name}", 1)
+                      print(f"Waiting for {resource_kind}/{resource_name} to become ready...")
+                      qdrant_pod = wait_for_ready_pod(selector, f"{resource_kind}/{resource_name}")
+                      print(f"Scaling deployment/{mcp_name} back to 1 replica...")
+                      if current_replicas(mcp_url, f"deployment/{mcp_name}") == 0:
+                          patch_replicas(mcp_url, f"deployment/{mcp_name}", 1)
+                      mcp_pod = wait_for_ready_pod(mcp_selector, f"deployment/{mcp_name}")
+                      qdrant_node = qdrant_pod["spec"]["nodeName"]
+                      mcp_node = mcp_pod["spec"]["nodeName"]
+                      if qdrant_node != mcp_node:
+                          fail(f"Qdrant and MCP started on different nodes: {qdrant_node}, {mcp_node}.")
+                      mcp_stop_requested = False
+                      patch_marker(None)
+                      print(f"Qdrant and MCP are ready on {qdrant_node}.")
+                      print("Safe restart completed.")
+                  except BaseException:
+                      if qdrant_stop_requested:
+                          try:
+                              if current_replicas(resource_url, f"{resource_kind}/{resource_name}") == 0:
+                                  wait_for_no_pods(selector)
+                                  time.sleep(detach_grace_seconds)
+                                  patch_replicas(resource_url, f"{resource_kind}/{resource_name}", 1)
+                          except BaseException as restore_error:
+                              print(f"Could not restore Qdrant replicas: {restore_error}", file=sys.stderr)
+                      if mcp_stop_requested:
+                          try:
+                              patch_replicas(mcp_url, f"deployment/{mcp_name}", 1)
+                          except BaseException as restore_error:
+                              print(f"Could not restore MCP replicas: {restore_error}", file=sys.stderr)
+                      try:
+                          if (
+                              current_replicas(resource_url, f"{resource_kind}/{resource_name}") == 1
+                              and current_replicas(mcp_url, f"deployment/{mcp_name}") == 1
+                          ):
+                              patch_marker(None)
+                      except BaseException as marker_error:
+                          print(f"Could not clear Qdrant restart marker: {marker_error}", file=sys.stderr)
+                      raise
               env:
                 - name: PYTHONPATH
                   value: "/scripts"
@@ -245,6 +349,11 @@ spec:
                     fieldRef:
                       apiVersion: v1
                       fieldPath: metadata.namespace
+                - name: JOB_NAME
+                  valueFrom:
+                    fieldRef:
+                      apiVersion: v1
+                      fieldPath: metadata.labels['batch.kubernetes.io/job-name']
                 - name: POD_NAME
                   valueFrom:
                     fieldRef:
@@ -309,6 +418,16 @@ spec:
       labels:
         app: qdrant
     spec:
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: topology.kubernetes.io/region
+                    operator: In
+                    values:
+                      - us-west
       containers:
         - name: qdrant
           image: qdrant/qdrant:v1.19.0

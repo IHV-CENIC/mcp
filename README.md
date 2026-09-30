@@ -179,11 +179,22 @@ Qdrant and MCP now live under the same manifest subtree. Deploy these manifests:
 - MCP deployment: [k8s/mcp-gpu.yaml](k8s/mcp-gpu.yaml)
 - Ingress: [k8s/ingress.yaml](k8s/ingress.yaml)
 
-The Qdrant manifest includes a bi-daily safe restart CronJob for the singleton `qdrant`
-StatefulSet. It does not issue a bare `rollout restart`. It scales Qdrant to 0 and waits for
-the old pod to terminate. It gives the `qdrant-storage` ReadWriteOnce volume time to detach
-cleanly. It then scales back to 1. The pod therefore stays under the namespace `<72h` freshness
-window without re-triggering a cross-node attach race.
+The Qdrant StatefulSet prefers West compute. The MCP Pod must share Qdrant's node because
+cross-site API traffic has timed out. The scheduled safe restart CronJob scales MCP to zero
+before it stops Qdrant. It waits for both old Pods to terminate and gives the ReadWriteOnce
+claims 300 seconds to detach. It starts Qdrant, then MCP, and checks that both Pods are Ready
+on the same node. It does not issue a bare `rollout restart`. The restart keeps the Pods under
+the namespace `<72h` freshness window without a cross-node attach race. It starts a normal
+restart when each workload has one replica. It marks Qdrant with the Job name before scaling
+either workload down. A replacement Pod resumes only when that Job owns the marker; it finishes
+the Qdrant restart even if the first Pod stopped only MCP. A new Job will not start a workload
+that was stopped for maintenance or failover. The Job permits six retries and waits for a prior
+Pod to terminate before replacing it. It gives a terminating Pod 1500 seconds to finish its
+cleanup. If the restart fails, it tries to restore Qdrant after a detach wait and then restores
+MCP to one replica. It keeps the first error if recovery also fails. Check the Job log, marker,
+and both replica counts after a failed run or a deleted Job. Before a planned regional handoff,
+suspend the restart CronJob. Wait for any active restart Job to finish and clear its marker.
+Then fence the West writer.
 
 Typical deployment flow:
 
