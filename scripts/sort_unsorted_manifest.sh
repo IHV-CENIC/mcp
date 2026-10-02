@@ -50,9 +50,9 @@ if match is None:
 
 indent = match.group("indent")
 values = "".join(f"{indent}                  - {node}\n" for node in nodes)
-affinity = (
-    f"{indent}affinity:\n"
-    f"{indent}  nodeAffinity:\n"
+node_affinity_header = f"{indent}affinity:\n{indent}  nodeAffinity:\n"
+existing_affinity = text[match.end() :].startswith(node_affinity_header)
+required = (
     f"{indent}    requiredDuringSchedulingIgnoredDuringExecution:\n"
     f"{indent}      nodeSelectorTerms:\n"
     f"{indent}        - matchExpressions:\n"
@@ -61,7 +61,11 @@ affinity = (
     f"{indent}              values:\n"
     f"{values}"
 )
-text = text[: match.end()] + affinity + text[match.end() :]
+if existing_affinity:
+    insert_at = match.end() + len(node_affinity_header)
+    text = text[:insert_at] + required + text[insert_at:]
+else:
+    text = text[: match.end()] + node_affinity_header + required + text[match.end() :]
 path.write_text(text, encoding="utf-8")
 PY
 }
