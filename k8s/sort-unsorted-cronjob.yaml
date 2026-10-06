@@ -29,6 +29,7 @@ spec:
   schedule: "__CRON_SCHEDULE__"
   timeZone: "__CRON_TIME_ZONE__"
   concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 3
   jobTemplate:
