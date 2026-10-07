@@ -1,6 +1,6 @@
 # One-shot Kubernetes Job template for sorting IHV_UPLOAD/_unsorted directly in-cluster.
 #
-# This job mounts the ihv-data-cephfs PVC at /cephfs and reads source media directly from
+# This job mounts the ihv-data-cephfs-west-v1 PVC at /cephfs and reads source media directly from
 # there, which is faster than syncing from S3 and avoids duplicating data in pod-local
 # storage. Block geometry comes from the live PostGIS catalog; S3 is used for report state and
 # artifact upload.
@@ -266,6 +266,6 @@ spec:
       volumes:
         - name: cephfs-data
           persistentVolumeClaim:
-            claimName: ihv-data-cephfs
+            claimName: ihv-data-cephfs-west-v1
         - name: scripts-volume
           emptyDir: {}

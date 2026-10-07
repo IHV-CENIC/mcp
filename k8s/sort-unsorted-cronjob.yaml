@@ -1,6 +1,6 @@
 # Nightly Kubernetes CronJob for sorting IHV_UPLOAD/_unsorted in-cluster.
 #
-# This CronJob mounts the ihv-data-cephfs PVC at /cephfs and reads source media directly
+# This CronJob mounts the ihv-data-cephfs-west-v1 PVC at /cephfs and reads source media directly
 # from there instead of syncing from S3. Block geometry comes from the live PostGIS catalog;
 # S3 is used for report state and artifact upload.
 #
@@ -299,6 +299,6 @@ spec:
           volumes:
             - name: cephfs-data
               persistentVolumeClaim:
-                claimName: ihv-data-cephfs
+                claimName: ihv-data-cephfs-west-v1
             - name: scripts-volume
               emptyDir: {}
