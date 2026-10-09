@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any, Callable
 
 from common.time_helpers import utc_now_iso_offset as _utc_now_iso_offset
@@ -40,7 +42,7 @@ def load_state(state_path: Path) -> dict[str, Any]:
 
 
 def save_state(state_path: Path, state: dict[str, Any]) -> None:
-    """Persist indexer state to disk.
+    """Replace the checkpoint only after a complete, flushed JSON write.
 
     Args:
         state_path: Destination JSON state path.
@@ -48,9 +50,32 @@ def save_state(state_path: Path, state: dict[str, Any]) -> None:
     """
     state["generated_at"] = _utc_now_iso_offset()
     state_path.parent.mkdir(parents=True, exist_ok=True)
-    with state_path.open("w", encoding="utf-8") as handle:
-        json.dump(state, handle, ensure_ascii=False, indent=2)
-        handle.write("\n")
+    temporary: Path | None = None
+    try:
+        with NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=state_path.parent,
+            prefix=f".{state_path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            temporary = Path(handle.name)
+            json.dump(state, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        if state_path.exists():
+            temporary.chmod(state_path.stat().st_mode & 0o777)
+        temporary.replace(state_path)
+        directory = os.open(state_path.parent, os.O_RDONLY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 
 def build_index_config(

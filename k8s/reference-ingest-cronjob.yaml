@@ -180,13 +180,13 @@ spec:
                   memory: 64Mi
           containers:
             - name: index-papers
-              image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-mcp-gpu@sha256:82f1f1fad147df9210573da6ec5c5c7d5779de78602dc2aee2a097d361bd33c7
+              image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-mcp-gpu@sha256:c38aead78664f6de988bbc619e6ad6ea5b0f145f73463334608884edac13ab7b
               imagePullPolicy: IfNotPresent
               command: ["/bin/sh", "-lc"]
               args:
                 - |
                   set -eu
-                  export PYTHONPATH="/app/mcp/src${PYTHONPATH:+:${PYTHONPATH}}"
+                  export PYTHONPATH="/app:/app/mcp/src${PYTHONPATH:+:${PYTHONPATH}}"
                   python -m ihv.index_papers \
                     --papers-dir /storage/papers \
                     --qdrant-url http://qdrant:6333 \
@@ -196,6 +196,16 @@ spec:
                     --overlap-tokens 50 \
                     --parent-target-tokens 1200 \
                     --parent-overlap-tokens 150
+                  python - <<'PYTHON'
+                  import json
+                  from pathlib import Path
+
+                  state = json.loads(Path('/storage/data/reference_papers_state.json').read_text())
+                  errors = sum(bool(info.get('error')) for info in state['docs'].values())
+                  if errors:
+                      raise SystemExit(f'Reference checkpoint contains {errors} document errors.')
+                  print(f"Reference checkpoint verified: {len(state['docs'])} documents, zero errors.")
+                  PYTHON
               env:
                 - name: QDRANT_URL
                   value: http://qdrant:6333
