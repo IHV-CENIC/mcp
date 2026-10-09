@@ -1,5 +1,9 @@
 # MCP Stack
 
+**[MCP endpoint health](https://mcp-ihv-cenic.nrp-nautilus.io/health)** ·
+[Client access guide](../ACCESS.md#ihv-mcp-server). API requests require a project-issued API
+key.
+
 This directory contains MCP-specific operational assets for the `ihv` retrieval stack:
 
 - image definitions for the MCP server
