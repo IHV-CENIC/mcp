@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 import re
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,6 +22,26 @@ from pypdf import PdfReader  # pyright: ignore[reportMissingImports]
 
 
 LOGGER = logging.getLogger(__name__)
+
+
+def _extract_page_with_poppler(path: Path, page_number: int) -> str:
+    """Read one failed page through a bounded, read-only parser fallback."""
+    result = subprocess.run(
+        [
+            "pdftotext",
+            "-f",
+            str(page_number),
+            "-l",
+            str(page_number),
+            "-layout",
+            str(path.resolve()),
+            "-",
+        ],
+        capture_output=True,
+        check=True,
+        timeout=20,
+    )
+    return result.stdout.decode("utf-8", errors="replace").strip(" \t\r\n\f")
 
 
 def _replace_invalid_unicode_surrogates(text: str) -> str:
@@ -162,14 +183,32 @@ def extract_pdf_pages(pdf_path: str | Path) -> list[PdfPageText]:
         try:
             text = _replace_invalid_unicode_surrogates(page.extract_text() or "")
         except Exception as exc:
-            LOGGER.warning(
-                "Could not extract PDF page %s from %s: %s: %s",
-                i,
-                path,
-                type(exc).__name__,
-                exc,
-            )
-            text = ""
+            try:
+                text = _extract_page_with_poppler(path, i)
+            except (OSError, subprocess.SubprocessError) as fallback_error:
+                LOGGER.warning(
+                    "PDF page %s fallback failed for %s: %s",
+                    i,
+                    path,
+                    type(fallback_error).__name__,
+                )
+                text = ""
+            if text:
+                LOGGER.info(
+                    "Recovered PDF page %s from %s with Poppler after %s: %s",
+                    i,
+                    path,
+                    type(exc).__name__,
+                    exc,
+                )
+            else:
+                LOGGER.warning(
+                    "Could not extract PDF page %s from %s: %s: %s",
+                    i,
+                    path,
+                    type(exc).__name__,
+                    exc,
+                )
         pages.append(
             PdfPageText(
                 source_path=str(path.as_posix()),

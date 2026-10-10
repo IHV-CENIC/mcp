@@ -468,6 +468,12 @@ PYTHONPATH=mcp/src python -m ihv.upsert_points --points data/points.jsonl
 Each module owns one pipeline stage: PDF page extraction, page chunking, vector embedding, and
 Qdrant upsert. No direct path under `mcp/scripts/` does this work.
 
+PDF extraction preserves text from healthy pypdf pages. If one page raises an extraction error,
+the extractor tries Poppler `pdftotext` for that page with a 20-second timeout. The CPU, GPU,
+and combined images include Poppler. If both parsers fail, the extractor retains an empty page
+and its diagnostic while preserving later pages. Image-only pages stay empty. OCR qualification
+and dated recovery evidence belong under `tmp/tasks/mcp/`.
+
 Two modules split video media extraction. The `video_extract.py` module owns ffmpeg/ffprobe
 frame work and keyframe segments. The `video_transcription.py` module owns audio extraction,
 Whisper integration, and transcript segment normalization.
