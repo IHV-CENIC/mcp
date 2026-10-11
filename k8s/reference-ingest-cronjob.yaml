@@ -180,7 +180,7 @@ spec:
                   memory: 64Mi
           containers:
             - name: index-papers
-              image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-mcp-gpu@sha256:c38aead78664f6de988bbc619e6ad6ea5b0f145f73463334608884edac13ab7b
+              image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-mcp-gpu@sha256:d64aa6e4c8e713b150fa85694435dca555fc2db100cfcdc78714b29c32f91836
               imagePullPolicy: IfNotPresent
               command: ["/bin/sh", "-lc"]
               args:

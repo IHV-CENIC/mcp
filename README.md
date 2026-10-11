@@ -474,6 +474,13 @@ and combined images include Poppler. If both parsers fail, the extractor retains
 and its diagnostic while preserving later pages. Image-only pages stay empty. OCR qualification
 and dated recovery evidence belong under `tmp/tasks/mcp/`.
 
+The maintained nightly image has native parser and CUDA qualification. The scoped recovery adds
+verified search text for five image-only inputs and repairs one malformed font page. The
+original PDFs remain the authority for figures, tables, signatures, and exact model numbers.
+The OCR text is a one-off recovery input. Automatic OCR remains disabled. See the
+[qualification record](../tmp/tasks/mcp/reference-extraction-2026-10-10.md) for source
+dispositions and verified production readback.
+
 Two modules split video media extraction. The `video_extract.py` module owns ffmpeg/ffprobe
 frame work and keyframe segments. The `video_transcription.py` module owns audio extraction,
 Whisper integration, and transcript segment normalization.
