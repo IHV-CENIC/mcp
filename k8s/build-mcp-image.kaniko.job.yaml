@@ -125,7 +125,8 @@ spec:
             - name: REGISTRY_AUTH_FILE
               value: /docker-config/config.json
             - name: IMAGE_PUBLISH_ATTEMPT_TIMEOUT
-              value: 60m
+              # CUDA archives can still make steady upload progress after one hour.
+              value: 2h
             - name: IMAGE_PUBLISH_PARALLEL_COPIES
               value: "1"
           volumeMounts:
