@@ -59,6 +59,32 @@ spec:
           volumeMounts:
             - name: scripts-volume
               mountPath: /runtime
+        - name: secure-rclone-failure-wrapper
+          image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-failure-runtime@sha256:c6dfe4dcbad21efc83d4cd380dff887813c2b70f4e97340b3b97b6b3383571f6
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -ec
+          args:
+            - cp /opt/ihv-runtime/k8s/run_with_rclone_failure_logging.sh /runtime/k8s/run_with_rclone_failure_logging.sh
+          securityContext:
+            runAsUser: 0
+            runAsGroup: 0
+            runAsNonRoot: false
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 50m
+              memory: 64Mi
+          volumeMounts:
+            - name: scripts-volume
+              mountPath: /runtime
       containers:
         - name: sort-unsorted
           image: __SORTER_IMAGE__
