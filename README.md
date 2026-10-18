@@ -126,8 +126,8 @@ python3 -m venv .venv
 PYTHONPATH=mcp/src ./.venv/bin/python -m ihv.mcp_server
 ```
 
-For local defaults, create `mcp/.env` with the values you need. The environment-variable list
-below names them. Export that file before you start the server.
+For local defaults, create `mcp/.env` with the values we need. The environment-variable list
+below names them. Export that file before we start the server.
 
 This path is for isolated development and tests only. Production MCP runs in Kubernetes. Do not
 supervise a repository checkout with launchd or publish a workstation process through a tunnel.
@@ -218,9 +218,9 @@ resources. A kubeconfig with `ordingj` as its default namespace therefore cannot
 second Qdrant stack. It also cannot create a stale MCP ingress in the wrong namespace.
 
 The manifest launches `python -m ihv.mcp_server` from the image `mcp/src` package path. Update
-its image reference before you apply it to your own registry. The maintained deployment uses
-the immutable GitLab digest of the live GPU-capable artifact. It does not use a Docker Hub
-`latest` tag, so the running package version stays explicit.
+its image reference before we apply it to our own registry. The maintained deployment uses the
+immutable GitLab digest of the live GPU-capable artifact. It does not use a Docker Hub `latest`
+tag, so the running package version stays explicit.
 
 The always-on API does not request a GPU. A representative single-query CPU embedding takes
 about 0.18 seconds and keeps the public search path responsive. The nightly reference-ingestion
