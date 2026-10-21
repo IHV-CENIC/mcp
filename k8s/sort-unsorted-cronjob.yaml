@@ -59,7 +59,7 @@ spec:
                           - us-west
           initContainers:
             - name: install-runtime-scripts
-              image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-failure-runtime@sha256:97e52aa3487d8d65736c04cfc3f5b16022abc8572f5f5652839d99d500ae3113
+              image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-failure-runtime@sha256:c6dfe4dcbad21efc83d4cd380dff887813c2b70f4e97340b3b97b6b3383571f6
               imagePullPolicy: IfNotPresent
               command:
                 - /bin/sh
@@ -112,6 +112,7 @@ spec:
                   mountPath: /runtime
           containers:
             - name: sort-unsorted
+              workingDir: /scripts
               image: __SORTER_IMAGE__
               imagePullPolicy: IfNotPresent
               command: ["/scripts/k8s/run_with_rclone_failure_logging.sh", "sh", "-lc"]
@@ -248,6 +249,13 @@ spec:
                     name: ihv-failure-slack
                     optional: true
               env:
+                - name: FAILURE_ALERT_AUDIT_URL
+                  value: http://ihv-alert-audit.ihv-cenic.svc:8080/chirpstack-integration?event=alert_delivery
+                - name: FAILURE_ALERT_AUDIT_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: map-sensor-ingestion-runtime
+                      key: SENSOR_INGESTION_TOKEN
                 - name: PYTHONPATH
                   value: "/scripts"
                 - name: S3_BUCKET
