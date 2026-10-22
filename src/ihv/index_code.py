@@ -14,7 +14,6 @@ from pathlib import Path
 from ihv.code_indexer import index_code_files
 from ihv.indexer_cli_parser import (
     IndexerCommandParserSpec,
-    build_indexer_command_parser,
 )
 from ihv.indexer_cli_runner import (
     build_indexer_run_settings,
@@ -45,7 +44,7 @@ def _build_parser() -> argparse.ArgumentParser:
         Parser containing the shared source, target, and execution settings.
     """
 
-    return build_indexer_command_parser(_PARSER_SPEC)
+    return _PARSER_SPEC.build_parser()
 
 
 def _run_indexer(args: argparse.Namespace) -> dict[str, object]:

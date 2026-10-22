@@ -6,23 +6,12 @@ import argparse
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-
-from ihv.indexer_cli_arguments import (
-    add_collection_arg,
-    add_embedding_model_arg,
-    add_extensions_arg,
-    add_force_reindex_arg,
-    add_max_files_arg,
-    add_path_arg,
-    add_qdrant_url_arg,
-    add_recreate_collection_arg,
-    add_state_path_arg,
-)
+from typing import Any
 
 
 @dataclass(frozen=True)
 class IndexerCommandParserSpec:
-    """Configuration bundle for one shared indexer CLI parser.
+    """Store command defaults and build a fresh parser for each invocation.
 
     Args:
         description: Parser description shown in ``--help`` output.
@@ -56,59 +45,91 @@ class IndexerCommandParserSpec:
     force_flag: str = "--force-reindex"
     force_dest: str = "force_reindex"
 
+    def build_parser(self) -> argparse.ArgumentParser:
+        """Build a fresh parser with this command's complete shared argument contract.
 
-def build_parser(description: str) -> argparse.ArgumentParser:
-    """Return a shared parser shell for indexer entrypoints."""
-    return argparse.ArgumentParser(description=description)
+        Returns:
+            A new parser with source, target, state, and execution options installed.
+
+        Raises:
+            ValueError: If extension defaults have no accompanying help text.
+        """
+        parser = argparse.ArgumentParser(description=self.description)
+        _add_path_argument(
+            parser,
+            self.path_flag,
+            default=self.path_default,
+            required=self.path_required,
+            help_text=self.path_help,
+        )
+        parser.add_argument(
+            "--qdrant-url", default="http://localhost:6333", help="Qdrant server URL"
+        )
+        parser.add_argument(
+            "--collection", default=self.collection_default, help="Qdrant collection name"
+        )
+        parser.add_argument(
+            "--embedding-model",
+            default=self.embedding_model_default,
+            help="Embedding model name",
+        )
+        _add_path_argument(
+            parser, self.state_flag, default=self.state_default, help_text=self.state_help
+        )
+        if self.extensions_default is not None:
+            if self.extensions_help is None:
+                raise ValueError(
+                    "extensions_help is required when extensions_default is provided"
+                )
+            parser.add_argument(
+                "--extensions",
+                nargs="+",
+                default=list(self.extensions_default),
+                help=self.extensions_help,
+            )
+        parser.add_argument(
+            "--max-files",
+            type=int,
+            default=0,
+            help="Maximum number of files to index (for testing)",
+        )
+        parser.add_argument(
+            self.force_flag,
+            action="store_true",
+            dest=self.force_dest,
+            help="Force reindex of all files regardless of modification time",
+        )
+        parser.add_argument(
+            "--recreate-collection",
+            action="store_true",
+            help="Delete and recreate the Qdrant collection",
+        )
+        return parser
 
 
-def build_indexer_command_parser(
-    spec: IndexerCommandParserSpec,
-) -> argparse.ArgumentParser:
-    """Build the shared parser shell used by the indexer CLI entrypoints.
+def _add_path_argument(
+    parser: argparse.ArgumentParser,
+    flag: str,
+    *,
+    help_text: str,
+    default: Path | None = None,
+    required: bool = False,
+) -> None:
+    """Register a source or state path with its required/default policy.
 
     Args:
-        spec: Typed parser configuration for one indexer CLI.
-
-    Returns:
-        The configured argument parser with the shared indexer CLI arguments installed.
-
-    Raises:
-        ValueError: If extension defaults are supplied without extension help text.
+        parser: Existing command parser that receives the argument.
+        flag: Long option for the path.
+        help_text: Help text for the option.
+        default: Path used when the option is optional and absent.
+        required: Whether the caller must supply the option instead of a default.
     """
-    parser = build_parser(spec.description)
-    add_path_arg(
-        parser,
-        spec.path_flag,
-        default=spec.path_default,
-        required=spec.path_required,
-        help_text=spec.path_help,
-    )
-    add_qdrant_url_arg(parser)
-    add_collection_arg(parser, default=spec.collection_default)
-    add_embedding_model_arg(parser, default=spec.embedding_model_default)
-    add_state_path_arg(
-        parser,
-        flag=spec.state_flag,
-        default=spec.state_default,
-        help_text=spec.state_help,
-    )
-    if spec.extensions_default is not None:
-        if spec.extensions_help is None:
-            raise ValueError("extensions_help is required when extensions_default is provided")
-        add_extensions_arg(
-            parser,
-            default=list(spec.extensions_default),
-            help_text=spec.extensions_help,
-        )
-    add_max_files_arg(parser)
-    add_force_reindex_arg(parser, flag=spec.force_flag, dest=spec.force_dest)
-    add_recreate_collection_arg(parser)
-    return parser
+    kwargs: dict[str, Any] = {"type": Path, "help": help_text}
+    if required:
+        kwargs["required"] = True
+    else:
+        kwargs["default"] = default
+    parser.add_argument(flag, **kwargs)
 
 
-__all__ = [
-    "IndexerCommandParserSpec",
-    "build_indexer_command_parser",
-    "build_parser",
-]
+__all__ = ["IndexerCommandParserSpec"]

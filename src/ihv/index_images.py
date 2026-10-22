@@ -12,10 +12,9 @@ from functools import partial
 from pathlib import Path
 
 from ihv.image_indexer import ImageIndexRequest, index_images
-from ihv.indexer_cli_arguments import add_toggle_arg_pair
+from ihv.indexer_artifact_arguments import add_toggle_arg_pair
 from ihv.indexer_cli_parser import (
     IndexerCommandParserSpec,
-    build_indexer_command_parser,
 )
 from ihv.indexer_cli_runner import (
     build_indexer_run_settings,
@@ -46,7 +45,7 @@ def _build_parser() -> argparse.ArgumentParser:
         Parser containing shared index settings and image extraction controls.
     """
 
-    parser = build_indexer_command_parser(_PARSER_SPEC)
+    parser = _PARSER_SPEC.build_parser()
     add_toggle_arg_pair(
         parser,
         enabled_flag="--use-ocr",

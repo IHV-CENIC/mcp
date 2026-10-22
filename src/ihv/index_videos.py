@@ -11,13 +11,12 @@ import argparse
 from functools import partial
 from pathlib import Path
 
-from ihv.indexer_cli_arguments import (
+from ihv.indexer_artifact_arguments import (
     add_chunking_args,
     add_toggle_arg_pair,
 )
 from ihv.indexer_cli_parser import (
     IndexerCommandParserSpec,
-    build_indexer_command_parser,
 )
 from ihv.indexer_cli_runner import (
     build_indexer_run_settings,
@@ -49,7 +48,7 @@ def _build_parser() -> argparse.ArgumentParser:
         Parser containing shared index settings and video extraction controls.
     """
 
-    parser = build_indexer_command_parser(_PARSER_SPEC)
+    parser = _PARSER_SPEC.build_parser()
     add_chunking_args(parser, target_default=300, overlap_default=50)
     add_toggle_arg_pair(
         parser,

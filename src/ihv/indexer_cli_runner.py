@@ -4,34 +4,12 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
 from typing import Any
 
 from ihv.indexer_cli_parser import IndexerCommandParserSpec
 from ihv.indexer_cli_summary import print_index_summary
 from ihv.indexer_entrypoint_helpers import IndexerRunSettings
 from common.numeric_values import positive_int_or_none as _positive_int_or_none
-
-
-@dataclass(frozen=True)
-class IndexerCliRunSpec:
-    """Configuration bundle for one shared indexer CLI execution.
-
-    Args:
-        parser: Configured parser for the CLI entrypoint.
-        run_indexer: Callback that executes indexing using the parsed arguments.
-        summary_style: Summary output style passed to ``print_index_summary``. Defaults to the
-            multiline standard used by code, image, and video indexing commands.
-        summary_label: Summary label passed to ``print_index_summary``. Defaults to
-            ``"Indexing complete"`` for those standard commands.
-        include_failed: Whether the summary should include the failed count.
-    """
-
-    parser: argparse.ArgumentParser
-    run_indexer: Callable[[argparse.Namespace], Mapping[str, Any]]
-    summary_style: str = "multiline"
-    summary_label: str = "Indexing complete"
-    include_failed: bool = True
 
 
 def build_indexer_run_settings(
@@ -78,30 +56,6 @@ def _flag_destination(flag: str) -> str:
     return flag.removeprefix("--").replace("-", "_")
 
 
-def run_indexer_cli(
-    spec: IndexerCliRunSpec,
-    argv: Sequence[str] | None = None,
-) -> int:
-    """Run one indexer CLI using a shared parse, dispatch, and summary-print flow.
-
-    Args:
-        spec: Typed run configuration for one indexer CLI.
-        argv: Optional argument vector to parse instead of process-level ``sys.argv``.
-
-    Returns:
-        ``0`` after successful argument parsing, execution, and summary printing.
-    """
-    args = spec.parser.parse_args(argv)
-    result = spec.run_indexer(args)
-    print_index_summary(
-        result,
-        style=spec.summary_style,
-        label=spec.summary_label,
-        include_failed=spec.include_failed,
-    )
-    return 0
-
-
 def run_indexer_cli_main(
     argv: Sequence[str] | None = None,
     *,
@@ -111,11 +65,11 @@ def run_indexer_cli_main(
     summary_label: str = "Indexing complete",
     include_failed: bool = True,
 ) -> int:
-    """Build and run one package-owned indexer command.
+    """Parse, dispatch, and summarize one package-owned indexer command.
 
-    This adapter keeps parser construction lazy so repeated in-process command calls retain the
-    former fresh-parser behavior while entrypoint modules can bind their local parser and typed
-    request mapper without repeating the same ``main`` wrapper.
+    Build the parser on every invocation. Entrypoints supply their parser factory,
+    artifact request mapper, and summary policy directly. Parsing and indexing errors
+    propagate before any completion summary is printed.
 
     Args:
         argv: Optional argument vector to parse instead of process-level ``sys.argv``.
@@ -129,21 +83,16 @@ def run_indexer_cli_main(
         ``0`` after successful parser construction and shared CLI dispatch.
     """
 
-    return run_indexer_cli(
-        IndexerCliRunSpec(
-            parser=parser_factory(),
-            run_indexer=run_indexer,
-            summary_style=summary_style,
-            summary_label=summary_label,
-            include_failed=include_failed,
-        ),
-        argv=argv,
+    parser = parser_factory()
+    args = parser.parse_args(argv)
+    result = run_indexer(args)
+    print_index_summary(
+        result,
+        style=summary_style,
+        label=summary_label,
+        include_failed=include_failed,
     )
+    return 0
 
 
-__all__ = [
-    "IndexerCliRunSpec",
-    "build_indexer_run_settings",
-    "run_indexer_cli",
-    "run_indexer_cli_main",
-]
+__all__ = ["build_indexer_run_settings", "run_indexer_cli_main"]
