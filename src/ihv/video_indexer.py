@@ -17,7 +17,8 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from ihv import indexing_results, indexing_runtime, indexing_upsert
+from ihv import indexing_results, indexing_upsert
+from ihv.indexing_progress import IndexingRunContext
 from ihv.artifact_chunking import chunk_video_segments
 from ihv.chunk_models import (
     VideoTextSegment,
@@ -93,7 +94,7 @@ def index_videos(request: VideoIndexRequest) -> dict[str, object]:
     """
 
     def _index_video_path(
-        context: indexing_runtime.IndexingRunContext,
+        context: IndexingRunContext,
         video_path: Path,
         source_path: str,
         mtime_iso: str,

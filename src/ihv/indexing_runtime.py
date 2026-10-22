@@ -9,43 +9,16 @@ from typing import Any, Callable, Iterable
 from ihv.embedding_config import load_embedding_runtime_config
 from ihv.embeddings import create_text_embedder
 from ihv.indexing_results import IndexingPathResult, build_unprocessed_result
-from ihv.indexing_progress import (
-    IndexingRunContext,
-    increment_indexing_count,
-    persist_indexing_result,
-    should_skip_indexing_path,
-)
+from ihv.indexing_progress import IndexingRunContext as _IndexingRunContext
 from ihv.indexing_state import load_state, save_state
 from ihv import qdrant_transport
 from common.time_helpers import format_file_mtime_utc as _format_file_mtime_utc
 
 
 IndexingPathProcessor = Callable[
-    [IndexingRunContext, Path, str, str],
+    [_IndexingRunContext, Path, str, str],
     IndexingPathResult,
 ]
-IndexingLoopPathProcessor = Callable[[Path, str, str], IndexingPathResult]
-
-
-@dataclass(frozen=True)
-class IndexingContextRequest:
-    """Configuration bundle for shared indexing context setup.
-
-    Attributes:
-        state_path: JSON state file used to persist indexing progress.
-        current_config: Current config snapshot for change detection.
-        qdrant_url: Base URL for the target Qdrant instance.
-        collection: Qdrant collection used for upsert operations.
-        embedding_model: Embedding model identifier for text encoding.
-        recreate_collection: Whether to recreate the Qdrant collection before indexing.
-    """
-
-    state_path: Path
-    current_config: dict[str, Any]
-    qdrant_url: str
-    collection: str
-    embedding_model: str
-    recreate_collection: bool
 
 
 @dataclass(frozen=True)
@@ -77,33 +50,14 @@ class IndexingRunRequest:
     process_path: IndexingPathProcessor
 
 
-@dataclass(frozen=True)
-class IndexingLoopRequest:
-    """Configuration bundle for one shared per-file indexing loop.
-
-    Attributes:
-        context: Shared indexing runtime context.
-        paths: Source paths discovered for the current run.
-        force_reindex: Whether unchanged files should still be reprocessed.
-        max_files: Optional limit on processed plus skipped paths.
-        process_path: Per-path callback that performs extraction and indexing.
-    """
-
-    context: IndexingRunContext
-    paths: Iterable[Path]
-    force_reindex: bool
-    max_files: int | None
-    process_path: IndexingLoopPathProcessor
-
-
-def build_indexing_context(request: IndexingContextRequest) -> IndexingRunContext:
-    """Prepare shared state, embedder, and Qdrant client for an indexer run.
+def _build_indexing_context(request: IndexingRunRequest) -> _IndexingRunContext:
+    """Load progress and initialize embedding and Qdrant clients for one request.
 
     Args:
-        request: Typed indexing context setup configuration.
+        request: Full run settings used to initialize the shared context.
 
     Returns:
-        The fully prepared indexing runtime context for the run.
+        Mutable progress and clients shared by all paths in this run.
     """
     state = load_state(request.state_path)
     docs = state.get("docs")
@@ -130,7 +84,7 @@ def build_indexing_context(request: IndexingContextRequest) -> IndexingRunContex
         recreate_collection=request.recreate_collection,
     )
 
-    return IndexingRunContext(
+    return _IndexingRunContext(
         state_path=request.state_path,
         state=state,
         docs=docs,
@@ -141,14 +95,20 @@ def build_indexing_context(request: IndexingContextRequest) -> IndexingRunContex
     )
 
 
-def run_indexing_loop(request: IndexingLoopRequest) -> dict[str, int]:
+def _run_indexing_loop(
+    request: IndexingRunRequest, context: _IndexingRunContext
+) -> dict[str, int]:
     """Run the shared per-file indexing loop for one indexer invocation.
 
     Args:
-        request: Typed per-file indexing loop configuration.
+        request: Full run settings and path processor.
+        context: Mutable progress and clients for this run.
 
     Returns:
         Processed, skipped, and failed path counts for the run.
+
+    Raises:
+        ValueError: If the status is unknown or a failed result has an error value of None.
     """
     counts = {"processed": 0, "skipped": 0, "failed": 0}
 
@@ -162,8 +122,7 @@ def run_indexing_loop(request: IndexingLoopRequest) -> dict[str, int]:
         source_path = path.as_posix()
         mtime_iso = _format_file_mtime_utc(path.stat().st_mtime)
 
-        if should_skip_indexing_path(
-            request.context,
+        if context.should_skip(
             source_path=source_path,
             mtime_iso=mtime_iso,
             force_reindex=request.force_reindex,
@@ -172,59 +131,43 @@ def run_indexing_loop(request: IndexingLoopRequest) -> dict[str, int]:
             continue
 
         try:
-            result = request.process_path(path, source_path, mtime_iso)
+            result = request.process_path(context, path, source_path, mtime_iso)
         except Exception as exc:
             result = build_unprocessed_result(
                 status="failed",
                 error=f"{type(exc).__name__}: {exc}",
             )
 
-        persist_indexing_result(
-            request.context,
+        context.record_result(
             source_path=source_path,
             mtime_iso=mtime_iso,
             result=result,
         )
-        increment_indexing_count(counts, result.status)
+        if result.status not in counts:
+            raise ValueError(f"unknown indexing status: {result.status}")
+        counts[result.status] += 1
 
-    save_state(request.context.state_path, request.context.state)
+    save_state(context.state_path, context.state)
     return counts
 
 
 def run_indexer(request: IndexingRunRequest) -> dict[str, object]:
-    """Run a full indexing entrypoint using the shared setup and loop helpers.
+    """Run setup, per-path processing, and incremental checkpoints from one request.
+
+    Processor exceptions become failed results. Setup, source-stat, and checkpoint
+    errors propagate. Save each valid result before counting it, then save the final state.
 
     Args:
         request: Typed runtime request describing setup, discovery, and per-path processing.
 
     Returns:
         Summary counts plus the persisted state path and target collection name.
-    """
-    context = build_indexing_context(
-        IndexingContextRequest(
-            state_path=request.state_path,
-            current_config=request.current_config,
-            qdrant_url=request.qdrant_url,
-            collection=request.collection,
-            embedding_model=request.embedding_model,
-            recreate_collection=request.recreate_collection,
-        )
-    )
 
-    counts = run_indexing_loop(
-        IndexingLoopRequest(
-            context=context,
-            paths=request.paths,
-            force_reindex=request.force_reindex,
-            max_files=request.max_files,
-            process_path=lambda path, source_path, mtime_iso: request.process_path(
-                context,
-                path,
-                source_path,
-                mtime_iso,
-            ),
-        ),
-    )
+    Raises:
+        ValueError: If a failed result has an error value of None or an unknown status.
+    """
+    context = _build_indexing_context(request)
+    counts = _run_indexing_loop(request, context)
     return {
         **counts,
         "state_path": str(request.state_path),

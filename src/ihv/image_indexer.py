@@ -16,7 +16,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from ihv import indexing_results, indexing_runtime, indexing_upsert
+from ihv import indexing_results, indexing_upsert
+from ihv.indexing_progress import IndexingRunContext
 from ihv.artifact_chunking import chunk_images
 from ihv.chunk_models import ImageTextChunk
 from ihv.file_discovery import iter_files_by_extensions
@@ -69,7 +70,7 @@ def index_images(request: ImageIndexRequest) -> dict[str, object]:
     """
 
     def _index_image_path(
-        context: indexing_runtime.IndexingRunContext,
+        context: IndexingRunContext,
         image_path: Path,
         source_path: str,
         mtime_iso: str,

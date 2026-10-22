@@ -6,7 +6,8 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
-from ihv import indexing_results, indexing_runtime, indexing_upsert
+from ihv import indexing_results, indexing_upsert
+from ihv.indexing_progress import IndexingRunContext
 from ihv.chunk_models import ChunkRecord, PageRecord
 from ihv.chunk_source import title_from_source_path
 from ihv.file_discovery import iter_files_by_extensions
@@ -110,7 +111,7 @@ def index_papers(request: PaperIndexRequest) -> dict[str, object]:
     parent_enabled = bool(request.parent_target_tokens and request.parent_target_tokens > 0)
 
     def _index_paper_path(
-        context: indexing_runtime.IndexingRunContext,
+        context: IndexingRunContext,
         pdf_path: Path,
         source_path: str,
         mtime_iso: str,

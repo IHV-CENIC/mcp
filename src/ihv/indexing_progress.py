@@ -32,120 +32,67 @@ class IndexingRunContext:
     embedding_batch_size: int
     client: Any
 
+    def should_skip(
+        self,
+        *,
+        source_path: str,
+        mtime_iso: str,
+        force_reindex: bool,
+    ) -> bool:
+        """Check whether this run can reuse an unchanged, error-free source.
 
-def should_skip_indexing_path(
-    context: IndexingRunContext,
-    *,
-    source_path: str,
-    mtime_iso: str,
-    force_reindex: bool,
-) -> bool:
-    """Return whether an unchanged source can be skipped for this run.
+        Args:
+            source_path: Source identity stored in document progress.
+            mtime_iso: Current modification time in normalized UTC form.
+            force_reindex: Whether the caller requires all paths to be processed.
 
-    Args:
-        context: Shared indexing runtime context.
-        source_path: Source path being considered for indexing.
-        mtime_iso: Current source modification time in normalized UTC form.
-        force_reindex: Whether the caller requested a full reindex regardless of state.
+        Returns:
+            Whether matching progress can be reused with the current configuration.
+        """
+        previous = self.docs.get(source_path)
+        return (
+            not force_reindex
+            and not self.config_changed
+            and isinstance(previous, dict)
+            and previous.get("mtime") == mtime_iso
+            and not previous.get("error")
+        )
 
-    Returns:
-        `True` when persisted state shows the source is unchanged and error-free.
-    """
-    previous = context.docs.get(source_path)
-    return (
-        not force_reindex
-        and not context.config_changed
-        and isinstance(previous, dict)
-        and previous.get("mtime") == mtime_iso
-        and not previous.get("error")
-    )
+    def record_result(
+        self,
+        *,
+        source_path: str,
+        mtime_iso: str,
+        result: IndexingPathResult,
+    ) -> None:
+        """Validate one result and persist its document progress immediately.
 
+        Extra fields can replace standard fields. An explicit result error takes
+        precedence over an extra error field. Update the existing document mapping
+        before saving the complete run state.
 
-def persist_doc_state(
-    context: IndexingRunContext,
-    *,
-    source_path: str,
-    mtime_iso: str,
-    doc_id: str | None,
-    chunks: int,
-    error: str | None = None,
-    extra_fields: dict[str, object] | None = None,
-) -> None:
-    """Write one document's state entry and persist the state file.
+        Args:
+            source_path: Source identity associated with the result.
+            mtime_iso: Current modification time in normalized UTC form.
+            result: Processed, skipped, or failed result to persist.
 
-    Args:
-        context: Shared indexing runtime context whose state should be updated.
-        source_path: Source path being recorded.
-        mtime_iso: Current source modification time in normalized UTC form.
-        doc_id: Persisted document identifier, if one exists.
-        chunks: Number of generated chunks for the source path.
-        error: Optional failure or skip reason.
-        extra_fields: Optional extra state fields for this document.
-    """
-    doc_state: dict[str, object] = {
-        "mtime": mtime_iso,
-        "doc_id": doc_id,
-        "chunks": chunks,
-    }
-    if extra_fields:
-        doc_state.update(extra_fields)
-    if error is not None:
-        doc_state["error"] = error
+        Raises:
+            ValueError: If a failed result has an error value of None.
+        """
+        if result.status == "failed" and result.error is None:
+            raise ValueError("failed indexing results require an error message")
+        doc_state: dict[str, object] = {
+            "mtime": mtime_iso,
+            "doc_id": result.doc_id,
+            "chunks": result.chunks,
+        }
+        if result.extra_fields:
+            doc_state.update(result.extra_fields)
+        if result.error is not None:
+            doc_state["error"] = result.error
 
-    context.docs[source_path] = doc_state
-    save_state(context.state_path, context.state)
-
-
-def persist_indexing_result(
-    context: IndexingRunContext,
-    *,
-    source_path: str,
-    mtime_iso: str,
-    result: IndexingPathResult,
-) -> None:
-    """Persist one path result after validating its state payload.
-
-    Args:
-        context: Shared indexing runtime context whose state should be updated.
-        source_path: Source path associated with the result.
-        mtime_iso: Current source modification time in normalized UTC form.
-        result: Processed, skipped, or failed result to persist.
-
-    Raises:
-        ValueError: If a failed result does not include an error message.
-    """
-    if result.status == "failed" and result.error is None:
-        raise ValueError("failed indexing results require an error message")
-    persist_doc_state(
-        context,
-        source_path=source_path,
-        mtime_iso=mtime_iso,
-        doc_id=result.doc_id,
-        chunks=result.chunks,
-        error=result.error,
-        extra_fields=result.extra_fields,
-    )
+        self.docs[source_path] = doc_state
+        save_state(self.state_path, self.state)
 
 
-def increment_indexing_count(counts: dict[str, int], status: str) -> None:
-    """Increment the counter for a known indexing result status.
-
-    Args:
-        counts: Mutable run counters keyed by indexing result status.
-        status: Result status whose counter should be incremented.
-
-    Raises:
-        ValueError: If `status` is not represented in `counts`.
-    """
-    if status not in counts:
-        raise ValueError(f"unknown indexing status: {status}")
-    counts[status] += 1
-
-
-__all__ = [
-    "IndexingRunContext",
-    "increment_indexing_count",
-    "persist_doc_state",
-    "persist_indexing_result",
-    "should_skip_indexing_path",
-]
+__all__ = ["IndexingRunContext"]

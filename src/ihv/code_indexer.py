@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ihv import indexing_results, indexing_runtime, indexing_upsert
+from ihv import indexing_results, indexing_upsert
+from ihv.indexing_progress import IndexingRunContext
 from ihv.artifact_chunking import chunk_code_symbols
 from ihv.code_metadata import extract_code_metadata
 from ihv.file_discovery import iter_files_by_extensions
@@ -28,7 +29,7 @@ def index_code_files(settings: IndexerRunSettings) -> dict[str, object]:
     """
 
     def _index_code_path(
-        context: indexing_runtime.IndexingRunContext,
+        context: IndexingRunContext,
         code_path: Path,
         source_path: str,
         mtime_iso: str,
