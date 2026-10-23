@@ -63,16 +63,16 @@ consumes.
 
 ### Retrieval modules
 
-Eight modules own retrieval: `retrieval_config.py`, `retrieval_payloads.py`,
-`retrieval_filters.py`, `retrieval_candidates.py`, `retrieval_ranking.py`, `retrieval_bm25.py`,
-`retrieval_search.py`, and `retrieval_fetch.py`. They own shared settings, normalized payload
-fields, and Qdrant/path filtering. They own candidate records and dense/keyword collection,
-score normalization/fusion, and reranking. They own BM25 refresh, cached search orchestration,
-and parent-aware fetch resolution.
+Seven modules own retrieval: `retrieval_config.py`, `retrieval_payloads.py`,
+`retrieval_filters.py`, `retrieval_candidates.py`, `retrieval_bm25.py`, `retrieval_search.py`,
+and `retrieval_fetch.py`. They own shared settings, normalized payload fields, Qdrant/path
+filtering, candidate collection, BM25 refresh, complete search, and parent-aware fetch
+resolution.
 
-The `bm25.py` module exposes only its document and in-memory index contracts. Generic score
-policy stays in `retrieval_ranking.py`. The MCP server composes `HybridSearch.search_results`
-and `fetch_retrieval_result` directly. There is no aggregate search/fetch or support facade.
+`HybridSearch` owns score normalization, fusion, parent deduplication, and reranking with its
+bound settings and embedder. These steps stay private to complete search. The `bm25.py` module
+exposes only its document and in-memory index contracts. The MCP server composes
+`HybridSearch.search_results` and `fetch_retrieval_result` directly.
 
 ## Layout
 

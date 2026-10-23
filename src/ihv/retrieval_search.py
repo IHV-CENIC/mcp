@@ -8,24 +8,47 @@ deduplication, reranking, and formatting pipeline over candidates collected by
 
 from __future__ import annotations
 
+import math
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
 from ihv.bm25 import BM25Index
 from ihv.retrieval_bm25 import refresh_bm25_index
 from ihv.retrieval_candidates import (
+    RetrievalSearchCandidate,
     merge_keyword_candidates as _merge_keyword_candidates,
     query_dense_candidates as _query_dense_candidates,
 )
 from ihv.retrieval_config import RetrievalConfig
-from ihv.retrieval_ranking import (
-    RetrievalRerankRequest,
-    combine_candidate_scores,
-    dedupe_ranked_candidates_by_parent,
-    rerank_candidates,
-)
 from ihv.result_formatting import format_search_result
+
+
+def _cosine_similarity(a: Sequence[float], b: Sequence[float]) -> float:
+    """Return cosine similarity, or zero when either vector has zero magnitude."""
+    dot = 0.0
+    na = 0.0
+    nb = 0.0
+    for x, y in zip(a, b, strict=False):
+        dot += x * y
+        na += x * x
+        nb += y * y
+    denom = math.sqrt(na) * math.sqrt(nb)
+    if denom <= 0.0:
+        return 0.0
+    return dot / denom
+
+
+def _minmax_normalize(values: Sequence[float]) -> list[float]:
+    """Normalize scores to zero through one, keeping equal scores at zero."""
+    if not values:
+        return []
+    low = min(values)
+    high = max(values)
+    if high <= low:
+        return [0.0 for _ in values]
+    return [(value - low) / (high - low) for value in values]
 
 
 @dataclass
@@ -107,28 +130,32 @@ class HybridSearch:
             limit=limit,
             allowed_path_prefixes=self.config.allowed_path_prefixes,
         )
-        combined = combine_candidate_scores(
-            dense.candidates,
-            vec_ids=dense.candidate_ids,
-            vec_scores=dense.candidate_scores,
-            kw_ids=keyword_ids,
-            kw_scores=keyword_scores,
-            keyword_weight=self.config.keyword_weight,
+        vec_norm_by_id = dict(
+            zip(dense.candidate_ids, _minmax_normalize(dense.candidate_scores), strict=False)
         )
+        kw_norm_by_id = dict(zip(keyword_ids, _minmax_normalize(keyword_scores), strict=False))
+        combined: list[tuple[float, RetrievalSearchCandidate]] = []
+        for chunk_id, item in dense.candidates.items():
+            vec_n = float(vec_norm_by_id.get(chunk_id, 0.0))
+            kw_n = float(kw_norm_by_id.get(chunk_id, 0.0))
+            combined_score = (1.0 - self.config.keyword_weight) * vec_n + (
+                self.config.keyword_weight * kw_n
+            )
+            combined.append((combined_score, item))
+        combined.sort(key=lambda item: item[0], reverse=True)
 
         if self.config.hierarchical_enabled and combined:
-            combined = dedupe_ranked_candidates_by_parent(combined)
+            deduped: list[tuple[float, RetrievalSearchCandidate]] = []
+            seen_parent_keys: set[str] = set()
+            for combined_score, item in combined:
+                parent_key = str(item.get("parent_id") or item.get("id"))
+                if parent_key in seen_parent_keys:
+                    continue
+                seen_parent_keys.add(parent_key)
+                deduped.append((combined_score, item))
+            combined = deduped
         if self.config.rerank_enabled and combined:
-            combined = rerank_candidates(
-                RetrievalRerankRequest(
-                    combined=combined,
-                    query_vector=dense.query_vector,
-                    embedder=self.embedder,
-                    limit=limit,
-                    rerank_top_n_default=self.config.rerank_top_n_default,
-                    rerank_text_chars=self.config.rerank_text_chars,
-                )
-            )
+            combined = self._rerank(combined, dense.query_vector, limit)
 
         return [
             format_search_result(
@@ -138,6 +165,42 @@ class HybridSearch:
             )
             for _, item in combined[:limit]
         ]
+
+    def _rerank(
+        self,
+        combined: list[tuple[float, RetrievalSearchCandidate]],
+        query_vector: Sequence[float],
+        limit: int,
+    ) -> list[tuple[float, RetrievalSearchCandidate]]:
+        """Rerank the configured window, retaining fused order if embedding fails.
+
+        Args:
+            combined: Candidates after fusion and optional parent deduplication.
+            query_vector: Dense query vector used to score document vectors.
+            limit: Clamped search result count used to size the rerank window.
+
+        Returns:
+            Reordered window followed by untouched candidates, or the fused order on failure.
+        """
+        combined = list(combined)
+        rerank_n = max(limit, limit * 3, self.config.rerank_top_n_default)
+        top = combined[:rerank_n]
+        texts = [
+            str(item.get("text") or "")[: max(0, self.config.rerank_text_chars)]
+            for _, item in top
+        ]
+        try:
+            doc_vectors = [vector.tolist() for vector in self.embedder.embed(texts)]
+            similarities = [
+                _cosine_similarity(query_vector, document_vector)
+                for document_vector in doc_vectors
+            ]
+            similarity_scores = _minmax_normalize(similarities)
+            reranked = list(zip(similarity_scores, top, strict=True))
+            reranked.sort(key=lambda item: item[0], reverse=True)
+            return [item[1] for item in reranked] + combined[rerank_n:]
+        except Exception:
+            return combined
 
 
 __all__ = ["HybridSearch"]
