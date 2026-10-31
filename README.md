@@ -11,68 +11,10 @@ This directory contains MCP-specific operational assets for the `ihv` retrieval 
 - helper scripts for running and validating the server
 - documentation for deployment and usage
 
-The MCP server entrypoint lives in [src/ihv/mcp_server.py](src/ihv/mcp_server.py). Transport
-helpers split across [src/ihv/mcp_server_config.py](src/ihv/mcp_server_config.py),
-[src/ihv/mcp_server_auth.py](src/ihv/mcp_server_auth.py), and
-[src/ihv/mcp_server_http.py](src/ihv/mcp_server_http.py). Route registration stays in the HTTP
-module. The [src/ihv/mcp_server_http_requests.py](src/ihv/mcp_server_http_requests.py) module
-owns authenticated request parsing and search/fetch response shaping. The
-`mcp_server_config.py` module composes focused nested access and transport config objects
-instead of mixing them into one flat surface.
-
-The server requires FastMCP v3 and checks its registered `search` and `fetch` tools through the
-public tool registry before startup. It does not inspect version-specific private registry
-fields.
-
-## Retrieval implementation
-
-Direct ownership organizes the retrieval implementation.
-
-### Chunk modules
-
-`chunk_models.py`, `chunk_source.py`, `chunk_records.py`, `chunk_windowing.py`,
-`page_chunking.py`, and `artifact_chunking.py` build normalized records for paper, code, image,
-and video indexers. The `chunk_source.py` module owns source normalization, stable
-document/chunk identity, shared item preparation, and titles. The `common.time_helpers` owner
-projects filesystem mtimes into the byte-compatible UTC form.
-
-The `chunk_records.py` module owns the typed source-specific field contract and canonical batch
-record envelope. It has no separate single-record builder. The `qdrant_payloads.py` module owns
-only shared dataclass/mapping serialization and defaults. The `qdrant_payload_factories.py`
-module adds direct paper hierarchy, code symbol, image, and video retrieval metadata.
-
-### Code-source modules
-
-`code_metadata.py` and `python_symbol_extraction.py` own file metadata and Python AST
-extraction directly. Symbol extraction emits the canonical `chunk_models.CodeSymbolRecord`.
-There is no aggregate extraction module or duplicate symbol contract.
-
-### Indexing modules
-
-Nine modules own indexing: `embedding_config.py`, `embeddings.py`, `qdrant_transport.py`,
-`qdrant_embedded_upsert.py`, `indexing_state.py`, `indexing_runtime.py`, `indexer_cli_*.py`,
-`file_discovery.py`, and `subprocess_helpers.py`. They own environment-backed embedding
-settings, FastEmbed execution/cache recovery, collection transport, and embedded-batch upserts.
-They also own state, CLI, and per-path processing.
-
-The repository `common.environment` owner parses raw environment values. Every MCP image stages
-it. There is no MCP-local parser facade. Image and video indexers consume `image_text.py`
-directly for optional Tesseract/BLIP extraction. The `image_metadata.py` module owns Pillow
-availability and normalized source dimensions. No module exports a base64 encoder that nothing
-consumes.
-
-### Retrieval modules
-
-Seven modules own retrieval: `retrieval_config.py`, `retrieval_payloads.py`,
-`retrieval_filters.py`, `retrieval_candidates.py`, `retrieval_bm25.py`, `retrieval_search.py`,
-and `retrieval_fetch.py`. They own shared settings, normalized payload fields, Qdrant/path
-filtering, candidate collection, BM25 refresh, complete search, and parent-aware fetch
-resolution.
-
-`HybridSearch` owns score normalization, fusion, parent deduplication, and reranking with its
-bound settings and embedder. These steps stay private to complete search. The `bm25.py` module
-exposes only its document and in-memory index contracts. The MCP server composes
-`HybridSearch.search_results` and `fetch_retrieval_result` directly.
+The server entrypoint lives in [src/ihv/mcp_server.py](src/ihv/mcp_server.py).
+[ARCHITECTURE.md](ARCHITECTURE.md) describes source selection, extraction, chunking,
+embeddings, Qdrant, ranking, and authenticated search/fetch. It separates batch indexing from
+request-time retrieval and maps the implementation owners.
 
 ## Layout
 
@@ -431,29 +373,8 @@ commands under `mcp/src/ihv/`. From the repository root, run one as
 - `ihv.index_images`
 - `ihv.index_videos`
 
-The CLI modules own argument parsing and process exit behavior. `paper_indexer.py`,
-`code_indexer.py`, `image_indexer.py`, and `video_indexer.py` own typed processing. The code
-indexer composes `code_metadata.py` and `python_symbol_extraction.py` directly, and passes
-their canonical `CodeSymbolRecord` values to chunking without an intermediate conversion. All
-four indexers import modality payload factories directly from `qdrant_payload_factories.py`.
-The JSONL point generator imports only the shared serializer from `qdrant_payloads.py`. Shared
-CLI dispatch and the standard multiline `Indexing complete` summary for code, image, and video
-commands remain in `indexer_cli_runner.py`. The PDF command keeps its explicit compact summary.
-All four command modules bind one lazy shared `main` adapter. That adapter constructs their
-local parser for each invocation. It then hands the namespace to the artifact-specific typed
-request mapper.
-
-The CLI runner maps every parser specification through one shared `IndexerRunSettings`
-constructor. That constructor covers source directory, incremental state, Qdrant target,
-extension override, and execution controls. Image, paper, and video extraction policy travels
-in an immutable artifact-specific request. That request does not extend the shared settings or
-restore long entrypoint parameter lists. Discovery/config handoff, state/config persistence,
-and runtime orchestration remain in `indexer_entrypoint_helpers.py`, `indexing_state.py`, and
-`indexing_runtime.py`. `indexing_results.py` owns the shared processed-result projection and
-one typed unprocessed builder. Code, image, paper, video, and runtime callers select `skipped`
-or `failed` directly while the result owner retains the zero-chunk and persisted-state
-contract. Indexer state timestamps reuse the repository time owner while retaining their
-persisted explicit `+00:00` offset.
+See [the batch design](ARCHITECTURE.md#chunking-embeddings-and-indexed-state) for CLI, typed
+indexer, state, and Qdrant ownership. The commands below retain the lower-level paper pipeline.
 
 For the lower-level paper data-preparation pipeline, use the same package-owned command shape
 from the repository root:
