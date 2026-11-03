@@ -16,6 +16,121 @@ The server entrypoint lives in [src/ihv/mcp_server.py](src/ihv/mcp_server.py).
 embeddings, Qdrant, ranking, and authenticated search/fetch. It separates batch indexing from
 request-time retrieval and maps the implementation owners.
 
+## Connect an LLM client
+
+Use these settings in an MCP client that supports remote SSE and request headers:
+
+| Setting                           | Value                                                |
+| --------------------------------- | ---------------------------------------------------- |
+| Server name                       | `ihv`                                                |
+| Transport                         | SSE (HTTP + Server-Sent Events)                      |
+| Server URL                        | `https://mcp-ihv-cenic.nrp-nautilus.io/sse/`         |
+| Authentication header             | `x-api-key: <project-issued MCP API key>`            |
+| Alternative authentication header | `Authorization: Bearer <project-issued MCP API key>` |
+| Tools                             | `search(query)` and `fetch(id)`                      |
+
+Ask a project maintainer for the MCP API key. It is separate from storage and database
+credentials. Keep the key in a private environment variable or the client's secret store. Do
+not commit it or put it in the server URL.
+
+The server runs remotely. Client setup does not require Kubernetes access, Qdrant access, or a
+local server build. The server currently uses SSE. Clients that require Streamable HTTP need an
+SSE adapter before they can connect. Use API-key authentication rather than an OAuth login
+flow.
+
+### Claude Code
+
+Set `IHV_MCP_API_KEY` in the environment that starts Claude Code. Add this server entry to the
+project's `.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "ihv": {
+      "type": "sse",
+      "url": "https://mcp-ihv-cenic.nrp-nautilus.io/sse/",
+      "headers": {
+        "x-api-key": "${IHV_MCP_API_KEY}"
+      }
+    }
+  }
+}
+```
+
+Merge the entry with any existing servers. Start Claude Code and open `/mcp` to check the
+connection. Enable the `ihv` tools when the client requests access. See the
+[Claude Code MCP guide](https://code.claude.com/docs/en/mcp) for SSE settings and
+environment-variable expansion.
+
+Other clients use different configuration formats. Enter the connection settings above in the
+client's MCP setup. Check that it supports both SSE and authentication headers before adding
+the server.
+
+### Python agents and connection check
+
+Use the repository virtualenv with its installed FastMCP dependency. Set `IHV_MCP_API_KEY` in
+the environment before running this check from the repository root:
+
+```bash
+./.venv/bin/python - <<'PY'
+import asyncio
+import json
+import os
+
+from fastmcp import Client
+from fastmcp.client.transports import SSETransport
+
+
+async def main():
+    transport = SSETransport(
+        "https://mcp-ihv-cenic.nrp-nautilus.io/sse/",
+        headers={"x-api-key": os.environ["IHV_MCP_API_KEY"]},
+    )
+    async with Client(transport, timeout=30) as client:
+        print("Tools:", [tool.name for tool in await client.list_tools()])
+        result = await client.call_tool(
+            "search", {"query": "Iron Horse Vineyard sensor data"}
+        )
+        payload = json.loads(result.content[0].text)
+        results = payload["results"]
+        print("Search matches:", len(results))
+        if results:
+            fetched = await client.call_tool("fetch", {"id": results[0]["id"]})
+            record = json.loads(fetched.content[0].text)
+            print("Fetch returned text:", bool(record["text"]))
+        else:
+            print("No matches. Fetch was not checked.")
+
+
+asyncio.run(main())
+PY
+```
+
+The tool list must contain `search` and `fetch`. A search without matches does not verify
+retrieval or fetch. Python agents can use the same transport to call these tools and pass the
+returned text to their model.
+
+### Use the tools with an LLM
+
+After connection, give the assistant a request such as:
+
+> Use the IHV MCP server to find sensor data access instructions. Search first, fetch the
+> relevant results, and cite their source URLs.
+
+`search` returns IDs, titles, and source URLs. Pass a returned ID to `fetch` to get the text
+and metadata. The tools read indexed project material. They do not query every live service or
+change project data. Use source dates when judging whether a result describes the current
+stack.
+
+### Connection problems
+
+- `Unauthorized` or HTTP `401`: check the API key and header on both SSE and session requests.
+- HTTP `404` or `405`: check the `/sse/` path and select SSE transport.
+- OAuth sign-in prompt: select API-key authentication in the client.
+- Healthy `/health` but failed tools: health alone does not verify authenticated MCP requests.
+  Run the connection check above.
+- Missing tools: check the server connection and enable its tools in the client.
+
 ## Layout
 
 - `Dockerfile` - CPU image for the MCP server
@@ -184,10 +299,12 @@ Health check:
 curl -fsS -i -H "x-api-key: <MCP_API_KEY>" https://<your-hostname>/health
 ```
 
-SSE smoke test:
+For the authenticated public service, use the Python connection check above. The existing SSE
+smoke helper does not send an API key. Use it only with an isolated local server without
+authentication:
 
 ```bash
-PYTHONPATH=mcp/src python -m ihv.smoke_mcp_sse --base-url https://<your-hostname>
+PYTHONPATH=mcp/src python -m ihv.smoke_mcp_sse --base-url http://127.0.0.1:9291
 ```
 
 Qdrant collection counts:
