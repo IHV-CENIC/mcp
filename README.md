@@ -35,8 +35,82 @@ not commit it or put it in the server URL.
 
 The server runs remotely. Client setup does not require Kubernetes access, Qdrant access, or a
 local server build. The server currently uses SSE. Clients that require Streamable HTTP need an
-SSE adapter before they can connect. Use API-key authentication rather than an OAuth login
-flow.
+SSE adapter or server transport support before they can connect. The client sections below
+state which connections work with the current API-key authentication.
+
+### API keys and OAuth credentials
+
+IHV has no OAuth client ID, client secret, authorization endpoint, or token endpoint
+configured. The MCP API key is not an OAuth client secret. Do not enter it in an OAuth
+client-secret field.
+
+Operators store the API key in Kubernetes Secret `ihv-mcp-api-key`, namespace `ihv-cenic`,
+field `MCP_API_KEY`. External users must get their key from a project maintainer. Neither a
+Gemini API key nor an OpenAI API key replaces this project credential.
+
+| Client                                 | Current IHV connection                               |
+| -------------------------------------- | ---------------------------------------------------- |
+| Claude Code                            | SSE with an API-key header, as shown below           |
+| Gemini CLI                             | SSE with an API-key header                           |
+| ChatGPT custom MCP plugin              | Needs OAuth support for the authenticated IHV server |
+| Gemini Enterprise custom MCP connector | Needs OAuth and Streamable HTTP support              |
+
+### ChatGPT
+
+The current IHV endpoint cannot complete ChatGPT's documented custom MCP authentication flow.
+That flow offers OAuth, no authentication, or mixed OAuth/no authentication. It does not
+document a field for the static API-key header used by IHV. Selecting no authentication does
+not satisfy the IHV server's API-key requirement. Keep server authentication enabled. Do not
+put the API key in the URL.
+
+ChatGPT supports both SSE and streaming HTTP. Its transport can use the current SSE path. The
+remaining server prerequisite is OAuth support and client registration or discovery. An
+operator must provide the OAuth connection details before users can finish setup. Do not invent
+a client ID or use the MCP API key as the client secret.
+
+Once an operator provides an OAuth-enabled endpoint:
+
+1. Open [ChatGPT Plugins](https://chatgpt.com/plugins). Select **+**, then **Add custom MCP
+   server**.
+2. Name the connection **IHV**. Under **Connection**, enter the operator-provided public HTTPS
+   MCP URL.
+3. Select **OAuth**. Use the supplied client credentials if manual registration is required,
+   then complete sign-in.
+4. Review the connection warning and select **Create as a plugin**. Check that discovery lists
+   `search` and `fetch`.
+5. Install the plugin. Start a new conversation, type `@`, select IHV, and try the
+   [example request](#use-the-tools-with-an-llm).
+
+These steps follow the
+[OpenAI custom MCP guide](https://developers.openai.com/api/docs/guides/custom-mcp-server). The
+current Plugins flow does not require enabling Developer Mode first. Workspace permissions can
+restrict who creates connections. See the
+[ChatGPT connection and permissions guide](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
+for current access rules and the legacy Apps interface.
+
+These are setup instructions after the server prerequisite is complete. They do not establish a
+tested ChatGPT connection to IHV.
+
+### Gemini
+
+Gemini Enterprise's custom MCP connector requires Streamable HTTP and offers OAuth or no
+authentication. The current IHV SSE endpoint and API-key policy do not meet that connector's
+requirements. An operator must add OAuth support and provide a Streamable HTTP endpoint before
+connecting it. Creating a Google OAuth client alone does not add these features to the IHV
+server.
+
+The OAuth client ID and secret come from an app registered with the server's identity provider.
+For Gemini Enterprise, register the redirect URI
+`https://vertexaisearch.cloud.google.com/oauth-redirect`. The operator must also provide
+authorization and token URLs and the required scopes. No such IHV OAuth credentials currently
+exist. See
+[Google's custom MCP setup guide](https://support.google.com/g/answer/17106276?hl=en). These
+requirements describe Gemini Enterprise's connector, not every Gemini product.
+
+Gemini CLI supports SSE and custom authentication headers. It can use the current IHV URL and
+API-key header from the connection table above without OAuth. See the
+[Gemini CLI MCP guide](https://geminicli.com/docs/tools/mcp-server/) for its SSE setup and
+header options.
 
 ### Claude Code
 
@@ -126,7 +200,8 @@ stack.
 
 - `Unauthorized` or HTTP `401`: check the API key and header on both SSE and session requests.
 - HTTP `404` or `405`: check the `/sse/` path and select SSE transport.
-- OAuth sign-in prompt: select API-key authentication in the client.
+- OAuth sign-in prompt: use API-key authentication if the client supports it. For ChatGPT or
+  Gemini Enterprise, check the server prerequisites in their sections above.
 - Healthy `/health` but failed tools: health alone does not verify authenticated MCP requests.
   Run the connection check above.
 - Missing tools: check the server connection and enable its tools in the client.
