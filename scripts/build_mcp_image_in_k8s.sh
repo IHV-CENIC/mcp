@@ -87,7 +87,7 @@ job_name="$(k8s_image_build_job_name "${job_name}")"
 s3_context_key="${S3_CONTEXT_KEY_PREFIX%/}/${IMAGE_NAME}-${TAG}.tgz"
 
 tmpdir="$(mktemp -d)"
-trap 'rm -rf "${tmpdir}"' EXIT
+trap 'k8s_image_cleanup_context "${tmpdir}"' EXIT
 
 mkdir -p "${tmpdir}/context"
 cp "${root}/requirements.txt" "${tmpdir}/context/requirements.txt"
