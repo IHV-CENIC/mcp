@@ -139,8 +139,7 @@ if [[ "${DOCKERFILE}" == "mcp/Dockerfile.sort-unsorted" ]]; then
 		while IFS= read -r relative_path; do
 		case "${relative_path}" in
 		*.py)
-			mkdir -p "${tmpdir}/context/$(dirname "${relative_path}")"
-			cp "${root}/${relative_path}" "${tmpdir}/context/${relative_path}"
+			k8s_image_stage_source_file "${root}" "${tmpdir}/context" "${relative_path}"
 			;;
 		esac
 	done < <(failure_logging_asset_paths)
