@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Set BUILD_CONTEXT_INPUT to use a prepared archive. Keep it unchanged until this command
+# returns. The caller owns the archive. Do not also set BUILD_CONTEXT_OUTPUT.
+
 # Build and push an MCP-family image inside Kubernetes from a minimal repo context.
 #
 # Usage:
@@ -89,72 +92,78 @@ s3_context_key="${S3_CONTEXT_KEY_PREFIX%/}/${IMAGE_NAME}-${TAG}.tgz"
 tmpdir="$(mktemp -d)"
 trap 'k8s_image_cleanup_context "${tmpdir}"' EXIT
 
-mkdir -p "${tmpdir}/context"
-cp "${root}/requirements.txt" "${tmpdir}/context/requirements.txt"
-mkdir -p "${tmpdir}/context/mcp"
-cp "${root}/mcp/Dockerfile" "${tmpdir}/context/mcp/Dockerfile"
-cp "${root}/mcp/Dockerfile.gpu" "${tmpdir}/context/mcp/Dockerfile.gpu"
-mkdir -p "${tmpdir}/context/$(dirname "${DOCKERFILE}")"
-cp "${root}/${DOCKERFILE}" "${tmpdir}/context/${DOCKERFILE}"
-cp -R "${root}/mcp/src" "${tmpdir}/context/mcp/src"
-cp -R "${root}/mcp/scripts" "${tmpdir}/context/mcp/scripts"
-if [[ "${DOCKERFILE}" == "mcp/Dockerfile.combined" ]]; then
-    cp "${root}/mcp/supervisord.conf" "${tmpdir}/context/mcp/supervisord.conf"
+if [[ -n "${BUILD_CONTEXT_INPUT:-}" ]]; then
+    k8s_image_require_build_context_input
+    archive_path="${BUILD_CONTEXT_INPUT}"
+else
+    archive_path="${tmpdir}/mcp-context.tgz"
+    mkdir -p "${tmpdir}/context"
+    cp "${root}/requirements.txt" "${tmpdir}/context/requirements.txt"
+    mkdir -p "${tmpdir}/context/mcp"
+    cp "${root}/mcp/Dockerfile" "${tmpdir}/context/mcp/Dockerfile"
+    cp "${root}/mcp/Dockerfile.gpu" "${tmpdir}/context/mcp/Dockerfile.gpu"
+    mkdir -p "${tmpdir}/context/$(dirname "${DOCKERFILE}")"
+    cp "${root}/${DOCKERFILE}" "${tmpdir}/context/${DOCKERFILE}"
+    cp -R "${root}/mcp/src" "${tmpdir}/context/mcp/src"
+    cp -R "${root}/mcp/scripts" "${tmpdir}/context/mcp/scripts"
+    if [[ "${DOCKERFILE}" == "mcp/Dockerfile.combined" ]]; then
+        cp "${root}/mcp/supervisord.conf" "${tmpdir}/context/mcp/supervisord.conf"
+    fi
+    mkdir -p "${tmpdir}/context/common" "${tmpdir}/context/storage" "${tmpdir}/context/dev"
+    cp "${root}/common/__init__.py" "${tmpdir}/context/common/__init__.py"
+    cp "${root}/common/environment.py" "${tmpdir}/context/common/environment.py"
+    cp "${root}/common/numeric_values.py" "${tmpdir}/context/common/numeric_values.py"
+    cp "${root}/common/time_helpers.py" "${tmpdir}/context/common/time_helpers.py"
+    if [[ "${DOCKERFILE}" == "k8s/images/Dockerfile.image-archive-publisher" ]]; then
+        mkdir -p "${tmpdir}/context/k8s/images"
+        cp "${root}/k8s/images/publish_image_archive.sh" \
+            "${tmpdir}/context/k8s/images/publish_image_archive.sh"
+        cp "${root}/k8s/images/publish_image_directory_chunks.sh" \
+            "${tmpdir}/context/k8s/images/publish_image_directory_chunks.sh"
+    fi
+    if [[ "${DOCKERFILE}" == "mcp/Dockerfile.sort-unsorted" ]]; then
+        # shellcheck source=../../k8s/failure_logging_asset_paths.sh
+        source "${root}/k8s/failure_logging_asset_paths.sh"
+        mkdir -p \
+            "${tmpdir}/context/GIS" \
+            "${tmpdir}/context/map"
+        cp -R "${root}/GIS/kmz" "${tmpdir}/context/GIS/kmz"
+        cp -R "${root}/GIS/scripts" "${tmpdir}/context/GIS/scripts"
+        cp "${root}/map/__init__.py" "${tmpdir}/context/map/__init__.py"
+        cp "${root}/map/postgres_json.py" "${tmpdir}/context/map/postgres_json.py"
+        cp -R "${root}/ingestion" "${tmpdir}/context/ingestion"
+        cp "${root}/dev/install_aws_cli.sh" "${tmpdir}/context/dev/install_aws_cli.sh"
+        cp "${root}/dev/install_exiftool.sh" "${tmpdir}/context/dev/install_exiftool.sh"
+        cp "${root}/dev/install_rclone.sh" "${tmpdir}/context/dev/install_rclone.sh"
+        cp "${root}/common/numeric_values.py" "${tmpdir}/context/common/numeric_values.py"
+        cp "${root}/storage/s3_cli.py" "${tmpdir}/context/storage/s3_cli.py"
+        cp "${root}/storage/s3_object_metadata.py" "${tmpdir}/context/storage/s3_object_metadata.py"
+        cp "${root}/storage/s3_uri.py" "${tmpdir}/context/storage/s3_uri.py"
+        cp "${root}/common/text_values.py" "${tmpdir}/context/common/text_values.py"
+        cp "${root}/common/geographic_distance.py" "${tmpdir}/context/common/geographic_distance.py"
+        cp "${root}/common/summary_values.py" "${tmpdir}/context/common/summary_values.py"
+        mkdir -p "${tmpdir}/context/k8s"
+        cp "${root}/k8s/incluster_runtime.py" "${tmpdir}/context/k8s/incluster_runtime.py"
+            while IFS= read -r relative_path; do
+            case "${relative_path}" in
+            *.py)
+                k8s_image_stage_source_file "${root}" "${tmpdir}/context" "${relative_path}"
+                ;;
+            esac
+        done < <(failure_logging_asset_paths)
+    fi
+    find "${tmpdir}/context" -type d -name __pycache__ -prune -exec rm -rf {} +
+    find "${tmpdir}/context" -type f -name '*.pyc' -delete
+    tar -czf "${archive_path}" -C "${tmpdir}/context" .
 fi
-mkdir -p "${tmpdir}/context/common" "${tmpdir}/context/storage" "${tmpdir}/context/dev"
-cp "${root}/common/__init__.py" "${tmpdir}/context/common/__init__.py"
-cp "${root}/common/environment.py" "${tmpdir}/context/common/environment.py"
-cp "${root}/common/numeric_values.py" "${tmpdir}/context/common/numeric_values.py"
-cp "${root}/common/time_helpers.py" "${tmpdir}/context/common/time_helpers.py"
-if [[ "${DOCKERFILE}" == "k8s/images/Dockerfile.image-archive-publisher" ]]; then
-	mkdir -p "${tmpdir}/context/k8s/images"
-	cp "${root}/k8s/images/publish_image_archive.sh" \
-		"${tmpdir}/context/k8s/images/publish_image_archive.sh"
-	cp "${root}/k8s/images/publish_image_directory_chunks.sh" \
-		"${tmpdir}/context/k8s/images/publish_image_directory_chunks.sh"
-fi
-if [[ "${DOCKERFILE}" == "mcp/Dockerfile.sort-unsorted" ]]; then
-	# shellcheck source=../../k8s/failure_logging_asset_paths.sh
-	source "${root}/k8s/failure_logging_asset_paths.sh"
-	mkdir -p \
-		"${tmpdir}/context/GIS" \
-		"${tmpdir}/context/map"
-	cp -R "${root}/GIS/kmz" "${tmpdir}/context/GIS/kmz"
-	cp -R "${root}/GIS/scripts" "${tmpdir}/context/GIS/scripts"
-	cp "${root}/map/__init__.py" "${tmpdir}/context/map/__init__.py"
-	cp "${root}/map/postgres_json.py" "${tmpdir}/context/map/postgres_json.py"
-	cp -R "${root}/ingestion" "${tmpdir}/context/ingestion"
-	cp "${root}/dev/install_aws_cli.sh" "${tmpdir}/context/dev/install_aws_cli.sh"
-	cp "${root}/dev/install_exiftool.sh" "${tmpdir}/context/dev/install_exiftool.sh"
-	cp "${root}/dev/install_rclone.sh" "${tmpdir}/context/dev/install_rclone.sh"
-	cp "${root}/common/numeric_values.py" "${tmpdir}/context/common/numeric_values.py"
-	cp "${root}/storage/s3_cli.py" "${tmpdir}/context/storage/s3_cli.py"
-	cp "${root}/storage/s3_object_metadata.py" "${tmpdir}/context/storage/s3_object_metadata.py"
-	cp "${root}/storage/s3_uri.py" "${tmpdir}/context/storage/s3_uri.py"
-	cp "${root}/common/text_values.py" "${tmpdir}/context/common/text_values.py"
-	cp "${root}/common/geographic_distance.py" "${tmpdir}/context/common/geographic_distance.py"
-	cp "${root}/common/summary_values.py" "${tmpdir}/context/common/summary_values.py"
-	mkdir -p "${tmpdir}/context/k8s"
-	cp "${root}/k8s/incluster_runtime.py" "${tmpdir}/context/k8s/incluster_runtime.py"
-		while IFS= read -r relative_path; do
-		case "${relative_path}" in
-		*.py)
-			k8s_image_stage_source_file "${root}" "${tmpdir}/context" "${relative_path}"
-			;;
-		esac
-	done < <(failure_logging_asset_paths)
-fi
-find "${tmpdir}/context" -type d -name __pycache__ -prune -exec rm -rf {} +
-find "${tmpdir}/context" -type f -name '*.pyc' -delete
-tar -czf "${tmpdir}/mcp-context.tgz" -C "${tmpdir}/context" .
 
 if [[ -n "${BUILD_CONTEXT_OUTPUT:-}" ]]; then
-    k8s_image_export_build_context "${tmpdir}/mcp-context.tgz" "${BUILD_CONTEXT_OUTPUT}"
+    k8s_image_export_build_context "${archive_path}" "${BUILD_CONTEXT_OUTPUT}"
     exit 0
 fi
 
 if [[ "${SKIP_CONTEXT_UPLOAD}" != "1" ]]; then
-	ARCHIVE_PATH="${tmpdir}/mcp-context.tgz" \
+	ARCHIVE_PATH="${archive_path}" \
 		K8S_NAMESPACE="${K8S_NAMESPACE}" \
 		S3_SECRET_NAME="${S3_SECRET_NAME}" \
 		S3_CONTEXT_BUCKET="${S3_CONTEXT_BUCKET}" \
