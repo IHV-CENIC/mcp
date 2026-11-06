@@ -1,13 +1,10 @@
-"""PDF text and metadata extraction.
+"""Extract document metadata and recover individual PDF text pages.
 
-This module wraps `pypdf` to provide:
-
-- Per-page text extraction for downstream chunking/indexing.
-- Lightweight metadata extraction with defensive parsing.
-
-The metadata extractor is intentionally conservative: PDF metadata is often
-malformed in the wild, so we prefer raw dictionary values when available and
-fall back to filename heuristics for the publication year.
+Paper indexing and the page-JSONL command use these readers independently.
+Metadata uses raw PDF fields when available. Page text uses pypdf first, with a
+bounded Poppler retry only after extraction raises. Pages that both parsers
+cannot read keep their numbers and empty text. Empty image-only pages do not
+start OCR or a retry.
 """
 
 from __future__ import annotations
@@ -25,7 +22,19 @@ LOGGER = logging.getLogger(__name__)
 
 
 def _extract_page_with_poppler(path: Path, page_number: int) -> str:
-    """Read one failed page through a bounded, read-only parser fallback."""
+    """Read one failed page with a bounded Poppler subprocess.
+
+    Args:
+        path: Source PDF, resolved to an absolute path for the command.
+        page_number: One-based page to read with layout preservation.
+
+    Returns:
+        UTF-8 text with invalid bytes replaced and outer whitespace removed.
+
+    Raises:
+        OSError: If the subprocess cannot start.
+        subprocess.SubprocessError: If Poppler fails or exceeds 20 seconds.
+    """
     result = subprocess.run(
         [
             "pdftotext",
@@ -99,17 +108,23 @@ class PdfDocumentMeta:
 
 
 def extract_pdf_metadata(pdf_path: str | Path) -> PdfDocumentMeta:
-    """Extract metadata from a PDF.
+    """Read raw metadata fields without requiring valid PDF date objects.
 
-    The implementation prefers raw dictionary values from `pypdf` when
-    available because metadata fields (especially dates) are frequently
-    malformed and can trigger parsing errors.
+    A failed metadata-property read keeps filename year inference. Reader
+    construction errors still propagate. Split a nonempty author string at semicolons.
+    Match a standalone four-digit year in the creation value, then the filename.
+    Language detection is not performed.
 
     Args:
         pdf_path: Path to a PDF file.
 
     Returns:
-        A `PdfDocumentMeta` record with best-effort fields.
+        Document fields and the input path in POSIX form. Missing fields remain
+        ``None``. The path is not resolved to an absolute path.
+
+    Raises:
+        OSError: If the source PDF cannot be opened.
+        pypdf.errors.PdfReadError: If reader construction rejects the PDF.
     """
     path = Path(pdf_path)
     try:
@@ -164,13 +179,23 @@ def extract_pdf_metadata(pdf_path: str | Path) -> PdfDocumentMeta:
 
 
 def extract_pdf_pages(pdf_path: str | Path) -> list[PdfPageText]:
-    """Extract per-page text content from a PDF.
+    """Read ordered PDF pages while keeping failures local to text extraction.
+
+    Keep healthy pypdf text, including its whitespace, and replace lone Unicode
+    surrogates. An extraction exception starts the 20-second Poppler fallback.
+    A failed fallback leaves empty text and logs a warning. Reader construction
+    and page-enumeration errors can stop the document before per-page recovery.
 
     Args:
         pdf_path: Path to a PDF file.
 
     Returns:
-        A list of `PdfPageText` records ordered by page number.
+        One record per enumerated page, with its original one-based number and
+        input path. Empty text does not imply that the source page is empty.
+
+    Raises:
+        OSError: If the source PDF cannot be opened.
+        pypdf.errors.PdfReadError: If opening or enumerating the PDF fails.
     """
     path = Path(pdf_path)
     try:

@@ -1,4 +1,9 @@
-"""Index extracted PDF papers into Qdrant."""
+"""Index PDF metadata and hierarchical text chunks through shared run state.
+
+Validate the file header before opening metadata and page readers. The shared
+runtime records per-file exceptions as failed results. Parent chunks precede
+child chunks and share one document replacement state.
+"""
 
 from __future__ import annotations
 
@@ -32,9 +37,10 @@ def _assign_parent_chunk_id(
 ) -> str | None:
     """Choose the best parent chunk for a child chunk.
 
-    The heuristic prefers the parent with the highest page-range overlap.
-    Ties break toward the smallest parent span (more specific). If no parent
-    overlaps, it chooses the closest-by-start.
+    Score overlap as the smaller end minus the larger start, clamped at zero.
+    Positive ties prefer the smallest inclusive parent span. With no positive
+    overlap, sort parents by starting page. Choose the first whose ending page
+    reaches the child's start, or the final parent when all parents end earlier.
 
     Args:
         child_page_start: First page covered by the child chunk.
@@ -95,12 +101,10 @@ class PaperIndexRequest:
 def index_papers(request: PaperIndexRequest) -> dict[str, object]:
     """Index PDF papers into Qdrant.
 
-    This pipeline:
-    - Discovers PDFs in `papers_dir`.
-    - Extracts metadata and page text.
-    - Chunks into child chunks (and optional parent chunks).
-    - Embeds chunk text with `fastembed`.
-    - Upserts to Qdrant and records per-file state.
+    Read metadata before page text and reuse those fields at both chunk levels.
+    A positive parent target enables parent chunks. Upsert parents before children
+    with shared replacement state. A valid PDF with no extracted text can finish
+    as a processed file with zero chunks. Setup and checkpoint errors propagate.
 
     Args:
         request: Shared run settings plus child and optional parent chunking policy.

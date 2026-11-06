@@ -1,4 +1,9 @@
-"""Page-oriented text segmentation and chunk assembly helpers."""
+"""Build ordered retrieval chunks from complete PDF paragraph segments.
+
+The paper indexer and page-JSONL command supply document metadata. Shared source
+identity and token windowing retain their own owners. Token counts estimate
+whitespace-delimited words; complete paragraphs are never truncated to fit.
+"""
 
 from __future__ import annotations
 
@@ -21,7 +26,7 @@ class _Segment:
 
 
 def split_into_segments(page_text: str, page_number: int) -> list[_Segment]:
-    """Split a page into paragraph-like segments using double newlines.
+    """Split a page at double newlines and normalize each paragraph's whitespace.
 
     Args:
         page_text: Raw text extracted from one page.
@@ -57,7 +62,12 @@ def chunk_pages(
     last_modified: str,
     chunk_id_kind: str = "chunk",
 ) -> list[ChunkRecord]:
-    """Chunk a document's pages into approximately token-sized records.
+    """Chunk one ordered page sequence with paragraph-level overlap.
+
+    Materialize pages and take the document identity from the first page.
+    Keep input order and omit empty paragraphs. Complete segments and carried
+    overlap can exceed the token target. Page bounds use each window's minimum
+    and maximum page numbers. Source identities are not checked across pages.
 
     Args:
         pages: Page records belonging to one logical document.

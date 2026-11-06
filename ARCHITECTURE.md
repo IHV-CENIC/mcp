@@ -63,6 +63,10 @@ fallback for a failed text extraction and retains diagnostics if both parsers fa
 pages remain empty in the normal PDF path. Automatic PDF OCR is not enabled. Separate image OCR
 and caption options do not change that paper-indexing contract. Original files remain the
 authority for figures, signatures, exact values, and other content that extracted text omits.
+Failed text pages retain empty placeholders and their original page numbers. Reader creation or
+page-enumeration errors can stop a document before per-page recovery. The paper indexer records
+per-file failures through shared run state. The standalone page-JSONL command stops on document
+errors and keeps earlier writes.
 
 ## Chunking, embeddings, and indexed state
 
@@ -71,7 +75,11 @@ document identity. Stable chunk IDs include the document, chunk kind, and positi
 [Page chunking](src/ihv/page_chunking.py) and [artifact chunking](src/ihv/artifact_chunking.py)
 prepare source-specific records. Shared windowing estimates token sizes and retains overlap.
 Typed [chunk records](src/ihv/chunk_records.py) keep identity, text, and metadata together.
-Payload factories add paper hierarchy, code symbols, and image/video retrieval fields.
+Payload factories add paper hierarchy, code symbols, and image/video retrieval fields. PDF
+paragraph windows preserve complete segments, so the token target is approximate. Parent
+selection prefers positive page overlap, then the smallest tied span. Without positive overlap,
+it chooses the first parent by start whose end reaches the child's start, or the final parent
+if every parent ends earlier. Parent writes precede child writes.
 
 [FastEmbed configuration](src/ihv/embedding_config.py) and the
 [embedding runtime](src/ihv/embeddings.py) supply the model, device, cache, and batch settings.

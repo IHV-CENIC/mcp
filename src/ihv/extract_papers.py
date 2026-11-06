@@ -3,6 +3,10 @@
 Run from the repository root with ``PYTHONPATH=mcp/src python -m ihv.extract_papers``.
 The command walks the configured paper directory and writes one JSON object per page for
 downstream :mod:`ihv.chunk_pages` and embedding steps.
+
+Metadata is read before page text. Per-page parser recovery belongs to
+:mod:`ihv.pdf_extract`. Document-level errors stop this command and retain earlier
+writes. Opening the output truncates an existing file before discovery starts.
 """
 
 from __future__ import annotations
@@ -15,8 +19,16 @@ from pathlib import Path
 def main() -> int:
     """Extract per-page text and metadata from PDFs into JSONL.
 
+    Copy document metadata onto every page, including empty page placeholders.
+    Create the output parent directory and write UTF-8 records in discovery order.
+    A later failure leaves earlier records in the output file.
+
     Returns:
-        Process exit code for the CLI invocation.
+        Zero after every discovered PDF has been written.
+
+    Raises:
+        OSError: If inputs or output files cannot be opened or written.
+        pypdf.errors.PdfReadError: If a document cannot be opened or enumerated.
     """
     from ihv.file_discovery import iter_files_by_extensions
     from ihv.pdf_extract import (
