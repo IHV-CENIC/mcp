@@ -127,10 +127,7 @@ def extract_pdf_metadata(pdf_path: str | Path) -> PdfDocumentMeta:
         pypdf.errors.PdfReadError: If reader construction rejects the PDF.
     """
     path = Path(pdf_path)
-    try:
-        reader = PdfReader(str(path), strict=False)
-    except TypeError:
-        reader = PdfReader(str(path))
+    reader = PdfReader(str(path), strict=False)
 
     try:
         meta = reader.metadata
@@ -198,10 +195,7 @@ def extract_pdf_pages(pdf_path: str | Path) -> list[PdfPageText]:
         pypdf.errors.PdfReadError: If opening or enumerating the PDF fails.
     """
     path = Path(pdf_path)
-    try:
-        reader = PdfReader(str(path), strict=False)
-    except TypeError:
-        reader = PdfReader(str(path))
+    reader = PdfReader(str(path), strict=False)
 
     pages: list[PdfPageText] = []
     for i, page in enumerate(reader.pages, start=1):
