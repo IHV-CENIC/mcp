@@ -92,6 +92,9 @@ Qdrant stores vectors with text and source metadata. Hierarchical records can in
 child chunks and broader parent context. The reference indexer maintains payload indexes for
 `chunk_level` and `doc_id` to support child selection and document replacement.
 
+[The indexing runtime](src/ihv/indexing_runtime.py) owns discovery, configuration and execution
+for all four artifact indexers. Each artifact supplies one request with its extraction policy.
+
 [Indexing state](src/ihv/indexing_state.py) records document results and a configuration
 signature. The runtime uses that state to decide which inputs need work. State publication uses
 a flushed temporary JSON file and replacement. It is distinct from Qdrant persistence and from

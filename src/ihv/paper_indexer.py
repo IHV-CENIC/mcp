@@ -16,10 +16,10 @@ from ihv.indexing_progress import IndexingRunContext
 from ihv.chunk_models import ChunkRecord, PageRecord
 from ihv.chunk_source import title_from_source_path
 from ihv.file_discovery import iter_files_by_extensions
-from ihv.indexer_entrypoint_helpers import (
+from ihv.indexing_runtime import (
     IndexerRunSettings,
-    TypedIndexerEntrypointRequest,
-    run_typed_indexer_entrypoint,
+    IndexingRunRequest,
+    run_indexer,
 )
 from ihv.page_chunking import chunk_pages
 from ihv.pdf_extract import extract_pdf_metadata, extract_pdf_pages
@@ -232,8 +232,8 @@ def index_papers(request: PaperIndexRequest) -> dict[str, object]:
             )
         )
 
-    return run_typed_indexer_entrypoint(
-        TypedIndexerEntrypointRequest(
+    return run_indexer(
+        IndexingRunRequest(
             run=request.run,
             default_extensions=[".pdf"],
             chunk_schema_version=2,

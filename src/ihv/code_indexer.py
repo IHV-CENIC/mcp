@@ -9,10 +9,10 @@ from ihv.indexing_progress import IndexingRunContext
 from ihv.artifact_chunking import chunk_code_symbols
 from ihv.code_metadata import extract_code_metadata
 from ihv.file_discovery import iter_files_by_extensions
-from ihv.indexer_entrypoint_helpers import (
+from ihv.indexing_runtime import (
     IndexerRunSettings,
-    TypedIndexerEntrypointRequest,
-    run_typed_indexer_entrypoint,
+    IndexingRunRequest,
+    run_indexer,
 )
 from ihv.qdrant_payload_factories import build_code_payload_factory
 from ihv.python_symbol_extraction import extract_python_symbols
@@ -67,8 +67,8 @@ def index_code_files(settings: IndexerRunSettings) -> dict[str, object]:
             )
         )
 
-    return run_typed_indexer_entrypoint(
-        TypedIndexerEntrypointRequest(
+    return run_indexer(
+        IndexingRunRequest(
             run=settings,
             default_extensions=[".py"],
             chunk_schema_version=3,
