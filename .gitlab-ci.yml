@@ -1,0 +1,52 @@
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - when: never
+
+stages: [publish]
+
+publish-review-image:
+  stage: publish
+  rules:
+    - if: "$REVIEW_IMAGE_FILTER && $REVIEW_IMAGE != $REVIEW_IMAGE_FILTER"
+      when: never
+    - when: on_success
+  tags: [ihv-review-images]
+  image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/alpine-k8s@sha256:72c921a10c53ab749674e828ad12b776d006481c852bba7dd89e149ceed666f3
+  timeout: 3h
+  # Serialize native builds, including overlapping pushes, to retain cluster headroom.
+  resource_group: review-image-builds
+  variables:
+    GIT_STRATEGY: clone
+    PYTHONDONTWRITEBYTECODE: "1"
+    IHV_DIR: "$CI_PROJECT_DIR/../ihv"
+    IHV_REPOSITORY: "https://gitlab.nrp-nautilus.io/ihv-cenic1/ihv.git"
+    IHV_REF: "db554bfcee265689c365d7f4a8dbf061f44b998d"
+    K8S_NAMESPACE: ihv-cenic
+    BUILD_CONTEXT_UPLOAD_MODE: local
+    RUNNER_SCRIPT_TIMEOUT: 2h50m
+    RUNNER_AFTER_SCRIPT_TIMEOUT: 2m
+  parallel:
+    matrix:
+      - REVIEW_IMAGE: [mcp, mcp-gpu, mcp-combined]
+  before_script:
+    - git clone --no-checkout "$IHV_REPOSITORY" "$IHV_DIR"
+    - git -C "$IHV_DIR" checkout --detach "$IHV_REF"
+    - export PYTHONPATH="$CI_PROJECT_DIR/src:$IHV_DIR"
+    - source "$IHV_DIR/splat/scripts/kubectl_runtime.sh"
+    - ensure_kubectl_incluster_config
+  script:
+    - test -r /var/run/secrets/kubernetes.io/serviceaccount/token
+    - test "$(kubectl auth whoami -o jsonpath='{.status.userInfo.username}')" = "system:serviceaccount:${K8S_NAMESPACE}:ihv-image-builder"
+    - kubectl -n "$K8S_NAMESPACE" auth can-i create jobs
+    - python3 scripts/image_pipeline.py --image "$REVIEW_IMAGE" --publish --report "image-review/$REVIEW_IMAGE.json"
+  after_script:
+    - export PYTHONPATH="$CI_PROJECT_DIR/src:$IHV_DIR"
+    - source "$IHV_DIR/splat/scripts/kubectl_runtime.sh"
+    - ensure_kubectl_incluster_config
+    - python3 scripts/image_pipeline.py --reconcile --report "image-review/$REVIEW_IMAGE.json"
+  artifacts:
+    when: always
+    expire_in: 30 days
+    paths:
+      - image-review/

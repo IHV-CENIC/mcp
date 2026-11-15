@@ -1,0 +1,6 @@
+{
+  "extends": "markdownlint/style/prettier",
+  "MD052": {
+    "ignored_labels": ["x", "/"]
+  }
+}

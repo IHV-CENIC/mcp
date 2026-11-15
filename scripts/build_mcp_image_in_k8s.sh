@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Export MCP inputs, then use core IHV's native Kubernetes publisher.
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+root="$(cd "${here}/.." && pwd)"
+: "${IHV_DIR:=${root}/../ihv}"
+: "${DOCKERFILE:=mcp/Dockerfile.gpu}"
+: "${IMAGE_NAME:=ihv-mcp-gpu}"
+export IMAGE_NAME
+: "${PYTHON:=python3}"
+export IHV_DIR
+recipe="${DOCKERFILE#mcp/}"
+if [[ -n "${BUILD_CONTEXT_INPUT:-}" && -n "${BUILD_CONTEXT_OUTPUT:-}" ]]; then
+    echo 'Choose either a prepared input or an exported output.' >&2
+    exit 2
+fi
+if [[ -n "${BUILD_CONTEXT_OUTPUT:-}" ]]; then
+    "${PYTHON}" "${here}/prepare_context.py" --recipe "${recipe}" --output "${BUILD_CONTEXT_OUTPUT}"
+    exit 0
+fi
+if [[ -n "${BUILD_CONTEXT_INPUT:-}" ]]; then
+    DOCKERFILE="mcp/${recipe}" bash "${IHV_DIR}/k8s/build_support_image_in_k8s.sh"
+    exit 0
+fi
+mkdir -p "${root}/tmp"
+archive="$(mktemp "${root}/tmp/mcp-context.XXXXXX")"
+trap 'rm -f "${archive}"' EXIT
+"${PYTHON}" "${here}/prepare_context.py" --recipe "${recipe}" --output "${archive}"
+BUILD_CONTEXT_INPUT="${archive}" DOCKERFILE="mcp/${recipe}" \
+    bash "${IHV_DIR}/k8s/build_support_image_in_k8s.sh"

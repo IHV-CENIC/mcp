@@ -1,0 +1,11 @@
+ruff>=0.16.3
+mypy>=2.3.1
+
+pytest>=9.1.1
+pytest-xdist>=3.8.0
+
+httpx2>=2.12.0
+types-PyYAML>=6.0.12.20260906
+
+# Test optional image tools without a model.
+Pillow>=12

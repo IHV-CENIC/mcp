@@ -1,0 +1,3 @@
+ignored:
+  # Distribution packages follow the snapshot owned by each pinned base image.
+  - DL3008

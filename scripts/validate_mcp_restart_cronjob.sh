@@ -4,7 +4,7 @@ set -euo pipefail
 # Validate the MCP restart CronJob by cloning it into one ad hoc Job and checking the rollout.
 #
 # Usage:
-#   ./mcp/scripts/validate_mcp_restart_cronjob.sh [namespace] [cronjob-name] [deployment-name]
+#   ./scripts/validate_mcp_restart_cronjob.sh [namespace] [cronjob-name] [deployment-name]
 #
 # Args:
 #   namespace: Kubernetes namespace containing the CronJob and Deployment (default: ihv-cenic).
@@ -25,10 +25,11 @@ NAMESPACE="${1:-ihv-cenic}"
 CRONJOB_NAME="${2:-ihv-mcp-restart}"
 DEPLOYMENT_NAME="${3:-ihv-mcp}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=k8s/cronjob_manual_trigger_common.sh
-source "${HERE}/../../k8s/cronjob_manual_trigger_common.sh"
-# shellcheck source=k8s/job_failure_logging_common.sh
-source "${HERE}/../../k8s/job_failure_logging_common.sh"
+: "${IHV_DIR:=${HERE}/../../ihv}"
+# shellcheck source=../../ihv/k8s/cronjob_manual_trigger_common.sh
+source "${IHV_DIR}/k8s/cronjob_manual_trigger_common.sh"
+# shellcheck source=../../ihv/k8s/job_failure_logging_common.sh
+source "${IHV_DIR}/k8s/job_failure_logging_common.sh"
 # Stamp the manual validation job so repeated runs preserve earlier evidence for inspection.
 RUN_ID="$(date +%Y%m%d-%H%M%S)"
 JOB_NAME="$(manual_cronjob_job_name "${CRONJOB_NAME}" "${RUN_ID}")"

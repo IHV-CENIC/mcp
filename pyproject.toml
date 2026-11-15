@@ -1,0 +1,17 @@
+[tool.ruff]
+line-length = 95
+src = ["src", "scripts", "dev", "tests"]
+exclude = [".git", ".venv", "tmp", "qdrant_storage", "__pycache__"]
+
+[tool.ruff.lint]
+select = ["E", "F"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--maxfail=1"
+
+[tool.mypy]
+mypy_path = "src"
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_return_any = false

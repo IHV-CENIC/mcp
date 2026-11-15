@@ -1,8 +1,8 @@
 # MCP Stack
 
 **[MCP endpoint health](https://mcp-ihv-cenic.nrp-nautilus.io/health)** ·
-[Client access guide](../ACCESS.md#ihv-mcp-server). API requests require a project-issued API
-key.
+[Client access guide](../ihv/ACCESS.md#ihv-mcp-server). API requests require a project-issued
+API key.
 
 This directory contains MCP-specific operational assets for the `ihv` retrieval stack:
 
@@ -235,17 +235,17 @@ content.
 
 Build and push MCP images only inside Kubernetes. The helper uploads a minimal MCP build
 context to S3. It submits the Kaniko Job template in
-[shared build Job](../k8s/jobs/build-support-image.job.yaml). The Job writes an image archive
-in the cluster and pushes it with the shared retrying Skopeo publisher. The default is the GPU
-image. Select the CPU Dockerfile explicitly when needed:
+[shared build Job](../ihv/k8s/jobs/build-support-image.job.yaml). The Job writes an image
+archive in the cluster and pushes it with the shared retrying Skopeo publisher. The default is
+the GPU image. Select the CPU Dockerfile explicitly when needed:
 
 ```bash
-TAG=20260609-mcp-gpu-fix bash k8s/build_support_image_in_k8s.sh
+TAG=20260609-mcp-gpu-fix bash scripts/build_mcp_image_in_k8s.sh
 
 IMAGE_NAME=ihv-mcp \
 DOCKERFILE=mcp/Dockerfile \
 TAG=20260609-mcp-cpu \
-bash k8s/build_support_image_in_k8s.sh
+bash scripts/build_mcp_image_in_k8s.sh
 ```
 
 ## Local development only
@@ -255,11 +255,11 @@ Create the repository virtualenv once, then run the server directly from the rep
 ```bash
 python3 -m venv .venv
 ./.venv/bin/python -m pip install -r requirements.txt
-PYTHONPATH=mcp/src ./.venv/bin/python -m ihv.mcp_server
+PYTHONPATH=src:../ihv ./.venv/bin/python -m ihv.mcp_server
 ```
 
-For local defaults, create `mcp/.env` with the values we need. The environment-variable list
-below names them. Export that file before we start the server.
+For local defaults, create `.env` with the values we need. The environment-variable list below
+names them. Export that file before we start the server.
 
 This path is for isolated development and tests only. Production MCP runs in Kubernetes. Do not
 supervise a repository checkout with launchd or publish a workstation process through a tunnel.
@@ -298,13 +298,13 @@ Useful environment variables:
 - `MCP_ALLOWED_CIDRS` - optional client network allowlist
 - `MCP_ALLOWED_PATH_PREFIXES` - optional retrieval scoping by path prefix
 
-All modules, classes, and public functions under `mcp/src/ihv/` carry Sphinx/Google-style
+All modules, classes, and public functions under `src/ihv/` carry Sphinx/Google-style
 docstrings with full Args/Returns/Raises sections. The coverage includes:
 
 - the server entrypoints, retrieval/auth helpers, chunk-building, and request-authorization
   behavior
 - page segmentation and embedding-runtime helpers
-- the shared chunk dataclasses in `mcp/src/ihv/chunk_models.py`
+- the shared chunk dataclasses in `src/ihv/chunk_models.py`
 - direct Qdrant transport plus the embedded-upsert and payload-factory owners
 - chunk utility helpers for path normalization, ID generation, and chunk-record assembly
 - generic token estimation and sliding-window grouping under `chunk_windowing.py`
@@ -341,9 +341,9 @@ export MCP_API_KEY="$(openssl rand -hex 32)"
 kubectl -n ihv-cenic create secret generic ihv-mcp-api-key \
   --from-literal=MCP_API_KEY="$MCP_API_KEY" \
   --dry-run=client -o yaml | kubectl apply -f -
-kubectl -n ihv-cenic apply -f mcp/k8s/qdrant.yaml
-kubectl -n ihv-cenic apply -f mcp/k8s/mcp-gpu.yaml
-kubectl -n ihv-cenic apply -f mcp/k8s/ingress.yaml
+kubectl -n ihv-cenic apply -f k8s/qdrant.yaml
+kubectl -n ihv-cenic apply -f k8s/mcp-gpu.yaml
+kubectl -n ihv-cenic apply -f k8s/ingress.yaml
 unset MCP_API_KEY
 ```
 
@@ -381,48 +381,48 @@ smoke helper does not send an API key. Use it only with an isolated local server
 authentication:
 
 ```bash
-PYTHONPATH=mcp/src python -m ihv.smoke_mcp_sse --base-url http://127.0.0.1:9291
+PYTHONPATH=src:../ihv python -m ihv.smoke_mcp_sse --base-url http://127.0.0.1:9291
 ```
 
 Qdrant collection counts:
 
 ```bash
-PYTHONPATH=mcp/src python -m ihv.qdrant_counts --url http://127.0.0.1:6333 \
+PYTHONPATH=src:../ihv python -m ihv.qdrant_counts --url http://127.0.0.1:6333 \
   --collection ihv_chunks
 ```
 
 The command reports the collection total, exact child and parent counts, and the remaining
 unlabeled count. It requests an exact total only when collection metadata omits the count.
 
-For restart-CronJob validation, use `bash mcp/scripts/validate_mcp_restart_cronjob.sh`. The
-helper now persists failed restart-job and deployment-rollout triage bundles under
+For restart-CronJob validation, use `bash scripts/validate_mcp_restart_cronjob.sh`. The helper
+now persists failed restart-job and deployment-rollout triage bundles under
 `s3://ihv-cenic/_logs/job/...`, `s3://ihv-cenic/_logs/deployment/...`, or
 `s3://ihv-cenic/_logs/statefulset/...` when the local shell has working AWS/S3 credentials.
 
 ## CephFS data plane (field upload infrastructure)
 
-[`storage/`](../storage/) at the repo root now owns the field-data upload infrastructure. The
-relevant manifests are:
+[`storage/`](../ihv/storage/) at the repo root now owns the field-data upload infrastructure.
+The relevant manifests are:
 
 - **CephFS WebDAV server**:
-  [../storage/k8s/cephfs-webdav.yaml](../storage/k8s/cephfs-webdav.yaml) serves the
+  [../storage/k8s/cephfs-webdav.yaml](../ihv/storage/k8s/cephfs-webdav.yaml) serves the
   `ihv-data-cephfs` PVC over TLS WebDAV at `cephfs-ihv-cenic.nrp-nautilus.io`. Credentials
   scaffold at
-  [../storage/k8s/cephfs-webdav-credentials.yaml.example](../storage/k8s/cephfs-webdav-credentials.yaml.example).
+  [../storage/k8s/cephfs-webdav-credentials.yaml.example](../ihv/storage/k8s/cephfs-webdav-credentials.yaml.example).
 - **Nightly S3 → CephFS CronJob**:
-  [../storage/k8s/s3-to-cephfs-cronjob.yaml](../storage/k8s/s3-to-cephfs-cronjob.yaml) holds
-  `ihv-s3-to-cephfs-nightly`. It runs daily at 02:00 UTC, syncing `s3://ihv-cenic/IHV_UPLOAD/`
-  into `/data/IHV_UPLOAD/` on the `ihv-data-cephfs` PVC. The manifest owns its ServiceAccount
-  and Lease-lock RBAC.
+  [../storage/k8s/s3-to-cephfs-cronjob.yaml](../ihv/storage/k8s/s3-to-cephfs-cronjob.yaml)
+  holds `ihv-s3-to-cephfs-nightly`. It runs daily at 02:00 UTC, syncing
+  `s3://ihv-cenic/IHV_UPLOAD/` into `/data/IHV_UPLOAD/` on the `ihv-data-cephfs` PVC. The
+  manifest owns its ServiceAccount and Lease-lock RBAC.
 
 This is the **primary field data upload path**. The backup machine syncs
 `/Volumes/ihv-studio-ext/IHV-UPLOAD` to `s3://ihv-cenic/IHV_UPLOAD/`. The CronJob mirrors that
-prefix into CephFS nightly. See [../storage/README.md](../storage/README.md) for the full
+prefix into CephFS nightly. See [../storage/README.md](../ihv/storage/README.md) for the full
 workflow and one-time setup steps.
 
 ## Core IHV operations
 
-The media sorter belongs to [core ingestion](../ingestion/sorter/README.md). Its image,
+The media sorter belongs to [core ingestion](../ihv/ingestion/sorter/README.md). Its image,
 launcher helpers, Job and CronJob templates are maintained there. The shared Kubernetes
 image-build driver and Job template belong to `k8s/`. They also publish the archive-publisher
 image without importing MCP source. Project-wide background research belongs to the IHV root.
@@ -430,8 +430,8 @@ image without importing MCP source. Project-wide background research belongs to 
 ## Ingestion and indexing
 
 The MCP server reads from Qdrant collections populated by package-owned retrieval indexing
-commands under `mcp/src/ihv/`. From the repository root, run one as
-`PYTHONPATH=mcp/src python -m ihv.<entrypoint>`. The supported entrypoints are:
+commands under `src/ihv/`. From the repository root, run one as
+`PYTHONPATH=src:../ihv python -m ihv.<entrypoint>`. The supported entrypoints are:
 
 - `ihv.index_papers`
 - `ihv.index_code`
@@ -445,14 +445,14 @@ For the lower-level paper data-preparation pipeline, use the same package-owned 
 from the repository root:
 
 ```bash
-PYTHONPATH=mcp/src python -m ihv.extract_papers --papers-dir papers --out data/pages.jsonl
-PYTHONPATH=mcp/src python -m ihv.chunk_pages --pages data/pages.jsonl --out data/chunks.jsonl
-PYTHONPATH=mcp/src python -m ihv.embed_chunks --chunks data/chunks.jsonl --out data/points.jsonl
-PYTHONPATH=mcp/src python -m ihv.upsert_points --points data/points.jsonl
+PYTHONPATH=src:../ihv python -m ihv.extract_papers --papers-dir papers --out data/pages.jsonl
+PYTHONPATH=src:../ihv python -m ihv.chunk_pages --pages data/pages.jsonl --out data/chunks.jsonl
+PYTHONPATH=src:../ihv python -m ihv.embed_chunks --chunks data/chunks.jsonl --out data/points.jsonl
+PYTHONPATH=src:../ihv python -m ihv.upsert_points --points data/points.jsonl
 ```
 
 Each module owns one pipeline stage: PDF page extraction, page chunking, vector embedding, and
-Qdrant upsert. No direct path under `mcp/scripts/` does this work.
+Qdrant upsert. No direct path under `scripts/` does this work.
 
 PDF extraction preserves text from healthy pypdf pages. If one page raises an extraction error,
 the extractor tries Poppler `pdftotext` for that page with a 20-second timeout. The CPU, GPU,
@@ -464,7 +464,7 @@ The maintained nightly image has native parser and CUDA qualification. The scope
 verified search text for five image-only inputs and repairs one malformed font page. The
 original PDFs remain the authority for figures, tables, signatures, and exact model numbers.
 The OCR text is a one-off recovery input. Automatic OCR remains disabled. See the
-[qualification record](../tmp/tasks/mcp/reference-extraction-2026-10-10.md) for source
+[qualification record](../ihv/tmp/tasks/mcp/reference-extraction-2026-10-10.md) for source
 dispositions and verified production readback.
 
 Two modules split video media extraction. The `video_extract.py` module owns ffmpeg/ffprobe
@@ -477,7 +477,7 @@ in-cluster reference ingestion. Apply the manifest to install the
 claim:
 
 ```bash
-kubectl -n ihv-cenic apply -f mcp/k8s/reference-ingest-cronjob.yaml
+kubectl -n ihv-cenic apply -f k8s/reference-ingest-cronjob.yaml
 ```
 
 At 04:00 Pacific time, an rclone init container uses the dedicated `s3-readonly-credentials`
@@ -510,4 +510,23 @@ kubectl -n ihv-cenic create job \
 - Combined development container: [Dockerfile.combined](Dockerfile.combined)
 - Development supervisor process definition: [supervisord.conf](supervisord.conf)
 - Kubernetes deployment and ingestion assets: [k8s/](k8s/)
-- Change log: [CHANGELOG.md](../CHANGELOG.md)
+- Change log: [CHANGELOG.md](CHANGELOG.md)
+
+## Standalone checkout
+
+Keep this repository beside `ihv`. Set `IHV_DIR` when core IHV is at another path. The runtime
+imports five shared files listed in `ihv-dependencies.json`. Image contexts copy those files
+from IHV. They do not depend on an old `ihv/mcp` directory.
+
+Run `make all` for format, lint, type, manifest, shell and retrieval checks. Tests also use
+shared fixtures from `IHV_DIR/tests`. Run `make plan IMAGE=mcp` to export and hash CPU image
+inputs without cluster calls. `mcp-gpu` and `mcp-combined` select the other recipes. Use
+`make publish IMAGE=mcp-gpu` for native Kubernetes publication. The paired IHV checkout owns
+cluster build controls and registry authentication. The prepared CI configuration pins its IHV
+revision. It requires a remote and runner access. Those are not active for this local checkout.
+
+Local `.env`, API-key secrets and Qdrant data remain untracked. Existing deployed images and
+storage keep their current identities.
+
+The [container-layout migration](TODO.md) tracks the later image rebuild and controlled
+rollout.

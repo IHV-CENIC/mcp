@@ -1,0 +1,18 @@
+pypdf>=6.16.1
+fastembed>=0.8.0
+# Qdrant client 1.19 currently requires portalocker <4; keep the compatible resolver result.
+qdrant-client>=1.19.0
+# FastMCP 3.4 migrated JWT verification from deprecated authlib.jose to joserfc and currently
+# requires the MCP SDK <2.
+fastmcp>=3.4.7,<4.0.0
+pyyaml>=6.0.3
+chirpstack-api>=4.19.0,<5
+
+# Optional image processing (install if needed)
+# Pillow>=10.0.0
+# pytesseract>=0.3.10
+
+# Optional video processing (install if needed)
+# openai-whisper>=20231117
+# transformers>=4.36.0
+# torch>=2.1.0

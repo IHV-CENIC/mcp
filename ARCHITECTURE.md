@@ -6,8 +6,8 @@ that index through authenticated search and fetch. It does not index source file
 request or serve as the authoritative source archive.
 
 Use [the MCP guide](README.md) for build, deployment, indexing, and validation commands. The
-[root architecture](../ARCHITECTURE.md) describes system relationships.
-[Storage](../storage/ARCHITECTURE.md) owns durable source copies and recovery boundaries.
+[root architecture](../ihv/ARCHITECTURE.md) describes system relationships.
+[Storage](../ihv/storage/ARCHITECTURE.md) owns durable source copies and recovery boundaries.
 
 ## Batch and request paths
 
@@ -142,7 +142,7 @@ SSE transport handling. Request parsing and response envelopes have a separate o
 
 The shared [request authorizer](src/ihv/mcp_server_auth.py) protects tool invocations and HTTP
 routes, including health. Production requires the configured API key. Optional CIDR policy adds
-a network check. [ACCESS.md](../ACCESS.md#ihv-mcp-server) owns client access guidance. The
+a network check. [ACCESS.md](../ihv/ACCESS.md#ihv-mcp-server) owns client access guidance. The
 server exposes no indexing or source-mutation tool.
 
 The request API uses CPU embeddings even when its packaged image supports GPU execution.
