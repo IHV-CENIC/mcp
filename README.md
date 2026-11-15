@@ -235,17 +235,17 @@ content.
 
 Build and push MCP images only inside Kubernetes. The helper uploads a minimal MCP build
 context to S3. It submits the Kaniko Job template in
-[k8s/build-mcp-image.kaniko.job.yaml](k8s/build-mcp-image.kaniko.job.yaml). The Job writes an
-image archive in the cluster and pushes it with the shared retrying Skopeo publisher. The
-default is the GPU image. Select the CPU Dockerfile explicitly when needed:
+[shared build Job](../k8s/jobs/build-support-image.job.yaml). The Job writes an image archive
+in the cluster and pushes it with the shared retrying Skopeo publisher. The default is the GPU
+image. Select the CPU Dockerfile explicitly when needed:
 
 ```bash
-TAG=20260609-mcp-gpu-fix bash mcp/scripts/build_mcp_image_in_k8s.sh
+TAG=20260609-mcp-gpu-fix bash k8s/build_support_image_in_k8s.sh
 
 IMAGE_NAME=ihv-mcp \
 DOCKERFILE=mcp/Dockerfile \
 TAG=20260609-mcp-cpu \
-bash mcp/scripts/build_mcp_image_in_k8s.sh
+bash k8s/build_support_image_in_k8s.sh
 ```
 
 ## Local development only
@@ -420,141 +420,12 @@ This is the **primary field data upload path**. The backup machine syncs
 prefix into CephFS nightly. See [../storage/README.md](../storage/README.md) for the full
 workflow and one-time setup steps.
 
-## Unsorted media sorter reports
+## Core IHV operations
 
-The repo also includes an in-cluster sorter path for `IHV_UPLOAD/_unsorted`:
-
-- Job template: [k8s/sort-unsorted-job.yaml](k8s/sort-unsorted-job.yaml)
-- Launcher:
-  [../ingestion/trigger_sort_unsorted_job.sh](../ingestion/trigger_sort_unsorted_job.sh)
-- Sorter implementation:
-  [../ingestion/sorter/sort_unsorted_media_by_block.py](../ingestion/sorter/sort_unsorted_media_by_block.py)
-
-There is also a nightly CronJob installer for unattended runs at 01:00 Pacific time:
-
-- CronJob template: [k8s/sort-unsorted-cronjob.yaml](k8s/sort-unsorted-cronjob.yaml)
-- Installer:
-  [scripts/install_sort_unsorted_cronjob.sh](scripts/install_sort_unsorted_cronjob.sh)
-
-Both launchers source direct helper owners. The `sort_unsorted_common.sh` file owns defaults
-and the checked-in template path. The `sort_unsorted_manifest.sh` file renders, patches, and
-applies the Job or CronJob manifest. The immutable image carries the sorter source. Neither
-launcher stages or mounts a source ConfigMap.
-
-Each run publishes three artifacts under the configured output prefix, `_test/` by default:
-
-- `SORTED_<date>.txt` for the human-readable routing report
-- `unsorted_media_report.json` for the persistent machine-readable snapshot
-- `unsorted_media_progress.json` for the periodically refreshed in-flight heartbeat payload
-
-The Job first tries to download the previous `unsorted_media_report.json`. It passes that file
-to the sorter for diffing. It uploads the refreshed snapshot after the run. The JSON file
-includes the current unsorted file/directory tree plus added, changed, and deleted entries
-since the previous scan.
-
-In `s3://` mode it also retains a `media_metadata` cache keyed by S3 key plus ETag. Unchanged
-objects can therefore reuse previously derived capture-date metadata without a fresh download.
-For the legacy CephFS-backed nightly run, the sorter also fingerprints each logical set from
-the current and previous inventory. The sorter copies an unchanged prior successful set record
-into the new text and JSON reports. It processes new, changed, or previously failed sets as
-normal.
-
-The sorter pod loads only `vineyard_block` polygons directly from the live PostGIS
-`gis.map_catalog_boundaries` table. The source and type filter stay fixed rather than
-runtime-configurable. A multi-block UgCS route boundary therefore cannot become a sorting
-block. The pod does not materialize, stage, or download a KMZ boundary archive.
-
-When a folder-set has a sidecar GPS track, the sorter now aligns that track across every media
-file in it. It no longer samples a few files and projects nearest-sample guesses across the
-rest. With `--force-sidecar-and-metadata`, sampled embedded metadata still runs as an overlay.
-It can replace the sidecar-derived block for the sampled files.
-
-Per-set report entries use the earliest file in the set to determine `Set created`. The sorter
-prefers filename-derived dates first. It then uses S3 `LastModified`, or filesystem mtime for
-local runs. It falls back to embedded capture metadata in two cases. Those cases are a missing
-cheap path and an existing cached embedded date. The report payload names any
-metadata-versus-filename discrepancy larger than one day.
-
-The change-summary section keeps only added/changed/deleted counts. It prints detail lines for
-actual discrepancies. Large scans therefore do not flood the plaintext report with per-file
-churn.
-
-Assigned-block summaries now include raw counts as well as percentages, for example
-`N (6/10, 60%)`. Two cases keep the set-level destination at `UNKNOWN`. The first is `UNKNOWN`
-hits at least as common as the strongest known block. The second is a tie between the top known
-blocks. In both cases the report adds a routing note instead of arbitrarily picking a block.
-
-The checked-in Job and CronJob now upload the partial `SORTED_<date>.txt` report plus
-`unsorted_media_progress.json` on a repeating heartbeat during long runs. Live monitoring
-therefore works even while the sorter still processes large S3 downloads.
-
-Concrete manual run command from the repository root:
-
-```bash
-NAMESPACE=ihv-cenic \
-S3_BUCKET=ihv-cenic \
-CEPHFS_SOURCE_PATH=IHV_UPLOAD/_unsorted \
-S3_OUTPUT_PREFIX=_test \
-SAMPLE_DENSITY=10 \
-FOLDER_DENSITY=10 \
-bash ingestion/trigger_sort_unsorted_job.sh
-```
-
-To install the nightly CronJob with the default `ihv-cenic` namespace and `_test/` output
-prefix, run:
-
-```bash
-bash mcp/scripts/install_sort_unsorted_cronjob.sh
-```
-
-[Dockerfile.sort-unsorted](Dockerfile.sort-unsorted) builds the sorter image. It uses
-checksum-verifying installs for current ExifTool, rclone, and AWS CLI v2. The ExifTool and
-rclone logic lives in reusable repo-level installers. It also includes the sorter, shared
-`ihv`, GIS, and map-ingestion packages needed at runtime.
-
-Build it through the in-cluster Kaniko/Skopeo path. That path produces a `linux/amd64` image
-and uses the same push Secret as the other cluster images:
-
-```bash
-eval "$(IMAGE_NAME=ihv-sort-unsorted TAG=sorter-<tag> \
-  DOCKERFILE=mcp/Dockerfile.sort-unsorted bash mcp/scripts/build_mcp_image_in_k8s.sh)"
-```
-
-Evaluate the emitted exports, then pass the immutable digest through `SORTER_IMAGE` when
-launching the Job or installing the CronJob. The builder verifies the registry manifest before
-emitting `MCP_IMAGE`. The mutable tag remains available as `MCP_IMAGE_TAG` for audit probes:
-
-```bash
-./.venv/bin/python -m k8s.dev.gitlab_registry_v2_probe \
-  --registry-repo ihv-cenic1/ihv/ihv-sort-unsorted \
-  --tag "${MCP_IMAGE_TAG##*:}" \
-  --layer-limit 0
-```
-
-Do not use `gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-sort-unsorted:20260602-rclone1`
-as an authoritative sorter image. Registry tag-list metadata still lists `20260417-rebuild1`
-and `20260602-rclone1` under the `ihv-sort-unsorted` repository. The tag-detail endpoint, the
-Docker registry v2 manifest endpoint, and the last observed cached digest all return `404`.
-That pattern means the tag metadata is stale. It can also mean that a process deleted or
-garbage collected the underlying manifest. It is not a registry-auth failure, because the same
-push Secret can fetch current manifests for `ihv-map-dagster` and `ihv-mcp-gpu`.
-
-As of July 31, 2026, the live `ihv-sort-unsorted-nightly` CronJob uses immutable image
-`gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-sort-unsorted@sha256:ae801fc2b2b02f6ea923c78e0cfd17f77748ec57423fca8aa2fdb7a6d1cde5b7`.
-Build Job `build-ihv-sort-unsorted-20260731-source-image-v2-100114` packaged the complete
-source tree and passed its file-contract checks before the registry probe resolved that digest.
-The CronJob no longer mounts `ihv-sort-unsorted-assets`.
-
-The June 16, 2026 manual full run `ihv-sort-unsorted-manual-20260616-rclone2-gis1` completed on
-`k8s-haosu-22.sdsc.optiputer.net` from the same image digest. It processed 324 sets and reused
-324 unchanged set records from the previous report. It uploaded `_test/SORTED_2026-06-16.txt`,
-`_test/unsorted_media_report.json`, and `_test/unsorted_media_progress.json`.
-
-The CronJob uses `schedule: "0 1 * * *"` with `timeZone: "America/Los_Angeles"`, which fires at
-01:00 Pacific local time and follows daylight-saving changes automatically. The nightly Job has
-a 10-hour active deadline to match the one-shot sorter template. The June 9, 2026 run hit the
-old six-hour deadline before it published a fresh heartbeat. That left
-`_test/unsorted_media_progress.json` at the previous June 2, 2026 successful run.
+The media sorter belongs to [core ingestion](../ingestion/sorter/README.md). Its image,
+launcher helpers, Job and CronJob templates are maintained there. The shared Kubernetes
+image-build driver and Job template belong to `k8s/`. They also publish the archive-publisher
+image without importing MCP source. Project-wide background research belongs to the IHV root.
 
 ## Ingestion and indexing
 
