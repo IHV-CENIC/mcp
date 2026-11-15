@@ -6,6 +6,6 @@
       a controlled rollout with rollback digests. Verify API access, indexing and Qdrant
       persistence.
 
-- [/] SKIP: Activate standalone image CI after a remote and runner access exist. The checkout
-  has no remote. The IHV project owns the current image runner. Keep the prepared CI files
-  inactive until maintainers publish the source pin and assign runner access.
+- [/] SKIP: Activate standalone image CI after the project gains access to the IHV image
+  runner. GitLab and GitHub now host the repository. The image runner currently serves only
+  IHV. Keep the prepared CI files inactive until maintainers assign and qualify runner access.

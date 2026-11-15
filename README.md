@@ -523,10 +523,14 @@ shared fixtures from `IHV_DIR/tests`. Run `make plan IMAGE=mcp` to export and ha
 inputs without cluster calls. `mcp-gpu` and `mcp-combined` select the other recipes. Use
 `make publish IMAGE=mcp-gpu` for native Kubernetes publication. The paired IHV checkout owns
 cluster build controls and registry authentication. The prepared CI configuration pins its IHV
-revision. It requires a remote and runner access. Those are not active for this local checkout.
+revision. The repositories now exist on GitLab and GitHub. The MCP project still needs access
+to the IHV image runner before CI can publish images.
 
 Local `.env`, API-key secrets and Qdrant data remain untracked. Existing deployed images and
 storage keep their current identities.
 
 The [container-layout migration](TODO.md) tracks the later image rebuild and controlled
 rollout.
+
+Canonical repository: [GitLab](https://gitlab.nrp-nautilus.io/ihv-cenic1/mcp). The
+[GitHub mirror](https://github.com/joeording3/mcp) is private, matching the IHV mirror.
