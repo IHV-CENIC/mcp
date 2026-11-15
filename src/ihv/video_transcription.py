@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from ihv.chunk_models import VideoTextSegment
-from ihv.subprocess_helpers import require_binary, run_text_command
+from common.subprocess_helpers import require_binary, run_text_command
 from ihv.video_extract import format_timestamp
 
 

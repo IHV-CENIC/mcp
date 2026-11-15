@@ -7,7 +7,7 @@ from pathlib import Path
 
 from ihv.chunk_models import VideoTextSegment
 from ihv.image_text import extract_image_text
-from ihv.subprocess_helpers import require_binary, run_text_command
+from common.subprocess_helpers import require_binary, run_text_command
 
 
 @dataclass(frozen=True)

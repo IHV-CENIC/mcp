@@ -265,10 +265,12 @@ This path is for isolated development and tests only. Production MCP runs in Kub
 supervise a repository checkout with launchd or publish a workstation process through a tunnel.
 This repository no longer carries the former MCP/ngrok LaunchAgent owners.
 
-The ingestion and operational commands use package-owned `ihv.*` modules with the same explicit
-local package path. The MCP server itself uses the canonical `ihv.mcp_server` package module.
-Container images carry the equivalent `/app/mcp/src` path themselves and stage the shared time
-owner beside it.
+MCP commands use package-owned `ihv.*` modules with the explicit local package path. The MCP
+server uses the canonical `ihv.mcp_server` package module. Container images carry the
+equivalent `/app/mcp/src` path and stage shared IHV helpers under `common/`. Video tools import
+`common.subprocess_helpers`; this helper belongs to IHV, and MCP consumes it. COLMAP, Dagster
+and core operational commands do not need the MCP source tree. A standalone MCP checkout must
+retain its declared common dependencies in its source and image contexts.
 
 The runtime dependency stays on supported FastMCP 3.4 releases. That line uses `joserfc` for
 JWT verification. It no longer imports deprecated `authlib.jose`. FastMCP 4 remains capped
@@ -523,7 +525,7 @@ launching the Job or installing the CronJob. The builder verifies the registry m
 emitting `MCP_IMAGE`. The mutable tag remains available as `MCP_IMAGE_TAG` for audit probes:
 
 ```bash
-PYTHONPATH=mcp/src ./.venv/bin/python -m k8s.dev.gitlab_registry_v2_probe \
+./.venv/bin/python -m k8s.dev.gitlab_registry_v2_probe \
   --registry-repo ihv-cenic1/ihv/ihv-sort-unsorted \
   --tag "${MCP_IMAGE_TAG##*:}" \
   --layer-limit 0

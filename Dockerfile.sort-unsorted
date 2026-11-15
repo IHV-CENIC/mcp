@@ -51,7 +51,6 @@ RUN sh /usr/local/src/install_rclone.sh \
 COPY common/ /work/repo/common/
 COPY k8s/*.py /work/repo/k8s/
 COPY storage/*.py /work/repo/storage/
-COPY mcp/src/ihv/ /work/repo/ihv/
 COPY GIS/scripts/ /work/repo/GIS/scripts/
 COPY GIS/kmz/ /work/repo/GIS/kmz/
 COPY map/__init__.py map/postgres_json.py /work/repo/map/
@@ -60,7 +59,7 @@ COPY ingestion/ /work/repo/ingestion/
 RUN test -f /work/repo/ingestion/sorter/sort_unsorted_media_by_block.py \
     && test -f /work/repo/ingestion/sorter/scan_discovery_policy.py \
     && python -c "import GIS.scripts.ugcs_route_points; import GIS.scripts.xml_namespaces; import common.json_helpers; import common.numeric_values; import k8s.send_k8s_failure_alert; import common.text_values; import common.time_helpers" \
-    && test -f /work/repo/ihv/subprocess_helpers.py \
+    && test -f /work/repo/common/subprocess_helpers.py \
     && test -f /work/repo/GIS/kmz/kml_tree_queries.py \
     && test -f /work/repo/GIS/kmz/kml_tree_mutations.py \
     && test -f /work/repo/common/environment.py \

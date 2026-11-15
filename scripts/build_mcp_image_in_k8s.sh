@@ -114,6 +114,7 @@ else
     cp "${root}/common/environment.py" "${tmpdir}/context/common/environment.py"
     cp "${root}/common/numeric_values.py" "${tmpdir}/context/common/numeric_values.py"
     cp "${root}/common/time_helpers.py" "${tmpdir}/context/common/time_helpers.py"
+    cp "${root}/common/subprocess_helpers.py" "${tmpdir}/context/common/subprocess_helpers.py"
     if [[ "${DOCKERFILE}" == "k8s/images/Dockerfile.image-archive-publisher" ]]; then
         mkdir -p "${tmpdir}/context/k8s/images"
         cp "${root}/k8s/images/publish_image_archive.sh" \
