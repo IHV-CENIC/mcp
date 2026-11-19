@@ -14,15 +14,15 @@ def test_plan_tracks_declared_source_and_shared_recipes(tmp_path, monkeypatch):
     """Hash both owners while ignoring resource overrides unused by the build template."""
     core = tmp_path / "core"
     for name in (
-        "common/__init__.py",
-        "common/environment.py",
-        "common/numeric_values.py",
-        "common/subprocess_helpers.py",
-        "common/time_helpers.py",
-        "k8s/build_support_image_in_k8s.sh",
+        "common/config/__init__.py",
+        "common/config/environment.py",
+        "common/values/numeric_values.py",
+        "common/io/subprocess_helpers.py",
+        "common/values/time_helpers.py",
+        "k8s/images/build_support_image_in_k8s.sh",
         "k8s/jobs/build-support-image.job.yaml",
-        "k8s/k8s_image_build_common.sh",
-        "k8s/k8s_runtime_images.sh",
+        "k8s/images/k8s_image_build_common.sh",
+        "k8s/images/k8s_runtime_images.sh",
         "splat/scripts/manifest_rendering.sh",
     ):
         destination = core / name
@@ -35,7 +35,7 @@ def test_plan_tracks_declared_source_and_shared_recipes(tmp_path, monkeypatch):
     assert pipeline.prepare(ROOT, core, image, archive).inputs_sha256 == first
     monkeypatch.setenv("IMAGE_BUILD_RESOURCE_UNUSED_MEMORY", "20Gi")
     assert pipeline.prepare(ROOT, core, image, archive).inputs_sha256 == first
-    helper = core / "common/time_helpers.py"
+    helper = core / "common/values/time_helpers.py"
     helper.write_text(helper.read_text() + "\n# Changed shared source\n")
     changed = pipeline.prepare(ROOT, core, image, archive).inputs_sha256
     assert changed != first

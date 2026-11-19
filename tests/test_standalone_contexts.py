@@ -9,7 +9,7 @@ import tarfile
 
 import pytest
 
-from dev.image_push_pipeline import context_digest
+from dev.images.image_push_pipeline import context_digest
 
 ROOT = Path(__file__).resolve().parents[1]
 IHV_ROOT = Path(os.environ.get("IHV_DIR", ROOT.parent / "ihv")).resolve()
@@ -37,7 +37,7 @@ def test_standalone_archive_is_complete_without_the_old_source_tree(tmp_path, re
             f"mcp/{recipe}",
             "mcp/src/ihv/mcp_server.py",
             "requirements.txt",
-            "common/subprocess_helpers.py",
+            "common/io/subprocess_helpers.py",
         } <= names
         assert not any(
             "__pycache__" in name
@@ -46,9 +46,9 @@ def test_standalone_archive_is_complete_without_the_old_source_tree(tmp_path, re
             or ".secret." in name
             for name in names
         )
-        helper = bundle.extractfile("common/subprocess_helpers.py")
+        helper = bundle.extractfile("common/io/subprocess_helpers.py")
         assert helper is not None
-        assert helper.read() == (IHV_ROOT / "common/subprocess_helpers.py").read_bytes()
+        assert helper.read() == (IHV_ROOT / "common/io/subprocess_helpers.py").read_bytes()
         if recipe == "Dockerfile.combined":
             assert "mcp/supervisord.conf" in names
         bundle.extractall(payload, filter="data")
@@ -94,7 +94,7 @@ def test_missing_declared_dependency_fails_before_export(tmp_path):
 def test_prepared_archive_is_owned_by_the_caller(tmp_path):
     """Pass an existing archive unchanged to the shared driver and retain its failure."""
     core = tmp_path / "ihv"
-    driver = core / "k8s/build_support_image_in_k8s.sh"
+    driver = core / "k8s/images/build_support_image_in_k8s.sh"
     driver.parent.mkdir(parents=True)
     driver.write_text(
         '#!/bin/sh\nprintf "%s" "$BUILD_CONTEXT_INPUT" > "$HANDOFF_RECORD"\nexit 97\n'

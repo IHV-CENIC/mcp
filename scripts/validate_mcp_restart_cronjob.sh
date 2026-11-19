@@ -26,10 +26,10 @@ CRONJOB_NAME="${2:-ihv-mcp-restart}"
 DEPLOYMENT_NAME="${3:-ihv-mcp}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 : "${IHV_DIR:=${HERE}/../../ihv}"
-# shellcheck source=../../ihv/k8s/cronjob_manual_trigger_common.sh
-source "${IHV_DIR}/k8s/cronjob_manual_trigger_common.sh"
-# shellcheck source=../../ihv/k8s/job_failure_logging_common.sh
-source "${IHV_DIR}/k8s/job_failure_logging_common.sh"
+# shellcheck source=../../ihv/k8s/jobs/cronjob_manual_trigger_common.sh
+source "${IHV_DIR}/k8s/jobs/cronjob_manual_trigger_common.sh"
+# shellcheck source=../../ihv/k8s/failure_logging/job_failure_logging_common.sh
+source "${IHV_DIR}/k8s/failure_logging/job_failure_logging_common.sh"
 # Stamp the manual validation job so repeated runs preserve earlier evidence for inspection.
 RUN_ID="$(date +%Y%m%d-%H%M%S)"
 JOB_NAME="$(manual_cronjob_job_name "${CRONJOB_NAME}" "${RUN_ID}")"

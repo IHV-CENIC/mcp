@@ -15,7 +15,7 @@ from ihv.indexing_state import load_state, save_state, make_index_config_builder
 from ihv.file_discovery import iter_files_by_extensions
 
 from ihv import qdrant_transport
-from common.time_helpers import format_file_mtime_utc as _format_file_mtime_utc
+from common.values.time_helpers import format_file_mtime_utc as _format_file_mtime_utc
 
 
 PathDiscoverer = Callable[..., Iterable[Path]]

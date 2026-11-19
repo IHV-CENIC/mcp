@@ -24,7 +24,7 @@ lint:
 	MYPYPATH="$(CURDIR)/src:$(IHV_ROOT)" $(PYTHON) -m mypy --explicit-package-bases src scripts dev
 	$(PYTHON) scripts/check_node_policy.py
 	$(PYTHON) -m k8s.dev.check_k8s_resource_ratio --root . --manifest-dir k8s
-	$(PYTHON) -m dev.check_ini_files supervisord.conf
+	$(PYTHON) -m dev.checks.check_ini_files supervisord.conf
 	shellcheck -x -P SCRIPTDIR --severity=warning scripts/*.sh
 	hadolint Dockerfile Dockerfile.gpu Dockerfile.combined
 

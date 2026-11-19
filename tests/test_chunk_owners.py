@@ -20,7 +20,7 @@ from ihv.chunk_models import (
     PageRecord,
     VideoTextSegment,
 )
-from common import time_helpers
+from common.values import time_helpers
 from ingestion.sorter import scan_inventory
 
 

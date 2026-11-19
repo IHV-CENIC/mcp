@@ -47,20 +47,20 @@ def test_mcp_scripts_do_not_restore_path_mutating_bootstrap() -> None:
 def test_mcp_image_builder_allows_large_bounded_publishes_to_finish() -> None:
     """Keep the caller wait aligned with large CUDA image publication time."""
 
-    source = (IHV_ROOT / "k8s/build_support_image_in_k8s.sh").read_text(encoding="utf-8")
+    source = (IHV_ROOT / "k8s/images/build_support_image_in_k8s.sh").read_text(
+        encoding="utf-8"
+    )
 
     assert (
-        'WAIT_TIMEOUT=2h "${root}/k8s/wait_job.sh" "${job_name}" "${K8S_NAMESPACE}"' in source
+        'WAIT_TIMEOUT=2h "${root}/k8s/jobs/wait_job.sh" "${job_name}" "${K8S_NAMESPACE}"'
+        in source
     )
 
 
 def test_mcp_images_stage_shared_runtime_owners() -> None:
     """Keep every MCP runtime and its minimal build context import-complete."""
 
-    copy_contract = (
-        "COPY common/__init__.py common/environment.py common/numeric_values.py "
-        "common/subprocess_helpers.py common/time_helpers.py ./common/"
-    )
+    copy_contract = "COPY common/ ./common/"
     for relative_path in (
         "Dockerfile",
         "Dockerfile.combined",
@@ -70,11 +70,11 @@ def test_mcp_images_stage_shared_runtime_owners() -> None:
 
     declared = json.loads((REPO_ROOT / "ihv-dependencies.json").read_text())["source_files"]
     assert set(declared) == {
-        "common/__init__.py",
-        "common/environment.py",
-        "common/numeric_values.py",
-        "common/subprocess_helpers.py",
-        "common/time_helpers.py",
+        "common/config/__init__.py",
+        "common/config/environment.py",
+        "common/values/numeric_values.py",
+        "common/io/subprocess_helpers.py",
+        "common/values/time_helpers.py",
     }
 
 

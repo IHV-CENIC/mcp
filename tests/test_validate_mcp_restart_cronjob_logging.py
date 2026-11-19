@@ -5,11 +5,11 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from failure_log_kubectl_test_support import (
+from tests.support.failure_log_kubectl_test_support import (
     ControllerFailureLogKubectlFake,
     write_controller_failure_log_kubectl_fake,
 )
-from failure_log_s3_test_support import setup_fake_s3_failure_log_harness
+from tests.support.failure_log_s3_test_support import setup_fake_s3_failure_log_harness
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]

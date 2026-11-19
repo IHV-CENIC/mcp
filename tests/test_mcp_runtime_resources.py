@@ -8,6 +8,7 @@ from io import StringIO
 import json
 from pathlib import Path
 import signal
+import sys
 import time
 import urllib.request
 from typing import Any
@@ -15,7 +16,7 @@ from typing import Any
 import pytest
 import yaml
 
-from k8s import k8s_service_account
+from k8s.runtime import k8s_service_account
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -170,6 +171,8 @@ def test_qdrant_restart_restores_replicas_after_qdrant_patch_failure(
         "TARGET_LABEL_SELECTOR": "app=qdrant",
     }.items():
         monkeypatch.setenv(key, value)
+    # The pinned Qdrant restart image still ships this module at the old path.
+    monkeypatch.setitem(sys.modules, "k8s.k8s_service_account", k8s_service_account)
     monkeypatch.setattr(k8s_service_account, "build_service_account_ssl_context", lambda: None)
     original_open = builtins.open
 
@@ -314,6 +317,8 @@ def test_qdrant_restart_resumes_after_pod_loss(
         "DETACH_GRACE_SECONDS": "300",
     }.items():
         monkeypatch.setenv(key, value)
+    # The pinned Qdrant restart image still ships this module at the old path.
+    monkeypatch.setitem(sys.modules, "k8s.k8s_service_account", k8s_service_account)
     monkeypatch.setattr(k8s_service_account, "build_service_account_ssl_context", lambda: None)
     monkeypatch.setattr(signal, "signal", lambda *_args: None)
     original_open = builtins.open

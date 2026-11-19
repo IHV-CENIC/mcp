@@ -1,16 +1,16 @@
 {
   "repository": "../ihv",
   "source_files": [
-    "common/__init__.py",
-    "common/environment.py",
-    "common/numeric_values.py",
-    "common/subprocess_helpers.py",
-    "common/time_helpers.py"
+    "common/config/__init__.py",
+    "common/config/environment.py",
+    "common/values/numeric_values.py",
+    "common/io/subprocess_helpers.py",
+    "common/values/time_helpers.py"
   ],
-  "build_driver": "k8s/build_support_image_in_k8s.sh",
+  "build_driver": "k8s/images/build_support_image_in_k8s.sh",
   "development_tools": [
     "tests",
-    "dev/pytest_timeout_policy.py",
+    "dev/checks/pytest_timeout_policy.py",
     "node_modules/.bin/prettier",
     "node_modules/.bin/markdownlint-cli2"
   ]

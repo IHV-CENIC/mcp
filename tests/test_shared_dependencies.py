@@ -2,7 +2,8 @@
 
 from importlib.util import find_spec
 from pathlib import Path
-from common import environment, numeric_values
+from common.config import environment
+from common.values import numeric_values
 from ihv import index_papers, indexer_artifact_arguments, indexer_cli_runner
 
 ROOT = Path(__file__).resolve().parents[1]

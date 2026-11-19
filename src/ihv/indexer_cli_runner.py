@@ -9,7 +9,7 @@ from typing import Any
 from ihv.indexer_cli_parser import IndexerCommandParserSpec
 from ihv.indexer_cli_summary import print_index_summary
 from ihv.indexing_runtime import IndexerRunSettings
-from common.numeric_values import positive_int_or_none as _positive_int_or_none
+from common.values.numeric_values import positive_int_or_none as _positive_int_or_none
 
 
 def build_indexer_run_settings(

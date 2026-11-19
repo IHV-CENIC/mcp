@@ -23,7 +23,7 @@ from ihv.indexer_cli_runner import (
     run_indexer_cli_main as _run_indexer_cli_main,
 )
 from ihv.paper_indexer import PaperIndexRequest, index_papers
-from common.numeric_values import positive_int_or_none as _positive_int_or_none
+from common.values.numeric_values import positive_int_or_none as _positive_int_or_none
 
 
 _PARSER_SPEC = IndexerCommandParserSpec(

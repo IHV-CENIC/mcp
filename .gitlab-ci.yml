@@ -21,7 +21,7 @@ publish-review-image:
     PYTHONDONTWRITEBYTECODE: "1"
     IHV_DIR: "$CI_PROJECT_DIR/../ihv"
     IHV_REPOSITORY: "https://gitlab.nrp-nautilus.io/ihv-cenic1/ihv.git"
-    IHV_REF: "db554bfcee265689c365d7f4a8dbf061f44b998d"
+    IHV_REF: "55e584bc2030d8ef55e0057fcb831696a9f8838f"
     K8S_NAMESPACE: ihv-cenic
     BUILD_CONTEXT_UPLOAD_MODE: local
     RUNNER_SCRIPT_TIMEOUT: 2h50m

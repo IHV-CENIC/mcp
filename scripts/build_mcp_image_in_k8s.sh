@@ -19,7 +19,7 @@ if [[ -n "${BUILD_CONTEXT_OUTPUT:-}" ]]; then
     exit 0
 fi
 if [[ -n "${BUILD_CONTEXT_INPUT:-}" ]]; then
-    DOCKERFILE="mcp/${recipe}" bash "${IHV_DIR}/k8s/build_support_image_in_k8s.sh"
+    DOCKERFILE="mcp/${recipe}" bash "${IHV_DIR}/k8s/images/build_support_image_in_k8s.sh"
     exit 0
 fi
 mkdir -p "${root}/tmp"
@@ -27,4 +27,4 @@ archive="$(mktemp "${root}/tmp/mcp-context.XXXXXX")"
 trap 'rm -f "${archive}"' EXIT
 "${PYTHON}" "${here}/prepare_context.py" --recipe "${recipe}" --output "${archive}"
 BUILD_CONTEXT_INPUT="${archive}" DOCKERFILE="mcp/${recipe}" \
-    bash "${IHV_DIR}/k8s/build_support_image_in_k8s.sh"
+    bash "${IHV_DIR}/k8s/images/build_support_image_in_k8s.sh"

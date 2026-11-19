@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import os
 from typing import TypedDict, cast
 
-from common.environment import (
+from common.config.environment import (
     parse_bool as _parse_bool,
     parse_csv_ints as _parse_csv_ints,
     parse_positive_int as _parse_positive_int,
