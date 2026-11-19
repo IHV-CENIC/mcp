@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-18
+
+- Exclude the node with lost-GPU admission failures from reference ingestion. Preserve the
+  image, source, checkpoint and daily schedule. The native retry verifies 777 documents with
+  zero errors. Update shared node-policy and test-plugin imports to their current IHV paths.
+  Four focused deployment checks pass.
+
 ## 2026-11-15
 
 - Add the GitLab repository and private GitHub mirror. Keep both remotes aligned on `main`.

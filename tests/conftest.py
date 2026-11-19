@@ -6,7 +6,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 IHV_ROOT = Path(os.environ.get("IHV_DIR", ROOT.parent / "ihv")).resolve()
-if not (IHV_ROOT / "common/subprocess_helpers.py").is_file():
+if not (IHV_ROOT / "common/io/subprocess_helpers.py").is_file():
     raise RuntimeError("Set IHV_DIR to the paired IHV checkout before running MCP checks.")
 sys.path[:0] = [str(ROOT), str(ROOT / "src"), str(IHV_ROOT), str(IHV_ROOT / "tests")]
-pytest_plugins = ["dev.pytest_timeout_policy"]
+pytest_plugins = ["dev.checks.pytest_timeout_policy"]

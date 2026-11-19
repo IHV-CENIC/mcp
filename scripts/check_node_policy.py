@@ -3,7 +3,7 @@
 import os
 from pathlib import Path
 
-from k8s.cluster_node_exclusions import load_manifest, sync
+from k8s.nodes.cluster_node_exclusions import load_manifest, sync
 
 ROOT = Path(__file__).resolve().parents[1]
 

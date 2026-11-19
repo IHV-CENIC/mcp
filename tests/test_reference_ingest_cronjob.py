@@ -6,8 +6,8 @@ from pathlib import Path
 
 import yaml
 
-from k8s.cluster_node_exclusions import MANIFEST as NODE_MANIFEST
-from k8s.cluster_node_exclusions import load_manifest
+from k8s.nodes.cluster_node_exclusions import MANIFEST as NODE_MANIFEST
+from k8s.nodes.cluster_node_exclusions import load_manifest
 
 
 MANIFEST = Path("k8s/reference-ingest-cronjob.yaml")
