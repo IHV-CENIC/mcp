@@ -113,11 +113,13 @@ def _chunk_config(request: PaperIndexRequest) -> dict[str, object]:
     }
 
 
-def check_paper_index(request: PaperIndexRequest) -> dict[str, int | bool]:
+def check_paper_index(
+    request: PaperIndexRequest, *, synchronized_paths: set[Path] | None = None
+) -> dict[str, int | bool]:
     """Count PDFs that need indexing without opening clients or updating progress.
 
-    This check covers local sources and the checkpoint. Collection health and
-    source synchronization are separate from the result.
+    If provided, synchronized paths are relative to the papers directory. The
+    discovered files must match that inventory exactly.
     """
     run = request.run
     if run.max_files is not None:
@@ -139,7 +141,10 @@ def check_paper_index(request: PaperIndexRequest) -> dict[str, int | bool]:
         extensions=run.extensions if run.extensions is not None else _PDF_EXTENSIONS,
     )
     pdfs = reusable = 0
+    discovered: set[Path] = set()
     for path in paths:
+        if synchronized_paths is not None:
+            discovered.add(path.relative_to(run.root_dir))
         pdfs += 1
         reusable += can_reuse_indexed_path(
             docs.get(path.as_posix()),
@@ -147,6 +152,8 @@ def check_paper_index(request: PaperIndexRequest) -> dict[str, int | bool]:
             config_changed=not config_matches,
             force_reindex=run.force_reindex,
         )
+    if synchronized_paths is not None and discovered != synchronized_paths:
+        raise ValueError("The staged PDF paths differ from the source comparison.")
     to_index = pdfs - reusable
     return {
         "pdfs": pdfs,

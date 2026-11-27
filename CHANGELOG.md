@@ -2,6 +2,10 @@
 
 ## 2026-11-27
 
+- Render a standalone CPU reference preflight from the nightly writer settings. Check the exact
+  rclone paths, the indexing checkpoint, and the Qdrant collection before returning a skip
+  decision.
+
 - Add a CPU-only reference checkpoint check. Use the indexer's file discovery, chunking
   configuration, and skip rules to report which staged PDFs still need indexing.
 

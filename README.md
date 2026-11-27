@@ -507,6 +507,20 @@ and the PDF count matches the synchronized source count. Check Qdrant health sep
 command reads the local checkpoint and file metadata without opening the embedding or Qdrant
 clients.
 
+To qualify the CPU-only preflight, render a standalone Job with the published CPU image digest.
+The renderer uses the nightly writer's source filter and indexing arguments.
+
+```bash
+python scripts/render_reference_ingest_preflight.py \
+  --name ihv-reference-preflight-check --cpu-image "$CPU_IMAGE" > reference-preflight.json
+```
+
+The Job runs rclone in dry-run mode with the papers claim mounted read-only. A source or
+checkpoint change produces an `index` action. A `skip` action requires matching PDF paths,
+reusable checkpoint entries, and a green Qdrant collection with both keyword indexes. The
+standalone Job reports the action. The nightly coordinator still needs to dispatch the original
+writer when the action is `index`.
+
 The `ihv-reference-ingest-config` ConfigMap owns ordered rclone filter rules. Exclusion rules
 must appear before the PDF include rules. The default policy excludes Finder metadata and
 `research-papers/_datasets/**`, then admits PDFs at the reference root and below any remaining

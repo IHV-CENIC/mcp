@@ -2,8 +2,11 @@
 
 - [/] Run nightly reference source and checkpoint checks before requesting a GPU. Preserve the
   existing GPU indexing path for changed documents and the single-writer schedule. The
-  read-only checkpoint command is implemented. Integrate it with the scheduled source sync and
-  confirm Qdrant health before using the result to skip indexing.
+  standalone CPU preflight verifies the dry-run source comparison, checkpoint, and Qdrant.
+  Qualify the pinned CPU image and integrate the two actions into the nightly coordinator.
+  Serialize the source and checkpoint checks with the GPU writer. Preserve CPU-only Qdrant
+  keyword-index repair. Bind each GPU writer to its scheduling attempt and observe it through
+  completion.
 
 - [ ] Migrate the legacy container layout from `/app/mcp/src` and `mcp/` build-context paths to
       standalone MCP paths. Update Dockerfiles, import paths, supervisor settings, manifests,
