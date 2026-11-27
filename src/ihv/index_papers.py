@@ -41,7 +41,7 @@ _PARSER_SPEC = IndexerCommandParserSpec(
 )
 
 
-def _build_parser() -> argparse.ArgumentParser:
+def build_paper_index_parser() -> argparse.ArgumentParser:
     """Build the CLI parser for the paper indexing command.
 
     Returns:
@@ -54,30 +54,24 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _run_indexer(args: argparse.Namespace) -> dict[str, object]:
-    """Map parsed CLI arguments onto the paper indexer entrypoint.
-
-    Args:
-        args: Parsed shared and paper-specific command arguments.
-
-    Returns:
-        Standard processed, skipped, and failed indexing summary.
-    """
-
-    return index_papers(
-        PaperIndexRequest(
-            run=build_indexer_run_settings(args, _PARSER_SPEC),
-            target_tokens=args.target_tokens,
-            overlap_tokens=args.overlap_tokens,
-            parent_target_tokens=_positive_int_or_none(args.parent_target_tokens),
-            parent_overlap_tokens=args.parent_overlap_tokens,
-        )
+def build_paper_index_request(args: argparse.Namespace) -> PaperIndexRequest:
+    """Map parsed indexing arguments to the PDF indexer's shared request."""
+    return PaperIndexRequest(
+        run=build_indexer_run_settings(args, _PARSER_SPEC),
+        target_tokens=args.target_tokens,
+        overlap_tokens=args.overlap_tokens,
+        parent_target_tokens=_positive_int_or_none(args.parent_target_tokens),
+        parent_overlap_tokens=args.parent_overlap_tokens,
     )
+
+
+def _run_indexer(args: argparse.Namespace) -> dict[str, object]:
+    return index_papers(build_paper_index_request(args))
 
 
 main = partial(
     _run_indexer_cli_main,
-    parser_factory=_build_parser,
+    parser_factory=build_paper_index_parser,
     run_indexer=_run_indexer,
     summary_style="single-line",
     summary_label="Indexed PDFs",

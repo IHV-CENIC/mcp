@@ -12,7 +12,8 @@ from functools import partial
 from pathlib import Path
 
 from ihv import indexing_results, indexing_upsert
-from ihv.indexing_progress import IndexingRunContext
+from ihv.indexing_progress import IndexingRunContext, can_reuse_indexed_path
+from ihv.indexing_state import build_index_config, load_state
 from ihv.chunk_models import ChunkRecord, PageRecord
 from ihv.chunk_source import title_from_source_path
 from ihv.file_discovery import iter_files_by_extensions
@@ -27,6 +28,11 @@ from ihv.qdrant_payload_factories import (
     PaperPayloadFactoryRequest,
     build_paper_payload_factory,
 )
+from common.values.time_helpers import format_file_mtime_utc
+
+
+_PDF_EXTENSIONS = (".pdf",)
+_PAPER_CHUNK_SCHEMA_VERSION = 2
 
 
 def _assign_parent_chunk_id(
@@ -96,6 +102,60 @@ class PaperIndexRequest:
     overlap_tokens: int
     parent_target_tokens: int | None = None
     parent_overlap_tokens: int = 0
+
+
+def _chunk_config(request: PaperIndexRequest) -> dict[str, object]:
+    return {
+        "target_tokens": int(request.target_tokens),
+        "overlap_tokens": int(request.overlap_tokens),
+        "parent_target_tokens": int(request.parent_target_tokens or 0),
+        "parent_overlap_tokens": int(request.parent_overlap_tokens or 0),
+    }
+
+
+def check_paper_index(request: PaperIndexRequest) -> dict[str, int | bool]:
+    """Count PDFs that need indexing without opening clients or updating progress.
+
+    This check covers local sources and the checkpoint. Collection health and
+    source synchronization are separate from the result.
+    """
+    run = request.run
+    if run.max_files is not None:
+        raise ValueError("The reference index check requires a full scan.")
+    if not run.root_dir.is_dir():
+        raise ValueError("The papers directory does not exist or is not a directory.")
+
+    state = load_state(run.state_path)
+    docs = state.get("docs")
+    if not isinstance(docs, dict) or not all(isinstance(doc, dict) for doc in docs.values()):
+        raise ValueError("The reference index checkpoint has invalid document entries.")
+    config_matches = state.get("index_config") == build_index_config(
+        chunk_schema_version=_PAPER_CHUNK_SCHEMA_VERSION,
+        embedding_model=run.embedding_model,
+        extra_fields=_chunk_config(request),
+    )
+    paths = iter_files_by_extensions(
+        run.root_dir,
+        extensions=run.extensions if run.extensions is not None else _PDF_EXTENSIONS,
+    )
+    pdfs = reusable = 0
+    for path in paths:
+        pdfs += 1
+        reusable += can_reuse_indexed_path(
+            docs.get(path.as_posix()),
+            mtime_iso=format_file_mtime_utc(path.stat().st_mtime),
+            config_changed=not config_matches,
+            force_reindex=run.force_reindex,
+        )
+    to_index = pdfs - reusable
+    return {
+        "pdfs": pdfs,
+        "reusable": reusable,
+        "to_index": to_index,
+        "checkpoint_errors": sum(bool(doc.get("error")) for doc in docs.values()),
+        "config_matches": config_matches,
+        "needs_indexing": not config_matches or to_index > 0 or run.recreate_collection,
+    }
 
 
 def index_papers(request: PaperIndexRequest) -> dict[str, object]:
@@ -235,14 +295,9 @@ def index_papers(request: PaperIndexRequest) -> dict[str, object]:
     return run_indexer(
         IndexingRunRequest(
             run=request.run,
-            default_extensions=[".pdf"],
-            chunk_schema_version=2,
-            extra_config_fields={
-                "target_tokens": int(request.target_tokens),
-                "overlap_tokens": int(request.overlap_tokens),
-                "parent_target_tokens": int(request.parent_target_tokens or 0),
-                "parent_overlap_tokens": int(request.parent_overlap_tokens or 0),
-            },
+            default_extensions=_PDF_EXTENSIONS,
+            chunk_schema_version=_PAPER_CHUNK_SCHEMA_VERSION,
+            extra_config_fields=_chunk_config(request),
             include_extensions_in_config=False,
             discover_paths=iter_files_by_extensions,
             process_path=_index_paper_path,
@@ -250,4 +305,4 @@ def index_papers(request: PaperIndexRequest) -> dict[str, object]:
     )
 
 
-__all__ = ["PaperIndexRequest", "index_papers"]
+__all__ = ["PaperIndexRequest", "check_paper_index", "index_papers"]

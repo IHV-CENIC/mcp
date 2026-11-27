@@ -1,5 +1,10 @@
 # MCP tasks
 
+- [/] Run nightly reference source and checkpoint checks before requesting a GPU. Preserve the
+  existing GPU indexing path for changed documents and the single-writer schedule. The
+  read-only checkpoint command is implemented. Integrate it with the scheduled source sync and
+  confirm Qdrant health before using the result to skip indexing.
+
 - [ ] Migrate the legacy container layout from `/app/mcp/src` and `mcp/` build-context paths to
       standalone MCP paths. Update Dockerfiles, import paths, supervisor settings, manifests,
       archive producers and tests together. Build and qualify replacement images, then perform

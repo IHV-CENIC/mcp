@@ -489,6 +489,24 @@ the `ihv-index-state` CephFS claim lets later nights skip unchanged PDFs. The re
 affinity excludes `hcc-chase-shor-c4705.unl.edu`. Its failing GPU and NVLink conditions made
 Kubernetes admission reject both pod attempts on September 3, 2026.
 
+Use the read-only checkpoint check after source synchronization. Pass the same directory,
+checkpoint, and chunking settings as the indexer.
+
+```bash
+python -m ihv.check_reference_index \
+  --papers-dir /storage/papers \
+  --state /storage/data/reference_papers_state.json \
+  --target-tokens 300 --overlap-tokens 50 \
+  --parent-target-tokens 1200 --parent-overlap-tokens 150
+```
+
+The JSON result gives the PDF count, reusable count, indexing count, and checkpoint error
+count. `needs_indexing` includes configuration changes and requested collection recreation.
+Before skipping indexing, confirm that `needs_indexing` is false, `checkpoint_errors` is zero,
+and the PDF count matches the synchronized source count. Check Qdrant health separately. The
+command reads the local checkpoint and file metadata without opening the embedding or Qdrant
+clients.
+
 The `ihv-reference-ingest-config` ConfigMap owns ordered rclone filter rules. Exclusion rules
 must appear before the PDF include rules. The default policy excludes Finder metadata and
 `research-papers/_datasets/**`, then admits PDFs at the reference root and below any remaining

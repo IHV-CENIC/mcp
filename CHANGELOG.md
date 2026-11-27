@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-27
+
+- Add a CPU-only reference checkpoint check. Use the indexer's file discovery, chunking
+  configuration, and skip rules to report which staged PDFs still need indexing.
+
 ## 2026-11-18
 
 - Exclude the node with lost-GPU admission failures from reference ingestion. Preserve the

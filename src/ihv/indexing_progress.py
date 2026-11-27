@@ -10,6 +10,19 @@ from ihv.indexing_results import IndexingPathResult
 from ihv.indexing_state import save_state
 
 
+def can_reuse_indexed_path(
+    previous: object, *, mtime_iso: str, config_changed: bool, force_reindex: bool
+) -> bool:
+    """Check whether the saved result matches the current file and index config."""
+    return (
+        not force_reindex
+        and not config_changed
+        and isinstance(previous, dict)
+        and previous.get("mtime") == mtime_iso
+        and not previous.get("error")
+    )
+
+
 @dataclass
 class IndexingRunContext:
     """Shared runtime state for a single indexer invocation.
@@ -49,13 +62,11 @@ class IndexingRunContext:
         Returns:
             Whether matching progress can be reused with the current configuration.
         """
-        previous = self.docs.get(source_path)
-        return (
-            not force_reindex
-            and not self.config_changed
-            and isinstance(previous, dict)
-            and previous.get("mtime") == mtime_iso
-            and not previous.get("error")
+        return can_reuse_indexed_path(
+            self.docs.get(source_path),
+            mtime_iso=mtime_iso,
+            config_changed=self.config_changed,
+            force_reindex=force_reindex,
         )
 
     def record_result(
@@ -95,4 +106,4 @@ class IndexingRunContext:
         save_state(self.state_path, self.state)
 
 
-__all__ = ["IndexingRunContext"]
+__all__ = ["IndexingRunContext", "can_reuse_indexed_path"]
