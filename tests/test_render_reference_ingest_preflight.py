@@ -8,7 +8,10 @@ from pathlib import Path
 import pytest
 import yaml
 
-from scripts.render_reference_ingest_preflight import build_preflight_job
+from scripts.render_reference_ingest_preflight import (
+    build_nightly_candidate,
+    build_preflight_job,
+)
 
 
 CPU_IMAGE = "gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-mcp@sha256:" + "8" * 64
@@ -68,3 +71,48 @@ def test_preflight_job_rejects_mutable_image_and_unrecognized_writer() -> None:
     pod["containers"][0]["args"][0] = "python arbitrary.py"
     with pytest.raises(ValueError, match="index command"):
         build_preflight_job(cron, name="probe", cpu_image=CPU_IMAGE)
+
+
+def test_nightly_candidate_keeps_schedule_and_mounts_credentials_only_in_coordinator():
+    """Keep the native GPU template intact and render the new schedule suspended."""
+    cron = _cronjob()
+    baseline = deepcopy(cron)
+    bundle = build_nightly_candidate(
+        cron,
+        name="cpu-candidate",
+        cpu_image=CPU_IMAGE,
+        service_account="reference-job-launcher",
+    )
+    template, planned = bundle["items"]
+    assert cron == baseline and planned["kind"] == "CronJob"
+    assert planned["spec"]["suspend"] and planned["spec"]["concurrencyPolicy"] == "Forbid"
+    for key in ("schedule", "timeZone", "startingDeadlineSeconds"):
+        assert planned["spec"][key] == baseline["spec"][key]
+    assert template["immutable"]
+    assert planned["spec"]["jobTemplate"]["spec"]["podReplacementPolicy"] == "Failed"
+    import json
+
+    assert (
+        json.loads(template["data"]["job-spec.json"])
+        == baseline["spec"]["jobTemplate"]["spec"]
+    )
+    pod = planned["spec"]["jobTemplate"]["spec"]["template"]["spec"]
+    assert pod["serviceAccountName"] == "reference-job-launcher"
+    assert pod["automountServiceAccountToken"] is False
+    snapshot, sync, qdrant = pod["initContainers"]
+    (worker,) = pod["containers"]
+    assert "--capture-slot" in snapshot["args"] and "--writer-spec" in worker["args"]
+    assert "slot.resume" in sync["args"][0] and "slot.resume" in qdrant["args"][0]
+    assert all(
+        (any(m["name"] == "kube-token" for m in container["volumeMounts"]) == expected)
+        for container, expected in [
+            (snapshot, True),
+            (sync, False),
+            (qdrant, False),
+            (worker, True),
+        ]
+    )
+    assert all(
+        "nvidia.com/gpu" not in c["resources"]["requests"]
+        for c in (snapshot, sync, qdrant, worker)
+    )

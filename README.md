@@ -518,8 +518,31 @@ python scripts/render_reference_ingest_preflight.py \
 The Job runs rclone in dry-run mode with the papers claim mounted read-only. A source or
 checkpoint change produces an `index` action. A `skip` action requires matching PDF paths,
 reusable checkpoint entries, and a green Qdrant collection with both keyword indexes. The
-standalone Job reports the action. The nightly coordinator still needs to dispatch the original
-writer when the action is `index`.
+standalone Job reports the action.
+
+Render the suspended nightly candidate with a dedicated launcher account.
+
+```bash
+python scripts/render_reference_ingest_preflight.py \
+  --name ihv-reference-ingest-cpu-candidate --cpu-image "$CPU_IMAGE" \
+  --nightly-service-account "$REFERENCE_LAUNCHER_ACCOUNT" > reference-nightly.json
+```
+
+The account needs to read parent and writer Jobs, create the GPU writer, and delete only the
+named writer slot. Kubernetes Job creation grants apply to the namespace. Restrict the
+submitted name and template through admission control when provisioning the account. The
+candidate mounts the API token only in the two coordinator containers.
+
+The coordinator records the GPU writer slot before the CPU checks. A skip completes without a
+GPU Job. An index action starts one Job from the original template, and the parent records
+success after the writer completes. A retry resumes the same writer using the parent UID. The
+GPU Job waits for its previous Pod to finish before creating a replacement. The slot retains
+completed writers through their parent retry window. When another run needs the slot, the
+coordinator checks that the previous writer and its parent finished before releasing their
+exact Job UID. It checks the decision again before submission.
+
+Suspend and drain the current GPU schedule and any manual writer before enabling the CPU
+schedule. Keep one active reference schedule during the cutover.
 
 The `ihv-reference-ingest-config` ConfigMap owns ordered rclone filter rules. Exclusion rules
 must appear before the PDF include rules. The default policy excludes Finder metadata and

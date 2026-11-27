@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from copy import deepcopy
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
@@ -14,6 +15,8 @@ import yaml
 
 
 _REPORT = "/run/reference-preflight/combined.txt"
+_SNAPSHOT = "/run/reference-preflight/slot.json"
+_GPU_SPEC = "/run/reference-writer/job-spec.json"
 _SOURCE_VOLUMES = {"ihv-papers", "ihv-data", "ingest-config"}
 
 
@@ -96,22 +99,147 @@ def build_preflight_job(
     }
 
 
+def build_nightly_candidate(
+    cronjob: dict[str, Any], *, name: str, cpu_image: str, service_account: str
+) -> dict[str, Any]:
+    """Render a suspended CPU coordinator with the existing GPU Job template."""
+    if not service_account or service_account == "default":
+        raise ValueError(
+            "The nightly candidate requires a dedicated Job launcher service account."
+        )
+    original = deepcopy(cronjob["spec"])
+    original_job = original["jobTemplate"]["spec"]
+    writer_json = json.dumps(original_job, sort_keys=True)
+    digest = sha256(writer_json.encode()).hexdigest()
+    template_name = f"ihv-reference-writer-{digest[:16]}"
+    namespace = cronjob["metadata"]["namespace"]
+    pod = build_preflight_job(cronjob, name=name, cpu_image=cpu_image)["spec"]["template"][
+        "spec"
+    ]
+    pod["serviceAccountName"] = service_account
+
+    (worker,) = pod["containers"]
+    worker["name"] = "coordinate-reference"
+    worker["command"][-1] = "ihv.reference_ingest_coordinator"
+    worker["args"] += ["--snapshot", _SNAPSHOT, "--writer-spec", _GPU_SPEC]
+    owner_fields = {
+        "POD_NAMESPACE": "metadata.namespace",
+        "REFERENCE_PARENT_NAME": "metadata.labels['batch.kubernetes.io/job-name']",
+        "REFERENCE_PARENT_UID": "metadata.labels['batch.kubernetes.io/controller-uid']",
+    }
+    owner_env = [
+        {"name": key, "valueFrom": {"fieldRef": {"fieldPath": field}}}
+        for key, field in owner_fields.items()
+    ]
+    worker["env"] += owner_env
+    kube_mount = {
+        "name": "kube-token",
+        "mountPath": "/var/run/reference-kube",
+        "readOnly": True,
+    }
+    worker["volumeMounts"] += [
+        kube_mount,
+        {
+            "name": "writer-template",
+            "mountPath": str(Path(_GPU_SPEC).parent),
+            "readOnly": True,
+        },
+    ]
+    capture = {
+        "name": "capture-writer-slot",
+        "image": cpu_image,
+        "imagePullPolicy": "IfNotPresent",
+        "command": list(worker["command"]),
+        "args": ["--capture-slot", "--snapshot", _SNAPSHOT],
+        "resources": deepcopy(worker["resources"]),
+        "env": [deepcopy(worker["env"][0]), *deepcopy(owner_env)],
+        "volumeMounts": [
+            dict(kube_mount),
+            {"name": "report", "mountPath": str(Path(_REPORT).parent)},
+        ],
+    }
+    (sync,) = pod["initContainers"]
+    qdrant = deepcopy(
+        next(
+            item
+            for item in original_job["template"]["spec"]["initContainers"]
+            if item["name"] == "ensure-qdrant-payload-indexes"
+        )
+    )
+    restart = f"if [ -f {Path(_SNAPSHOT).with_suffix('.resume')} ]; then exit 0; fi\n"
+    for container in (sync, qdrant):
+        (command,) = container["args"]
+        container["args"] = [restart + command]
+    qdrant["volumeMounts"] = [
+        {"name": "report", "mountPath": str(Path(_REPORT).parent), "readOnly": True}
+    ]
+    pod["initContainers"] = [capture, sync, qdrant]
+    pod["volumes"] += [
+        {"name": "writer-template", "configMap": {"name": template_name}},
+        {
+            "name": "kube-token",
+            "projected": {
+                "sources": [
+                    {"serviceAccountToken": {"path": "token", "expirationSeconds": 3600}},
+                    {
+                        "configMap": {
+                            "name": "kube-root-ca.crt",
+                            "items": [{"key": "ca.crt", "path": "ca.crt"}],
+                        }
+                    },
+                ]
+            },
+        },
+    ]
+    original["suspend"] = True
+    original_job["podReplacementPolicy"] = "Failed"
+    original_job["template"]["spec"] = pod
+    return {
+        "apiVersion": "v1",
+        "kind": "List",
+        "items": [
+            {
+                "apiVersion": "v1",
+                "kind": "ConfigMap",
+                "metadata": {"name": template_name, "namespace": namespace},
+                "immutable": True,
+                "data": {"job-spec.json": writer_json},
+            },
+            {
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "metadata": {"name": name, "namespace": namespace},
+                "spec": original,
+            },
+        ],
+    }
+
+
 def main() -> int:
-    """Print the candidate Job as JSON without contacting Kubernetes."""
+    """Print candidate Kubernetes objects without contacting the cluster."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--writer", type=Path, default=Path("k8s/reference-ingest-cronjob.yaml")
     )
     parser.add_argument("--name", required=True)
     parser.add_argument("--cpu-image", required=True)
+    parser.add_argument(
+        "--nightly-service-account", help="Render a suspended nightly candidate."
+    )
     args = parser.parse_args()
     docs = yaml.safe_load_all(args.writer.read_text(encoding="utf-8"))
     (cronjob,) = (doc for doc in docs if doc and doc["kind"] == "CronJob")
-    print(
-        json.dumps(
-            build_preflight_job(cronjob, name=args.name, cpu_image=args.cpu_image), indent=2
+    candidate = (
+        build_nightly_candidate(
+            cronjob,
+            name=args.name,
+            cpu_image=args.cpu_image,
+            service_account=args.nightly_service_account,
         )
+        if args.nightly_service_account
+        else build_preflight_job(cronjob, name=args.name, cpu_image=args.cpu_image)
     )
+    print(json.dumps(candidate, indent=2))
     return 0
 
 

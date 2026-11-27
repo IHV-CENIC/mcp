@@ -2,6 +2,9 @@
 
 ## 2026-11-27
 
+- Render the suspended CPU-first reference schedule. Preserve the original GPU writer template
+  and use the same writer Job through retries.
+
 - Render a standalone CPU reference preflight from the nightly writer settings. Check the exact
   rclone paths, the indexing checkpoint, and the Qdrant collection before returning a skip
   decision.
