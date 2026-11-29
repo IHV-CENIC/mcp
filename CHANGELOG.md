@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-29
+
+- Set Qdrant requests and limits to 800 millicores and 1,280 MiB. Stage the live change for the
+  next coordinated Qdrant and MCP restart.
+
 ## 2026-11-27
 
 - Render the suspended CPU-first reference schedule. Preserve the original GPU writer template

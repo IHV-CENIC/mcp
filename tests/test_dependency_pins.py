@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
             ),
         ),
         ("Dockerfile.combined", ("qdrant/qdrant:v1.19.0",)),
-        ("k8s/qdrant.yaml", ("qdrant/qdrant:v1.19.0", "memory: 2Gi")),
+        ("k8s/qdrant.yaml", ("qdrant/qdrant:v1.19.0", "memory: 1280Mi")),
         (
             "Dockerfile",
             (

@@ -462,11 +462,11 @@ spec:
             failureThreshold: 6
           resources:
             requests:
-              cpu: "1"
-              memory: 2Gi
+              cpu: 800m
+              memory: 1280Mi
             limits:
-              cpu: "1"
-              memory: 2Gi
+              cpu: 800m
+              memory: 1280Mi
           volumeMounts:
             - name: qdrant-storage
               mountPath: /qdrant/storage
