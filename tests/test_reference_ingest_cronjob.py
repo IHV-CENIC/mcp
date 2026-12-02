@@ -42,7 +42,9 @@ def test_reference_cronjob_syncs_s3_then_runs_incremental_indexing() -> None:
     assert cronjob["metadata"]["namespace"] == "ihv-cenic"
     assert cronjob["spec"]["schedule"] == "0 4 * * *"
     assert cronjob["spec"]["timeZone"] == "America/Los_Angeles"
-    assert cronjob["spec"]["concurrencyPolicy"] == "Forbid"
+    # The coordinator starts each suspended writer Job. The next run replaces a skipped one.
+    assert cronjob["spec"]["concurrencyPolicy"] == "Replace"
+    assert cronjob["spec"]["jobTemplate"]["spec"]["suspend"] is True
 
     pod = cronjob["spec"]["jobTemplate"]["spec"]["template"]["spec"]
     assert "hostAliases" not in pod

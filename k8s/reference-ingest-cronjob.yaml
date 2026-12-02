@@ -43,12 +43,15 @@ metadata:
 spec:
   schedule: "0 4 * * *"
   timeZone: America/Los_Angeles
-  concurrencyPolicy: Forbid
+  # The CPU coordinator starts or skips each suspended writer Job.
+  # The next schedule replaces a Job that stays suspended.
+  concurrencyPolicy: Replace
   startingDeadlineSeconds: 21600
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
+      suspend: true
       backoffLimit: 1
       activeDeadlineSeconds: 43200
       ttlSecondsAfterFinished: 86400

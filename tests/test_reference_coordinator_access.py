@@ -107,11 +107,12 @@ def test_role_rejects_a_schedule_that_is_not_daily_or_an_empty_window() -> None:
 
 
 def test_a_gated_writer_manifest_renders_the_same_access_and_coordinator() -> None:
-    """After the cutover, each renewal renders from the writer with suspended Jobs."""
-    writer = _writer_cronjob()
-    gated = deepcopy(writer)
-    gated["spec"]["concurrencyPolicy"] = "Replace"
-    gated["spec"]["jobTemplate"]["spec"]["suspend"] = True
+    """The writer gate fields do not change the rendered access or coordinator."""
+    gated = _writer_cronjob()
+    assert gated["spec"]["jobTemplate"]["spec"]["suspend"] is True
+    writer = deepcopy(gated)
+    writer["spec"]["concurrencyPolicy"] = "Forbid"
+    del writer["spec"]["jobTemplate"]["spec"]["suspend"]
     access = {
         "name": ACCOUNT,
         "service_account": ACCOUNT,

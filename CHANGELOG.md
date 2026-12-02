@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-02
+
+- Gate the nightly GPU writer CronJob for the CPU-first coordinator. Each writer Job starts
+  suspended, and the coordinator starts it only for an `index` action. With
+  `concurrencyPolicy: Replace`, the next schedule removes a skipped Job.
+
 ## 2026-12-01
 
 - Normalize file modes in the exported MCP image context. Regular files get mode `0644` and

@@ -3,9 +3,9 @@
 - [/] Run nightly reference source and checkpoint checks before requesting a GPU. Preserve the
   existing GPU indexing path for changed documents and the single-writer schedule. The CPU
   coordinator starts the suspended GPU writer Job of the same schedule time only for an `index`
-  action. Next, build a CPU image with this coordinator and normalized file modes. Then qualify
-  both actions against a test writer CronJob. Keep the current GPU schedule until the README
-  cutover.
+  action. CPU image `43cfee30` passed both actions against test writer CronJobs. The writer
+  CronJob now creates suspended Jobs with `concurrencyPolicy: Replace`, and the coordinator
+  schedule is active. Next, verify the first natural run at 12:00 UTC on December 3.
 
 - [ ] Migrate the legacy container layout from `/app/mcp/src` and `mcp/` build-context paths to
       standalone MCP paths. Update Dockerfiles, import paths, supervisor settings, manifests,
