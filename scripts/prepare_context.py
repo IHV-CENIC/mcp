@@ -12,6 +12,12 @@ ROOT = Path(__file__).resolve().parents[1]
 RECIPES = ("Dockerfile", "Dockerfile.gpu", "Dockerfile.combined")
 
 
+def _normalized_mode(member: tarfile.TarInfo) -> tarfile.TarInfo:
+    """Keep only the executable bit, so the checkout umask cannot change the context."""
+    member.mode = 0o755 if member.mode & 0o111 else 0o644
+    return member
+
+
 def prepare_context(root: Path, ihv_root: Path, recipe: str, output: Path) -> None:
     """Stage only maintained MCP files and explicit shared IHV source dependencies."""
     if recipe not in RECIPES:
@@ -42,7 +48,7 @@ def prepare_context(root: Path, ihv_root: Path, recipe: str, output: Path) -> No
     output.parent.mkdir(parents=True, exist_ok=True)
     with tarfile.open(output, "w:gz") as bundle:
         for source, name in files:
-            bundle.add(source, arcname=name, recursive=False)
+            bundle.add(source, arcname=name, recursive=False, filter=_normalized_mode)
 
 
 def main() -> int:

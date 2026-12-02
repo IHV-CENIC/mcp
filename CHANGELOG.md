@@ -2,6 +2,10 @@
 
 ## 2026-12-01
 
+- Normalize file modes in the exported MCP image context. Regular files get mode `0644` and
+  executable files get `0755`. A CI checkout with umask `0000` now gives the same context
+  digest as a local checkout, and the image has no world-writable application files.
+
 - Start the nightly GPU writer without Job creation rights. After the cutover, the writer
   CronJob creates suspended Jobs. The CPU coordinator starts the Job of the same schedule time
   only for an `index` action, and it records a `skip` action on the Job. Its Role can read and

@@ -71,6 +71,43 @@ def test_standalone_archive_is_complete_without_the_old_source_tree(tmp_path, re
     assert context_digest(archive) == before
 
 
+def test_exported_modes_do_not_depend_on_the_checkout_umask(tmp_path):
+    """A checkout made with umask 0000 exports the same modes and digest as one with 022."""
+    from scripts.prepare_context import prepare_context
+
+    def export(name: str, file_mode: int, executable_mode: int) -> Path:
+        root, core = tmp_path / name / "mcp", tmp_path / name / "ihv"
+        files = {
+            root / "Dockerfile": "FROM scratch\n",
+            root / "requirements.txt": "",
+            root / "src/ihv/app.py": "print(1)\n",
+            root / "scripts/run.sh": "#!/bin/sh\n",
+            core / "common/shared.py": "VALUE = 1\n",
+        }
+        for path, text in files.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+            path.chmod(file_mode)
+        (root / "scripts/run.sh").chmod(executable_mode)
+        (root / "ihv-dependencies.json").write_text('{"source_files": ["common/shared.py"]}')
+        archive = tmp_path / f"{name}.tgz"
+        prepare_context(root, core, "Dockerfile", archive)
+        return archive
+
+    runner_checkout = export("umask-0000", 0o666, 0o777)
+    local_checkout = export("umask-022", 0o644, 0o755)
+    with tarfile.open(runner_checkout) as bundle:
+        modes = {member.name: member.mode for member in bundle.getmembers()}
+    assert modes == {
+        "mcp/Dockerfile": 0o644,
+        "requirements.txt": 0o644,
+        "mcp/src/ihv/app.py": 0o644,
+        "mcp/scripts/run.sh": 0o755,
+        "common/shared.py": 0o644,
+    }
+    assert context_digest(runner_checkout) == context_digest(local_checkout)
+
+
 def test_missing_declared_dependency_fails_before_export(tmp_path):
     """Reject an incomplete paired IHV checkout instead of creating a partial archive."""
     archive = tmp_path / "context.tgz"
