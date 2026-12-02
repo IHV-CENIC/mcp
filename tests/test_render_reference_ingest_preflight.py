@@ -9,7 +9,7 @@ import pytest
 import yaml
 
 from scripts.render_reference_ingest_preflight import (
-    build_nightly_candidate,
+    build_nightly_coordinator,
     build_preflight_job,
 )
 
@@ -73,46 +73,92 @@ def test_preflight_job_rejects_mutable_image_and_unrecognized_writer() -> None:
         build_preflight_job(cron, name="probe", cpu_image=CPU_IMAGE)
 
 
-def test_nightly_candidate_keeps_schedule_and_mounts_credentials_only_in_coordinator():
-    """Keep the native GPU template intact and render the new schedule suspended."""
+def test_nightly_coordinator_shares_the_writer_schedule_and_isolates_the_api_token():
+    """Decide on CPU first, then give the API token only to the coordinator container."""
     cron = _cronjob()
     baseline = deepcopy(cron)
-    bundle = build_nightly_candidate(
+    planned = build_nightly_coordinator(
         cron,
-        name="cpu-candidate",
+        name="reference-coordinator",
         cpu_image=CPU_IMAGE,
-        service_account="reference-job-launcher",
+        service_account="reference-coordinator",
     )
-    template, planned = bundle["items"]
     assert cron == baseline and planned["kind"] == "CronJob"
+    assert planned["metadata"] == {"name": "reference-coordinator", "namespace": "ihv-cenic"}
     assert planned["spec"]["suspend"] and planned["spec"]["concurrencyPolicy"] == "Forbid"
     for key in ("schedule", "timeZone", "startingDeadlineSeconds"):
         assert planned["spec"][key] == baseline["spec"][key]
-    assert template["immutable"]
-    assert planned["spec"]["jobTemplate"]["spec"]["podReplacementPolicy"] == "Failed"
-    import json
-
-    assert (
-        json.loads(template["data"]["job-spec.json"])
-        == baseline["spec"]["jobTemplate"]["spec"]
-    )
-    pod = planned["spec"]["jobTemplate"]["spec"]["template"]["spec"]
-    assert pod["serviceAccountName"] == "reference-job-launcher"
+    job = planned["spec"]["jobTemplate"]["spec"]
+    assert job["activeDeadlineSeconds"] == 3600 and job["podReplacementPolicy"] == "Failed"
+    assert job["template"]["metadata"]["labels"] == {"app": "reference-coordinator"}
+    pod = job["template"]["spec"]
+    assert pod["serviceAccountName"] == "reference-coordinator"
     assert pod["automountServiceAccountToken"] is False
-    snapshot, sync, qdrant = pod["initContainers"]
-    (worker,) = pod["containers"]
-    assert "--capture-slot" in snapshot["args"] and "--writer-spec" in worker["args"]
-    assert "slot.resume" in sync["args"][0] and "slot.resume" in qdrant["args"][0]
-    assert all(
-        (any(m["name"] == "kube-token" for m in container["volumeMounts"]) == expected)
-        for container, expected in [
-            (snapshot, True),
-            (sync, False),
-            (qdrant, False),
-            (worker, True),
-        ]
+    sync, qdrant, check = pod["initContainers"]
+    (coordinator,) = pod["containers"]
+    writer_pod = baseline["spec"]["jobTemplate"]["spec"]["template"]["spec"]
+    assert qdrant == next(
+        item
+        for item in writer_pod["initContainers"]
+        if item["name"] == "ensure-qdrant-payload-indexes"
     )
-    assert all(
-        "nvidia.com/gpu" not in c["resources"]["requests"]
-        for c in (snapshot, sync, qdrant, worker)
+    action_file = "/run/reference-action/action.json"
+    assert check["command"] == ["python", "-m", "ihv.reference_ingest_preflight"]
+    assert check["args"][-2:] == ["--output", action_file]
+    assert coordinator["command"] == ["python", "-m", "ihv.reference_ingest_coordinator"]
+    assert coordinator["args"] == [
+        "--action-file",
+        action_file,
+        "--writer-cronjob",
+        "ihv-reference-ingest-nightly",
+    ]
+    containers = (sync, qdrant, check, coordinator)
+    mounts = {
+        c["name"]: {m["name"]: m.get("readOnly", False) for m in c.get("volumeMounts", [])}
+        for c in containers
+    }
+    assert [name for name, used in mounts.items() if "kube-token" in used] == [
+        "coordinate-reference"
+    ]
+    assert mounts["preflight"]["action"] is False
+    assert mounts["coordinate-reference"] == {"action": True, "kube-token": True}
+    (token,) = (v for v in pod["volumes"] if v["name"] == "kube-token")
+    assert token["projected"]["sources"][0] == {
+        "serviceAccountToken": {"path": "token", "expirationSeconds": 600}
+    }
+    assert all("nvidia.com/gpu" not in c["resources"]["requests"] for c in containers)
+    with pytest.raises(ValueError, match="dedicated"):
+        build_nightly_coordinator(
+            cron, name="probe", cpu_image=CPU_IMAGE, service_account="default"
+        )
+
+
+def test_qualification_coordinator_checks_the_source_and_targets_a_test_writer():
+    """A test writer supplies the schedule and Job names. The source settings stay the same."""
+    cron = _cronjob()
+    target = deepcopy(cron)
+    target["metadata"]["name"] = "ihv-reference-gate-check"
+    target["spec"].update(
+        schedule="37 8 * * *", timeZone="Etc/UTC", startingDeadlineSeconds=600
     )
+    planned = build_nightly_coordinator(
+        cron,
+        name="reference-coordinator-check",
+        cpu_image=CPU_IMAGE,
+        service_account="reference-coordinator",
+        target=target,
+    )
+    assert (planned["spec"]["schedule"], planned["spec"]["timeZone"]) == (
+        "37 8 * * *",
+        "Etc/UTC",
+    )
+    assert planned["spec"]["startingDeadlineSeconds"] == 600
+    pod = planned["spec"]["jobTemplate"]["spec"]["template"]["spec"]
+    assert pod["containers"][0]["args"][-1] == "ihv-reference-gate-check"
+    production = build_nightly_coordinator(
+        cron,
+        name="reference-coordinator-check",
+        cpu_image=CPU_IMAGE,
+        service_account="reference-coordinator",
+    )["spec"]["jobTemplate"]["spec"]["template"]["spec"]
+    assert pod["initContainers"] == production["initContainers"]

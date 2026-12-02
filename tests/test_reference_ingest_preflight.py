@@ -94,6 +94,20 @@ def test_preflight_skips_only_when_staged_files_and_keyword_indexes_match(
     assert "keyword index" in capsys.readouterr().err
 
 
+def test_preflight_writes_the_action_file_for_the_coordinator(
+    staged, monkeypatch, capsys, tmp_path
+):
+    _, report, _, args = staged
+    report.write_text("+ field paper.pdf\n")
+    monkeypatch.setattr(reference_ingest_preflight, "build_qdrant_client", _unexpected)
+    action_file = tmp_path / "action" / "action.json"
+    action_file.parent.mkdir()
+    assert reference_ingest_preflight.main([*args, "--output", str(action_file)]) == 0
+    written = json.loads(action_file.read_text())
+    assert written == json.loads(capsys.readouterr().out)
+    assert written == {"action": "index", "reason": "source changes"}
+
+
 @pytest.mark.parametrize("marker", ["+", "-", "*"])
 def test_preflight_requests_existing_writer_on_any_source_change(
     staged, monkeypatch, capsys, marker

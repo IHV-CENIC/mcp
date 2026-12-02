@@ -1,205 +1,337 @@
-"""Verify one fixed GPU writer, native terminal status and preflight isolation."""
+"""Start the scheduled GPU writer Job only from a verified CPU preflight action."""
 
 from __future__ import annotations
 
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
+import json
 
 import pytest
 
+from ihv import reference_ingest_coordinator
 from ihv.reference_ingest_coordinator import (
-    SLOT,
-    _TEMPLATE,
-    capture_slot,
+    ACTION_ANNOTATION,
+    KubernetesBatch,
     coordinate,
+    schedule_time,
+    scheduled_job_name,
 )
 
 
-NOW = datetime(2026, 11, 27, 12, 34, tzinfo=UTC)
-PARENT = {
-    "metadata": {"name": "ihv-reference-ingest-nightly-29929714", "uid": "parent-uid"},
-    "spec": {"activeDeadlineSeconds": 43200},
-    "status": {"startTime": NOW.isoformat()},
-}
+SCHEDULED_AT = "batch.kubernetes.io/cronjob-scheduled-timestamp"
+WRITER_CRONJOB = "ihv-reference-ingest-nightly"
+SCHEDULED = datetime(2026, 12, 2, 12, tzinfo=UTC)
+WRITER_JOB = f"{WRITER_CRONJOB}-29936880"
+COORDINATOR_JOB = "ihv-reference-ingest-coordinator-29936880"
+NOW = SCHEDULED + timedelta(minutes=4)
 TEMPLATE = {
-    "activeDeadlineSeconds": 43200,
-    "backoffLimit": 1,
-    "ttlSecondsAfterFinished": 86400,
-    "template": {"spec": {"containers": [{"name": "index-papers", "image": "immutable"}]}},
+    "metadata": {"labels": {"app": "ihv-reference-ingest"}},
+    "spec": {
+        "restartPolicy": "Never",
+        "containers": [{"name": "index-papers", "image": "immutable"}],
+    },
+}
+CRONJOB = {
+    "metadata": {"name": WRITER_CRONJOB, "uid": "cron-uid"},
+    "spec": {
+        "jobTemplate": {
+            "spec": {
+                "suspend": True,
+                "backoffLimit": 1,
+                "activeDeadlineSeconds": 43200,
+                "ttlSecondsAfterFinished": 86400,
+                "template": TEMPLATE,
+            }
+        }
+    },
 }
 
 
-class Batch:
-    def __init__(self):
-        self.slot = None
-        self.creates = []
-        self.deletes = []
-        self.previous_parent = None
-        self.lose_reply = False
-        self.running = False
-
-    def get(self, name):
-        if name == PARENT["metadata"]["name"]:
-            return deepcopy(PARENT)
-        return deepcopy(self.slot if name == SLOT else self.previous_parent)
-
-    def delete(self, name, *, uid):
-        assert name == SLOT and self.slot["metadata"]["uid"] == uid
-        self.deletes.append(uid)
-        self.slot = None
-
-    def create(self, body):
-        self.creates.append(body)
-        self.slot = deepcopy(body)
-        self.slot["metadata"]["uid"] = "gpu-uid"
-        self.slot["status"] = (
-            {"active": 1}
-            if self.running
-            else {"conditions": [{"type": "Complete", "status": "True"}]}
-        )
-        if self.lose_reply:
-            raise OSError("connection closed after create")
-        return deepcopy(self.slot)
-
-
-def run(batch, snapshot, action):
-    return coordinate(
-        batch,
-        parent_name=PARENT["metadata"]["name"],
-        parent_uid=PARENT["metadata"]["uid"],
-        writer_spec=TEMPLATE,
-        snapshot=snapshot,
-        decision=lambda: {"action": action},
-        now=lambda: NOW,
-        sleep=lambda _: pytest.fail("The terminal fake writer should not be polled."),
-    )
-
-
-def test_skip_requests_no_gpu_and_requires_unchanged_writer_slot():
-    batch = Batch()
-    snapshot = capture_slot(batch, now=NOW)
-    assert run(batch, snapshot, "skip") == {"action": "skip"}
-    assert not batch.creates
-    batch.slot = {
-        "metadata": {"uid": "other"},
-        "status": {"conditions": [{"type": "Complete", "status": "True"}]},
-    }
-    with pytest.raises(ValueError, match="slot changed"):
-        run(batch, snapshot, "skip")
-
-
-def test_changed_source_creates_one_exact_child_and_resumes_after_lost_reply():
-    batch = Batch()
-    snapshot = capture_slot(batch, now=NOW)
-    batch.lose_reply = True
-    assert run(batch, snapshot, "index")["writer_uid"] == "gpu-uid"
-    assert run(batch, snapshot, "index")["writer_uid"] == "gpu-uid"
-    (body,) = batch.creates
-    assert body["metadata"]["name"] == SLOT
-    assert body["metadata"]["ownerReferences"] == [
+def _writer_job() -> dict:
+    """Return the suspended Job that the CronJob controller creates for this schedule."""
+    template = deepcopy(TEMPLATE)
+    template["metadata"]["labels"].update(
         {
-            "name": PARENT["metadata"]["name"],
-            "uid": "parent-uid",
-            "apiVersion": "batch/v1",
-            "kind": "Job",
-            "controller": True,
+            "batch.kubernetes.io/controller-uid": "writer-uid",
+            "batch.kubernetes.io/job-name": WRITER_JOB,
+            "controller-uid": "writer-uid",
+            "job-name": WRITER_JOB,
         }
-    ]
-    assert body["spec"]["template"] == TEMPLATE["template"]
-    assert body["spec"]["parallelism"] == body["spec"]["completions"] == 1
-    assert body["spec"]["podReplacementPolicy"] == "Failed"
-    assert body["spec"]["ttlSecondsAfterFinished"] >= PARENT["spec"]["activeDeadlineSeconds"]
-    assert TEMPLATE["ttlSecondsAfterFinished"] == 86400
-
-
-def test_foreign_active_writer_and_native_failure_fail_closed():
-    batch = Batch()
-    snapshot = capture_slot(batch, now=NOW)
-    run(batch, snapshot, "index")
-    batch.slot["status"] = {"conditions": [{"type": "Failed", "status": "True"}]}
-    with pytest.raises(RuntimeError, match="failed"):
-        run(batch, snapshot, "index")
-    batch.slot["metadata"]["ownerReferences"][0]["uid"] = "other-parent"
-    batch.slot["status"] = {"active": 1}
-    with pytest.raises(ValueError, match="active"):
-        capture_slot(batch, now=NOW, owner_uid="parent-uid")
-
-
-@pytest.mark.parametrize("result", ["complete", "vanish", "modified"])
-def test_coordinator_observes_same_writer_through_terminal_state(result):
-    batch = Batch()
-    batch.running = True
-    snapshot = capture_slot(batch, now=NOW)
-    polls = []
-
-    def finish(delay):
-        polls.append(delay)
-        if result == "vanish":
-            batch.slot = None
-        else:
-            batch.slot["status"] = {"conditions": [{"type": "Complete", "status": "True"}]}
-            if result == "modified":
-                batch.slot["spec"]["parallelism"] = 2
-
-    def dispatch():
-        return coordinate(
-            batch,
-            parent_name=PARENT["metadata"]["name"],
-            parent_uid=PARENT["metadata"]["uid"],
-            writer_spec=TEMPLATE,
-            snapshot=snapshot,
-            decision=lambda: {"action": "index"},
-            now=lambda: NOW + timedelta(seconds=sum(polls)),
-            sleep=finish,
-        )
-
-    if result == "vanish":
-        with pytest.raises(ValueError, match="active GPU writer"):
-            dispatch()
-    elif result == "modified":
-        with pytest.raises(ValueError, match="does not match"):
-            dispatch()
-    else:
-        assert dispatch() == {"action": "index", "writer_uid": "gpu-uid"}
-    assert polls == [5] and len(batch.creates) == 1
-
-
-def test_coordinator_rejects_expired_snapshot_before_submitting():
-    batch = Batch()
-    snapshot = capture_slot(batch, now=NOW - timedelta(seconds=901))
-    with pytest.raises(ValueError, match="expired"):
-        run(batch, snapshot, "index")
-    assert not batch.creates
-
-
-@pytest.mark.parametrize("previous_finished", [False, True])
-def test_changed_input_hands_off_an_old_slot_only_after_its_parent_finishes(previous_finished):
-    batch = Batch()
-    complete = {"conditions": [{"type": "Complete", "status": "True"}]}
-    batch.previous_parent = {
-        "metadata": {"name": "old-parent", "uid": "old-parent-uid"},
-        "status": complete if previous_finished else {"active": 1},
-    }
-    batch.slot = {
+    )
+    spec = deepcopy(CRONJOB["spec"]["jobTemplate"]["spec"])
+    spec.update(
+        template=template,
+        completionMode="NonIndexed",
+        completions=1,
+        manualSelector=False,
+        parallelism=1,
+        podReplacementPolicy="TerminatingOrFailed",
+        selector={"matchLabels": {"batch.kubernetes.io/controller-uid": "writer-uid"}},
+    )
+    return {
         "metadata": {
-            "uid": "previous-writer-uid",
-            "annotations": {_TEMPLATE: "0" * 64},
+            "name": WRITER_JOB,
+            "uid": "writer-uid",
+            "resourceVersion": "41",
+            "annotations": {SCHEDULED_AT: "2026-12-02T04:00:00-08:00", "nrp.ai/username": "x"},
             "ownerReferences": [
                 {
-                    "kind": "Job",
-                    "name": "old-parent",
-                    "uid": "old-parent-uid",
+                    "apiVersion": "batch/v1",
+                    "kind": "CronJob",
+                    "name": WRITER_CRONJOB,
+                    "uid": "cron-uid",
                     "controller": True,
                 }
             ],
         },
-        "status": complete,
+        "spec": spec,
+        "status": {"conditions": [{"type": "Suspended", "status": "True"}]},
     }
-    snapshot = capture_slot(batch, now=NOW)
-    if previous_finished:
-        assert run(batch, snapshot, "index") == {"action": "index", "writer_uid": "gpu-uid"}
-        assert batch.deletes == ["previous-writer-uid"] and len(batch.creates) == 1
-    else:
-        with pytest.raises(ValueError, match="parent has not reached"):
-            run(batch, snapshot, "index")
-        assert not batch.deletes and not batch.creates
+
+
+class Batch:
+    def __init__(self, writer_job: dict | None = None) -> None:
+        self.objects = {("cronjobs", WRITER_CRONJOB): deepcopy(CRONJOB)}
+        if writer_job is not None:
+            self.objects["jobs", WRITER_JOB] = writer_job
+        self.patches: list[tuple[str, dict]] = []
+
+    def get(self, resource: str, name: str) -> dict | None:
+        return deepcopy(self.objects.get((resource, name)))
+
+    def patch_job(self, name: str, body: dict) -> dict:
+        self.patches.append((name, body))
+        return deepcopy(self.objects["jobs", name])
+
+
+def _unexpected_wait(_seconds: float) -> None:
+    pytest.fail("The writer Job exists, so the coordinator must not wait.")
+
+
+def run(batch: Batch, action: str, **overrides):
+    options = {"now": lambda: NOW, "sleep": _unexpected_wait} | overrides
+    return coordinate(
+        batch,
+        coordinator_job=COORDINATOR_JOB,
+        writer_cronjob=WRITER_CRONJOB,
+        preflight={"action": action},
+        **options,
+    )
+
+
+def test_job_names_encode_the_schedule_time_like_the_cronjob_controller() -> None:
+    """The live December 1 writer Job is the CronJob name plus Unix minutes of its schedule."""
+    scheduled = datetime.fromisoformat("2026-12-01T04:00:00-08:00")
+    assert scheduled_job_name(WRITER_CRONJOB, scheduled) == f"{WRITER_CRONJOB}-29935440"
+    assert schedule_time(COORDINATOR_JOB) == SCHEDULED
+    for name in ("ihv-reference-ingest-coordinator", "coordinator-0", "coordinator-12a"):
+        with pytest.raises(ValueError, match="no CronJob schedule time"):
+            schedule_time(name)
+
+
+def test_index_action_starts_the_scheduled_writer_with_a_version_check() -> None:
+    batch = Batch(_writer_job())
+    assert run(batch, "index") == {
+        "action": "index",
+        "writer_job": WRITER_JOB,
+        "writer_uid": "writer-uid",
+        "applied": True,
+    }
+    assert batch.patches == [
+        (
+            WRITER_JOB,
+            {
+                "metadata": {
+                    "resourceVersion": "41",
+                    "annotations": {ACTION_ANNOTATION: "index"},
+                },
+                "spec": {"suspend": False},
+            },
+        )
+    ]
+
+
+def test_skip_action_records_skip_and_leaves_the_writer_suspended() -> None:
+    batch = Batch(_writer_job())
+    assert run(batch, "skip")["applied"] is True
+    assert batch.patches == [
+        (
+            WRITER_JOB,
+            {
+                "metadata": {
+                    "resourceVersion": "41",
+                    "annotations": {ACTION_ANNOTATION: "skip"},
+                }
+            },
+        )
+    ]
+
+
+def test_retry_reports_the_recorded_action_without_another_patch() -> None:
+    writer_job = _writer_job()
+    writer_job["metadata"]["annotations"][ACTION_ANNOTATION] = "index"
+    writer_job["spec"]["suspend"] = False
+    writer_job["status"] = {"startTime": NOW.isoformat(), "active": 1}
+    batch = Batch(writer_job)
+    assert run(batch, "skip") == {
+        "action": "index",
+        "writer_job": WRITER_JOB,
+        "writer_uid": "writer-uid",
+        "applied": False,
+    }
+    assert not batch.patches
+
+
+def test_coordinator_waits_for_the_scheduled_writer_job() -> None:
+    batch = Batch()
+    waits: list[float] = []
+
+    def wait(seconds: float) -> None:
+        waits.append(seconds)
+        if len(waits) == 2:
+            batch.objects["jobs", WRITER_JOB] = _writer_job()
+
+    result = run(batch, "skip", now=lambda: NOW + timedelta(seconds=sum(waits)), sleep=wait)
+    assert result["applied"] is True and len(waits) == 2
+
+
+def test_coordinator_stops_waiting_for_a_missing_writer_job() -> None:
+    batch = Batch()
+    waits: list[float] = []
+    with pytest.raises(TimeoutError, match=WRITER_JOB):
+        run(
+            batch,
+            "index",
+            now=lambda: NOW + timedelta(seconds=sum(waits)),
+            sleep=waits.append,
+        )
+    assert waits and not batch.patches
+
+
+def _ungated(cronjob: dict, _job: dict) -> None:
+    cronjob["spec"]["jobTemplate"]["spec"].pop("suspend")
+
+
+def _started(_cronjob: dict, job: dict) -> None:
+    job["status"]["startTime"] = NOW.isoformat()
+
+
+def _resumed(_cronjob: dict, job: dict) -> None:
+    job["spec"]["suspend"] = False
+
+
+def _other_node(_cronjob: dict, job: dict) -> None:
+    job["spec"]["template"]["spec"]["nodeSelector"] = {"kubernetes.io/hostname": "other"}
+
+
+def _pod_annotation(_cronjob: dict, job: dict) -> None:
+    job["spec"]["template"]["metadata"]["annotations"] = {"inject": "true"}
+
+
+def _extra_label(_cronjob: dict, job: dict) -> None:
+    job["spec"]["template"]["metadata"]["labels"]["role"] = "trusted"
+
+
+def _longer_deadline(_cronjob: dict, job: dict) -> None:
+    job["spec"]["activeDeadlineSeconds"] = 86400
+
+
+def _changed_template(cronjob: dict, _job: dict) -> None:
+    template = cronjob["spec"]["jobTemplate"]["spec"]["template"]
+    template["spec"]["containers"][0]["image"] = "newer"
+
+
+def _other_owner(_cronjob: dict, job: dict) -> None:
+    job["metadata"]["ownerReferences"][0]["uid"] = "other-cron"
+
+
+def _other_schedule(_cronjob: dict, job: dict) -> None:
+    job["metadata"]["annotations"][SCHEDULED_AT] = "2026-12-01T04:00:00-08:00"
+
+
+def _unknown_record(_cronjob: dict, job: dict) -> None:
+    job["metadata"]["annotations"][ACTION_ANNOTATION] = "later"
+
+
+@pytest.mark.parametrize(
+    ("edit", "message"),
+    [
+        (_ungated, "does not create suspended Jobs"),
+        (_started, "not the suspended Job"),
+        (_resumed, "not the suspended Job"),
+        (_other_node, "not the suspended Job"),
+        (_pod_annotation, "not the suspended Job"),
+        (_extra_label, "not the suspended Job"),
+        (_longer_deadline, "not the suspended Job"),
+        (_changed_template, "not the suspended Job"),
+        (_other_owner, "not the scheduled run"),
+        (_other_schedule, "not the scheduled run"),
+        (_unknown_record, "unsupported recorded action"),
+    ],
+)
+def test_coordinator_refuses_a_writer_job_it_cannot_verify(edit, message) -> None:
+    batch = Batch(_writer_job())
+    edit(batch.objects["cronjobs", WRITER_CRONJOB], batch.objects["jobs", WRITER_JOB])
+    with pytest.raises(ValueError, match=message):
+        run(batch, "index")
+    assert not batch.patches
+
+
+def test_coordinator_refuses_an_unknown_action_before_reading_the_api() -> None:
+    batch = Batch(_writer_job())
+    batch.objects.clear()
+    with pytest.raises(ValueError, match="unsupported action"):
+        run(batch, "maybe")
+
+
+class _Response:
+    def __init__(self, status: int, body: dict) -> None:
+        self.status = status
+        self.body = json.dumps(body).encode()
+
+    def read(self) -> bytes:
+        return self.body
+
+
+def test_kubernetes_batch_sends_merge_patches_with_the_projected_token(
+    tmp_path, monkeypatch
+) -> None:
+    """Send the bearer token, read a missing Job as None, and use JSON merge patches."""
+    (tmp_path / "token").write_text("projected-token\n")
+    requests = []
+    replies = [_Response(404, {}), _Response(200, {"kind": "Job"}), _Response(409, {})]
+
+    class Connection:
+        def __init__(self, host: str, **_options: object) -> None:
+            assert host == "kubernetes.default.svc"
+
+        def request(self, method, path, *, body, headers) -> None:
+            requests.append((method, path, body, headers))
+
+        def getresponse(self) -> _Response:
+            return replies.pop(0)
+
+        def close(self) -> None:
+            pass
+
+    monkeypatch.setattr(reference_ingest_coordinator, "HTTPSConnection", Connection)
+    monkeypatch.setattr(
+        reference_ingest_coordinator.ssl, "create_default_context", lambda cafile: "tls"
+    )
+    batch = KubernetesBatch("ihv-cenic", tmp_path)
+    assert batch.get("jobs", WRITER_JOB) is None
+    assert batch.patch_job(WRITER_JOB, {"spec": {"suspend": False}}) == {"kind": "Job"}
+    with pytest.raises(OSError, match="409"):
+        batch.patch_job(WRITER_JOB, {"spec": {"suspend": False}})
+    path = f"/apis/batch/v1/namespaces/ihv-cenic/jobs/{WRITER_JOB}"
+    method, get_path, body, headers = requests[0]
+    assert (method, get_path, body) == ("GET", path, None)
+    assert headers["Authorization"] == "Bearer projected-token"
+    method, patch_path, body, headers = requests[1]
+    assert (method, patch_path, json.loads(body)) == (
+        "PATCH",
+        path,
+        {"spec": {"suspend": False}},
+    )
+    assert headers["Authorization"] == "Bearer projected-token"
+    assert headers["Content-Type"] == "application/merge-patch+json"

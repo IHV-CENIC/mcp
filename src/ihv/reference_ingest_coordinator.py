@@ -1,319 +1,218 @@
-"""Run the nightly CPU check and hand off to one Kubernetes GPU writer."""
+"""Start the suspended GPU writer Job for one nightly CPU preflight action.
+
+After the cutover, the GPU writer CronJob creates each scheduled Job with ``suspend: true``, so
+the Job has no Pod and requests no GPU. The coordinator runs on the same schedule after the CPU
+preflight. Its own Job name gives the schedule time, and that time gives the writer Job name.
+The coordinator records the preflight action on that writer Job. An ``index`` action also
+clears ``suspend``. The coordinator never creates or deletes a Job.
+"""
 
 from __future__ import annotations
 
+import argparse
 from collections.abc import Callable, Sequence
-from copy import deepcopy
 from datetime import UTC, datetime, timedelta
-from hashlib import sha256
 from http.client import HTTPSConnection
 import json
 import os
 from pathlib import Path
+import re
 import ssl
 from time import sleep as pause
 from typing import Any, Protocol
 from urllib.parse import quote
 
-from ihv.index_papers import build_paper_index_parser, build_paper_index_request
-from ihv.reference_ingest_preflight import preflight
 
-
-SLOT = "ihv-reference-ingest-gpu-writer"
-_TEMPLATE = "ihv-cenic.org/reference-writer-template"
-_SNAPSHOT_SECONDS = 900
-_MIN_SLOT_RETENTION_SECONDS = 3600
+ACTION_ANNOTATION = "ihv-cenic.org/reference-action"
+TOKEN_DIR = Path("/var/run/reference-kube")
+JOB_NAME_ENV = "REFERENCE_JOB_NAME"
+NAMESPACE_ENV = "POD_NAMESPACE"
+_SCHEDULED_AT = "batch.kubernetes.io/cronjob-scheduled-timestamp"
+_CONTROLLER_LABELS = frozenset(
+    {
+        "batch.kubernetes.io/controller-uid",
+        "batch.kubernetes.io/job-name",
+        "controller-uid",
+        "job-name",
+    }
+)
+# The preflight module returns these actions. This module does not import it, because the
+# coordinator container does not need the Qdrant client.
+_ACTIONS = frozenset({"index", "skip"})
+_POLL_SECONDS = 10
+_WAIT_SECONDS = 1800
 
 
 class Batch(Protocol):
-    """Read named Jobs and submit the original GPU writer."""
+    """Read named batch objects and patch named Jobs in one namespace."""
 
-    def get(self, name: str) -> dict[str, Any] | None: ...
+    def get(self, resource: str, name: str) -> dict[str, Any] | None: ...
 
-    def create(self, body: dict[str, Any]) -> dict[str, Any]: ...
-
-    def delete(self, name: str, *, uid: str) -> None: ...
+    def patch_job(self, name: str, body: dict[str, Any]) -> dict[str, Any]: ...
 
 
 class KubernetesBatch:
-    """Use the projected API token and cluster CA for the namespaced Job API."""
+    """Use the projected API token and cluster CA for the namespaced batch API."""
 
     def __init__(self, namespace: str, credentials: Path) -> None:
-        self.path = f"/apis/batch/v1/namespaces/{quote(namespace, safe='')}/jobs"
+        self.path = f"/apis/batch/v1/namespaces/{quote(namespace, safe='')}"
         self.token = credentials / "token"
         self.context = ssl.create_default_context(cafile=str(credentials / "ca.crt"))
 
     def _request(
-        self, method: str, suffix: str, body: dict[str, Any] | None = None
+        self, method: str, resource: str, name: str, body: dict[str, Any] | None = None
     ) -> dict[str, Any] | None:
-        token = self.token.read_text(encoding="utf-8").strip()
+        headers = {"Authorization": f"Bearer {self.token.read_text(encoding='utf-8').strip()}"}
+        if body is not None:
+            headers["Content-Type"] = "application/merge-patch+json"
         connection = HTTPSConnection(
             "kubernetes.default.svc", timeout=10, context=self.context
         )
         try:
             connection.request(
                 method,
-                self.path + suffix,
+                f"{self.path}/{resource}/{quote(name, safe='')}",
                 body=json.dumps(body).encode() if body is not None else None,
-                headers={
-                    "Authorization": f"Bearer {token}",
-                    "Content-Type": "application/json",
-                },
+                headers=headers,
             )
             response = connection.getresponse()
             if method == "GET" and response.status == 404:
                 return None
-            if response.status not in (200, 201, 202):
-                raise OSError(f"Kubernetes Job {method} returned HTTP {response.status}.")
+            if response.status != 200:
+                raise OSError(
+                    f"Kubernetes {resource} {method} returned HTTP {response.status}."
+                )
             result = json.loads(response.read())
             if not isinstance(result, dict):
-                raise ValueError("Kubernetes returned an invalid Job object.")
+                raise ValueError(f"Kubernetes returned an invalid {resource} object.")
             return result
         finally:
             connection.close()
 
-    def get(self, name: str) -> dict[str, Any] | None:
-        return self._request("GET", "/" + quote(name, safe=""))
+    def get(self, resource: str, name: str) -> dict[str, Any] | None:
+        return self._request("GET", resource, name)
 
-    def create(self, body: dict[str, Any]) -> dict[str, Any]:
-        result = self._request("POST", "", body)
+    def patch_job(self, name: str, body: dict[str, Any]) -> dict[str, Any]:
+        result = self._request("PATCH", "jobs", name, body)
         assert result is not None
         return result
 
-    def delete(self, name: str, *, uid: str) -> None:
-        self._request(
-            "DELETE",
-            "/" + quote(name, safe=""),
-            {
-                "apiVersion": "v1",
-                "kind": "DeleteOptions",
-                "propagationPolicy": "Background",
-                "preconditions": {"uid": uid},
-            },
-        )
+
+def scheduled_job_name(cronjob: str, scheduled: datetime) -> str:
+    """Return the name that the CronJob controller gives the Job for one schedule time."""
+    return f"{cronjob}-{int(scheduled.timestamp()) // 60}"
 
 
-def _terminal(job: dict[str, Any]) -> str | None:
-    states = {
-        row["type"]
-        for row in job.get("status", {}).get("conditions", [])
-        if row["status"] == "True" and row["type"] in ("Complete", "Failed")
+def schedule_time(job_name: str) -> datetime:
+    """Return the schedule time that the CronJob controller put in a Job name."""
+    prefix, _, minutes = job_name.rpartition("-")
+    if not prefix or not re.fullmatch(r"[1-9][0-9]{0,11}", minutes):
+        raise ValueError(f"Job {job_name} has no CronJob schedule time in its name.")
+    return datetime.fromtimestamp(int(minutes) * 60, UTC)
+
+
+def _scheduled(job: dict[str, Any]) -> datetime:
+    value = job["metadata"].get("annotations", {}).get(_SCHEDULED_AT)
+    if value is None:
+        raise ValueError(f"Job {job['metadata']['name']} has no CronJob schedule time.")
+    moment = datetime.fromisoformat(value)
+    if moment.tzinfo is None:
+        raise ValueError(f"Job {job['metadata']['name']} has a schedule time without a zone.")
+    return moment
+
+
+def _verify_suspended(job: dict[str, Any], cronjob: dict[str, Any]) -> None:
+    """Accept only a never-started suspended Job that matches the current CronJob template."""
+    expected = cronjob["spec"]["jobTemplate"]["spec"]
+    spec = job["spec"]
+    pod = spec["template"]
+    expected_pod = expected["template"]
+    metadata = pod.get("metadata", {})
+    expected_metadata = expected_pod.get("metadata", {})
+    labels = {
+        key: value
+        for key, value in metadata.get("labels", {}).items()
+        if key not in _CONTROLLER_LABELS
     }
-    if len(states) > 1:
-        raise ValueError("The GPU writer has conflicting terminal conditions.")
-    return next(iter(states), None)
-
-
-def _owner(job: dict[str, Any]) -> dict[str, Any] | None:
-    return next(
-        (
-            reference
-            for reference in job["metadata"].get("ownerReferences", [])
-            if reference.get("controller") and reference["kind"] == "Job"
-        ),
-        None,
-    )
-
-
-def capture_slot(
-    batch: Batch, *, now: datetime, owner_uid: str | None = None
-) -> dict[str, str | bool | None]:
-    """Record the writer slot before rclone reads the original claims."""
-    writer = batch.get(SLOT)
-    owner = _owner(writer) if writer is not None else None
-    resume = owner is not None and owner["uid"] == owner_uid
-    if writer is not None and not resume and _terminal(writer) is None:
-        raise ValueError("Another scheduling attempt owns the active GPU writer.")
-    return {
-        "writer_uid": writer["metadata"]["uid"] if writer is not None else None,
-        "captured_at": now.isoformat(),
-        "resume": resume,
-    }
-
-
-def _contains(observed: Any, expected: Any) -> bool:
-    """Compare submitted fields while allowing ordinary API defaults."""
-    if isinstance(expected, dict):
-        return isinstance(observed, dict) and all(
-            key in observed and _contains(observed[key], value)
+    if (
+        spec.get("suspend") is not True
+        or job.get("status", {}).get("startTime") is not None
+        or any(
+            spec.get(key) != value
             for key, value in expected.items()
+            if key not in ("suspend", "template")
         )
-    if isinstance(expected, list):
-        return (
-            isinstance(observed, list)
-            and len(observed) == len(expected)
-            and all(
-                _contains(value, requested)
-                for value, requested in zip(observed, expected, strict=True)
-            )
+        or pod["spec"] != expected_pod["spec"]
+        or metadata.get("annotations") != expected_metadata.get("annotations")
+        or labels != expected_metadata.get("labels", {})
+    ):
+        raise ValueError(
+            f"{job['metadata']['name']} is not the suspended Job from the current "
+            "writer CronJob template."
         )
-    return bool(observed == expected)
-
-
-def _verify_writer(
-    writer: dict[str, Any],
-    *,
-    owner: dict[str, Any],
-    template: dict[str, Any],
-    digest: str,
-) -> str:
-    meta = writer["metadata"]
-    spec = writer["spec"]
-    if (
-        meta["name"] != SLOT
-        or _owner(writer) != owner
-        or meta.get("annotations", {}).get(_TEMPLATE) != digest
-        or spec.get("parallelism") != 1
-        or spec.get("completions") != 1
-        or spec.get("podReplacementPolicy") != "Failed"
-        or not _contains(spec["template"], template)
-    ):
-        raise ValueError("The GPU writer does not match this scheduling attempt and template.")
-    return str(meta["uid"])
-
-
-def _release_previous_writer(
-    batch: Batch,
-    writer: dict[str, Any],
-    *,
-    end: datetime,
-    now: Callable[[], datetime],
-    sleep: Callable[[float], None],
-) -> None:
-    """Clear only a terminal writer whose exact parent finished."""
-    previous_owner = _owner(writer)
-    if (
-        previous_owner is None
-        or _terminal(writer) is None
-        or not writer["metadata"].get("annotations", {}).get(_TEMPLATE)
-    ):
-        raise ValueError("The retained GPU writer has no verified terminal owner.")
-    previous_parent = batch.get(previous_owner["name"])
-    if (
-        previous_parent is None
-        or previous_parent["metadata"]["uid"] != previous_owner["uid"]
-        or _terminal(previous_parent) is None
-    ):
-        raise ValueError("The retained GPU writer's parent has not reached a terminal state.")
-
-    uid = writer["metadata"]["uid"]
-    batch.delete(SLOT, uid=uid)
-    while now() < end:
-        current = batch.get(SLOT)
-        if current is None:
-            return
-        if current["metadata"]["uid"] != uid:
-            raise ValueError("The GPU writer slot was taken by another scheduling attempt.")
-        sleep(min(5, max(0, (end - now()).total_seconds())))
-    raise TimeoutError(
-        "The previous GPU writer did not clear before the source comparison expired."
-    )
 
 
 def coordinate(
     batch: Batch,
     *,
-    parent_name: str,
-    parent_uid: str,
-    writer_spec: dict[str, Any],
-    snapshot: dict[str, Any],
-    decision: Callable[[], dict[str, str | int]],
+    coordinator_job: str,
+    writer_cronjob: str,
+    preflight: dict[str, Any],
     now: Callable[[], datetime],
     sleep: Callable[[float], None],
-) -> dict[str, str | int]:
-    """Preserve the fixed writer slot through retries and report native completion."""
-    parent = batch.get(parent_name)
-    if parent is None or parent["metadata"]["uid"] != parent_uid:
-        raise ValueError("The scheduled reference Job has a different identity.")
-    end = datetime.fromisoformat(parent["status"]["startTime"]) + timedelta(
-        seconds=parent["spec"]["activeDeadlineSeconds"]
-    )
-    owner = {
-        "apiVersion": "batch/v1",
-        "kind": "Job",
-        "name": parent_name,
-        "uid": parent_uid,
-        "controller": True,
-    }
-    digest = sha256(json.dumps(writer_spec, sort_keys=True).encode()).hexdigest()
-    writer = batch.get(SLOT)
-    if writer is None or _owner(writer) != owner:
-        # Keep the slot stable across both the dry run and the checkpoint/collection reads.
-        action = decision()
-        observed = batch.get(SLOT)
+) -> dict[str, str | bool]:
+    """Record the preflight action on the writer Job of this coordinator's schedule time."""
+    action = preflight.get("action")
+    if action not in _ACTIONS:
+        raise ValueError("The CPU preflight returned an unsupported action.")
+    scheduled = schedule_time(coordinator_job)
+    name = scheduled_job_name(writer_cronjob, scheduled)
+    end = now() + timedelta(seconds=_WAIT_SECONDS)
+    while True:
+        cronjob = batch.get("cronjobs", writer_cronjob)
         if (
-            writer != observed
-            or snapshot["writer_uid"] != (writer["metadata"]["uid"] if writer else None)
-            or (writer and _terminal(writer) is None)
+            cronjob is None
+            or cronjob["spec"]["jobTemplate"]["spec"].get("suspend") is not True
         ):
-            raise ValueError("The GPU writer slot changed during the CPU checks.")
-        captured = datetime.fromisoformat(snapshot["captured_at"])
-        source_expires = min(end, captured + timedelta(seconds=_SNAPSHOT_SECONDS))
-        if not captured <= now() < source_expires:
-            raise ValueError("The CPU source comparison or scheduling attempt has expired.")
-        if action["action"] == "skip":
-            return action
-        if action["action"] != "index":
-            raise ValueError("The CPU check returned an unsupported action.")
-        if writer is not None:
-            _release_previous_writer(batch, writer, end=source_expires, now=now, sleep=sleep)
-            # The previous writer was terminal for the whole source comparison.
-            # Refresh the local checkpoint and Qdrant decision after clearing the slot.
-            action = decision()
-            if batch.get(SLOT) is not None or now() >= source_expires:
-                raise ValueError(
-                    "The GPU writer slot changed or the CPU checks expired during handoff."
-                )
-            if action["action"] == "skip":
-                return action
-            if action["action"] != "index":
-                raise ValueError("The CPU check returned an unsupported action.")
+            raise ValueError(f"CronJob {writer_cronjob} does not create suspended Jobs.")
+        job = batch.get("jobs", name)
+        if job is not None:
+            break
+        remaining = (end - now()).total_seconds()
+        if remaining <= 0:
+            raise TimeoutError(f"CronJob {writer_cronjob} did not create {name} in time.")
+        sleep(min(_POLL_SECONDS, remaining))
 
-        spec = deepcopy(writer_spec)
-        remaining = int((end - now()).total_seconds())
-        if remaining < 1:
-            raise TimeoutError("The scheduling attempt expired before GPU submission.")
-        spec["activeDeadlineSeconds"] = min(remaining, spec["activeDeadlineSeconds"])
-        # Keep completed children visible for the rest of their parent's retry window.
-        spec["ttlSecondsAfterFinished"] = max(remaining, _MIN_SLOT_RETENTION_SECONDS)
-        spec.update(parallelism=1, completions=1, podReplacementPolicy="Failed")
-        body = {
-            "apiVersion": "batch/v1",
-            "kind": "Job",
-            "metadata": {
-                "name": SLOT,
-                "ownerReferences": [owner],
-                "annotations": {_TEMPLATE: digest},
-            },
-            "spec": spec,
+    owner = next(
+        (ref for ref in job["metadata"].get("ownerReferences", []) if ref.get("controller")),
+        None,
+    )
+    if (
+        owner is None
+        or owner["kind"] != "CronJob"
+        or owner["uid"] != cronjob["metadata"]["uid"]
+        or _scheduled(job) != scheduled
+    ):
+        raise ValueError(f"{name} is not the scheduled run of CronJob {writer_cronjob}.")
+    result: dict[str, str | bool] = {"writer_job": name, "writer_uid": job["metadata"]["uid"]}
+    recorded = job["metadata"].get("annotations", {}).get(ACTION_ANNOTATION)
+    if recorded is not None:
+        if recorded not in _ACTIONS:
+            raise ValueError(f"{name} has an unsupported recorded action.")
+        return {"action": recorded, **result, "applied": False}
+
+    _verify_suspended(job, cronjob)
+    # With the resource version, the API server rejects the patch if the Job changed.
+    patch: dict[str, Any] = {
+        "metadata": {
+            "resourceVersion": job["metadata"]["resourceVersion"],
+            "annotations": {ACTION_ANNOTATION: action},
         }
-        try:
-            writer = batch.create(body)
-        except OSError:
-            writer = batch.get(SLOT)
-            if writer is None:
-                raise
-
-    uid = _verify_writer(writer, owner=owner, template=writer_spec["template"], digest=digest)
-    while now() < end:
-        state = _terminal(writer)
-        if state == "Complete":
-            return {"action": "index", "writer_uid": uid}
-        if state == "Failed":
-            raise RuntimeError(f"The GPU reference writer failed. Job UID {uid}.")
-        sleep(min(5, max(0, (end - now()).total_seconds())))
-        writer = batch.get(SLOT)
-        if (
-            writer is None
-            or _verify_writer(
-                writer, owner=owner, template=writer_spec["template"], digest=digest
-            )
-            != uid
-        ):
-            raise ValueError("The active GPU writer changed or disappeared.")
-    raise TimeoutError(
-        f"The GPU reference writer exceeded the scheduling deadline. Job UID {uid}."
-    )
+    }
+    if action == "index":
+        patch["spec"] = {"suspend": False}
+    batch.patch_job(name, patch)
+    return {"action": action, **result, "applied": True}
 
 
 def _now() -> datetime:
@@ -321,33 +220,23 @@ def _now() -> datetime:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Capture the writer slot or complete one nightly attempt."""
-    parser = build_paper_index_parser()
-    parser.add_argument("--snapshot", type=Path, required=True)
-    parser.add_argument("--capture-slot", action="store_true")
-    parser.add_argument("--sync-report", type=Path)
-    parser.add_argument("--writer-spec", type=Path)
+    """Apply one nightly preflight action and print the writer result as JSON."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--action-file",
+        type=Path,
+        required=True,
+        help="Action JSON from ihv.reference_ingest_preflight",
+    )
+    parser.add_argument(
+        "--writer-cronjob", required=True, help="CronJob that creates the suspended writer Job"
+    )
     args = parser.parse_args(argv)
-    batch = KubernetesBatch(os.environ["POD_NAMESPACE"], Path("/var/run/reference-kube"))
-    uid = os.environ["REFERENCE_PARENT_UID"]
-    if args.capture_slot:
-        snapshot = capture_slot(batch, now=_now(), owner_uid=uid)
-        args.snapshot.write_text(json.dumps(snapshot), encoding="utf-8")
-        if snapshot["resume"]:
-            args.snapshot.with_suffix(".resume").touch()
-        return 0
-    if args.sync_report is None or args.writer_spec is None:
-        parser.error(
-            "The scheduled coordinator requires a sync report and GPU writer template."
-        )
-    request = build_paper_index_request(args)
     result = coordinate(
-        batch,
-        parent_name=os.environ["REFERENCE_PARENT_NAME"],
-        parent_uid=uid,
-        writer_spec=json.loads(args.writer_spec.read_bytes()),
-        snapshot=json.loads(args.snapshot.read_bytes()),
-        decision=lambda: preflight(request, sync_report=args.sync_report),
+        KubernetesBatch(os.environ[NAMESPACE_ENV], TOKEN_DIR),
+        coordinator_job=os.environ[JOB_NAME_ENV],
+        writer_cronjob=args.writer_cronjob,
+        preflight=json.loads(args.action_file.read_text(encoding="utf-8")),
         now=_now,
         sleep=pause,
     )

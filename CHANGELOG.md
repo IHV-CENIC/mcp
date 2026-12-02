@@ -2,6 +2,12 @@
 
 ## 2026-12-01
 
+- Start the nightly GPU writer without Job creation rights. After the cutover, the writer
+  CronJob creates suspended Jobs. The CPU coordinator starts the Job of the same schedule time
+  only for an `index` action, and it records a `skip` action on the Job. Its Role can read and
+  patch only the listed writer Job names for 400 days. A live probe Job confirmed that
+  Kubernetes rejects image and service account changes and stale versions.
+
 - Start image pipelines on `main` from the Run pipeline form or the pipeline API. A push still
   does not start a pipeline.
 

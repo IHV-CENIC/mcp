@@ -1,0 +1,11 @@
+# Account for the nightly reference coordinator.
+#
+# The renderer in scripts/render_reference_ingest_preflight.py writes the Role and RoleBinding.
+# The Role can read the writer CronJob and read or patch only the listed writer Job names. See
+# the reference ingestion section of README.md.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ihv-reference-ingest-coordinator
+  namespace: ihv-cenic
+automountServiceAccountToken: false

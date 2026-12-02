@@ -520,29 +520,67 @@ checkpoint change produces an `index` action. A `skip` action requires matching 
 reusable checkpoint entries, and a green Qdrant collection with both keyword indexes. The
 standalone Job reports the action.
 
-Render the suspended nightly candidate with a dedicated launcher account.
+Render the suspended nightly coordinator with its Role and RoleBinding.
 
 ```bash
 python scripts/render_reference_ingest_preflight.py \
-  --name ihv-reference-ingest-cpu-candidate --cpu-image "$CPU_IMAGE" \
-  --nightly-service-account "$REFERENCE_LAUNCHER_ACCOUNT" > reference-nightly.json
+  --name ihv-reference-ingest-coordinator --cpu-image "$CPU_IMAGE" \
+  --nightly-service-account ihv-reference-ingest-coordinator > reference-coordinator.json
 ```
 
-The account needs to read parent and writer Jobs, create the GPU writer, and delete only the
-named writer slot. Kubernetes Job creation grants apply to the namespace. Restrict the
-submitted name and template through admission control when provisioning the account. The
-candidate mounts the API token only in the two coordinator containers.
+The coordinator CronJob uses the schedule of `ihv-reference-ingest-nightly`. Its init
+containers run the rclone dry run, ensure the Qdrant keyword indexes, and write the preflight
+action to a file. These containers have no API token. The coordinator container gets the
+schedule time from its own Job name. The CronJob controller ends each Job name with the
+schedule time in Unix minutes, so that time also gives the writer Job name.
 
-The coordinator records the GPU writer slot before the CPU checks. A skip completes without a
-GPU Job. An index action starts one Job from the original template, and the parent records
-success after the writer completes. A retry resumes the same writer using the parent UID. The
-GPU Job waits for its previous Pod to finish before creating a replacement. The slot retains
-completed writers through their parent retry window. When another run needs the slot, the
-coordinator checks that the previous writer and its parent finished before releasing their
-exact Job UID. It checks the decision again before submission.
+After the cutover, the writer CronJob creates each Job with `suspend: true`. A suspended Job
+has no Pod and requests no GPU. For an `index` action, the coordinator sends one patch that
+sets `suspend: false` and adds the `ihv-cenic.org/reference-action` annotation. For a `skip`
+action, the patch adds only the annotation, and the Job stays suspended. A retry reports the
+recorded action and does not patch again.
 
-Suspend and drain the current GPU schedule and any manual writer before enabling the CPU
-schedule. Keep one active reference schedule during the cutover.
+The coordinator patches only a writer Job that never started and that matches the current
+CronJob template. Each patch includes the Job's `resourceVersion`, so Kubernetes rejects it if
+the Job changed after that check.
+
+The rendered Role lets [the coordinator account](k8s/reference-coordinator-account.yaml) read
+the writer CronJob and read or patch the listed writer Job names. The account cannot create,
+delete, or list Jobs, and it cannot read or patch any other Job. Kubernetes rejects a Job patch
+that changes the image, command, volumes, or service account of the Pod template. A holder of
+the token can still start or suspend a listed writer Job, or change its deadline and retry
+limit. Before that Job first starts, the holder can also change its labels, annotations, node
+selection, and tolerations. This design needs no cluster-scoped admission policy.
+
+Kubernetes cannot match a name pattern, so the Role lists the writer Job names for 400 days
+from `--access-start`. Its `ihv-cenic.org/writer-jobs-until` annotation gives the last listed
+schedule time. Render the Role again before that time. Apply the new Role. After that time, the
+coordinator gets HTTP 403 and fails. After each Kubernetes upgrade and at each renewal, repeat
+the suspended probe Job check. The check must show that a patch still cannot change the image
+or command.
+
+After the cutover, the writer CronJob uses `concurrencyPolicy: Replace`, so the next schedule
+removes a skipped Job. A started writer ends before that time. The coordinator starts at most 6
+hours late and stops after 1 hour, and the writer deadline is 12 hours.
+
+Use this order for qualification and cutover. Steps 4 to 6 must start at least 6 hours after a
+04:00 Pacific run and end before the next. If step 6 is earlier, the coordinator starts a late
+run for that night and fails.
+
+1. Apply `k8s/reference-coordinator-account.yaml`.
+2. Apply the rendered Role, RoleBinding, and coordinator CronJob. The CronJob stays suspended.
+3. Qualify both actions against a test writer CronJob that creates suspended CPU Jobs. Render
+   its check coordinator and Role with `--target-writer` and another `--name`. Do not use the
+   GPU writer CronJob for this step.
+4. In `k8s/reference-ingest-cronjob.yaml`, set `concurrencyPolicy: Replace`. Set
+   `suspend: true` in the Job template.
+5. Apply that file.
+6. Set `suspend: false` on the coordinator CronJob.
+7. Move the IHV stale-run alert from the writer CronJob to the coordinator CronJob. On a skip
+   night, the writer CronJob records no successful Job.
+8. Add the coordinator CronJob to the IHV failed-run and near-deadline alerts. Keep the writer
+   CronJob in both alerts. The near-deadline rule ignores a suspended Job, because that Job has
+   no start time.
 
 The `ihv-reference-ingest-config` ConfigMap owns ordered rclone filter rules. Exclusion rules
 must appear before the PDF include rules. The default policy excludes Finder metadata and
@@ -555,9 +593,14 @@ objects.
 Trigger an immediate run without changing the schedule when validating a new filter or image:
 
 ```bash
-kubectl -n ihv-cenic create job \
-  --from=cronjob/ihv-reference-ingest-nightly \
-  ihv-reference-ingest-manual-$(date -u +%Y%m%d%H%M%S)
+MANUAL_JOB="ihv-reference-ingest-manual-$(date -u +%Y%m%d%H%M%S)"
+kubectl -n ihv-cenic create job --from=cronjob/ihv-reference-ingest-nightly "$MANUAL_JOB"
+```
+
+After the cutover, a Job from this CronJob starts suspended. Start the manual Job by name:
+
+```bash
+kubectl -n ihv-cenic patch job "$MANUAL_JOB" --type=merge -p '{"spec":{"suspend":false}}'
 ```
 
 ## Related operational files

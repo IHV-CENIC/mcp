@@ -81,9 +81,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--sync-report", type=Path, required=True, help="Successful rclone dry-run report"
     )
+    parser.add_argument("--output", type=Path, help="Also write the action JSON to this file")
     args = parser.parse_args(argv)
     try:
         decision = preflight(build_paper_index_request(args), sync_report=args.sync_report)
+        if args.output is not None:
+            args.output.write_text(json.dumps(decision) + "\n", encoding="utf-8")
     except (OSError, ValueError) as error:
         parser.error(str(error))
     print(json.dumps(decision))
