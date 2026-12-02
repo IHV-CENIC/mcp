@@ -14,6 +14,6 @@
       a controlled rollout with rollback digests. Verify API access, indexing and Qdrant
       persistence.
 
-- [/] SKIP: Activate standalone image CI after the project gains access to the IHV image
-  runner. GitLab and GitHub now host the repository. The image runner currently serves only
-  IHV. Keep the prepared CI files inactive until maintainers assign and qualify runner access.
+- [/] Qualify standalone image CI on the shared IHV image runner. Start one `mcp` build from
+  the pipeline API on `main`. Verify the job service account, native Job success, registry
+  digest, and review artifact.

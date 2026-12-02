@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-01
+
+- Start image pipelines on `main` from the Run pipeline form or the pipeline API. A push still
+  does not start a pipeline. The project now uses the IHV project runner, which runs one CI job
+  at a time for both projects.
+
 ## 2026-11-29
 
 - Set Qdrant requests and limits to 800 millicores and 1,280 MiB. Stage the live change for the
