@@ -580,9 +580,9 @@ inputs without cluster calls. `mcp-gpu` and `mcp-combined` select the other reci
 cluster build controls and registry authentication.
 
 CI uses the IHV project runner with the `ihv-review-images` tag. The runner has one job slot
-for both projects, so IHV and MCP CI jobs run one at a time. A pipeline starts on `main` only
-from GitLab's Run pipeline form or the pipeline API. A push does not start a pipeline. Set
-`REVIEW_IMAGE_FILTER` to `mcp`, `mcp-gpu`, or `mcp-combined` to build one image. The CI
+for both projects, so IHV and MCP CI jobs run one at a time. A pipeline starts only on `main`,
+and only from GitLab's Run pipeline form or the pipeline API. A push does not start a pipeline.
+Set `REVIEW_IMAGE_FILTER` to `mcp`, `mcp-gpu`, or `mcp-combined` to build one image. The CI
 configuration pins its IHV revision.
 
 Local `.env`, API-key secrets and Qdrant data remain untracked. Existing deployed images and

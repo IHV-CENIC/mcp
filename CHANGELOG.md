@@ -3,8 +3,11 @@
 ## 2026-12-01
 
 - Start image pipelines on `main` from the Run pipeline form or the pipeline API. A push still
-  does not start a pipeline. The project now uses the IHV project runner, which runs one CI job
-  at a time for both projects.
+  does not start a pipeline.
+
+- Use the IHV project runner for image CI. It runs one CI job at a time for IHV and MCP.
+  Pipeline 95584 published the CPU image `ihv-mcp@sha256:9020fd63`. With that image, the
+  standalone reference preflight returned `skip` for all 777 PDFs.
 
 ## 2026-11-29
 
