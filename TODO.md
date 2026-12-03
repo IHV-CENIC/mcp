@@ -14,11 +14,21 @@
   - [x] Move the context, recipes, builder, manifests, renderer, and tests to the repository
         layout. Images own `PYTHONPATH=/app/src:/app`, so current images also run under the new
         manifests.
-  - [ ] After the 12:00 UTC coordinator run on December 3, start the image pipeline for all
-        three images. The [live digests](tmp/layout-migration-1203/live-digests-0340.txt) are
-        the rollback targets. Re-render the coordinator with its current image first, because
-        the live object sets `PYTHONPATH=/app:/app/mcp/src` and a new image fails under it.
-        Then qualify each new image with a read-only import Job and change the digests.
+  - [x] Build and qualify the three images. Pipeline 95784 built them from `6e33cb3`: `mcp`
+        `c1a68997`, `mcp-gpu` `3828cfb4`, and `mcp-combined` `ef973af4`. On each image a
+        read-only Job imported the IHV modules from `/app/src` and `common` from `/app/common`.
+        The CPU and GPU images embedded text with 768 dimensions. The combined image has its
+        Qdrant binary and supervisor command.
+        [Results](tmp/layout-migration-1203/qualify-0440/results.json) and
+        [combined image](tmp/layout-migration-1203/qualify-combined-0441/)
+  - [ ] After the 12:00 UTC coordinator run on December 3, re-render the coordinator with its
+        current image first, using
+        [the re-render script](tmp/layout-migration-1203/rerender_coordinator.py). The live
+        object sets `PYTHONPATH=/app:/app/mcp/src`, and a new image fails under it. Server dry
+        runs with the current image and with `c1a68997` matched the live spec except for that
+        setting and the image. Then change the digests. The
+        [live digests](tmp/layout-migration-1203/live-digests-0340.txt) are the rollback
+        targets.
 
 - [x] Qualify standalone image CI on the IHV project runner. Pipeline 95584 started from the
       pipeline API on `main` and published the CPU image. The job service account, native Job,

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-03
+
+- Build and qualify the MCP images with the repository layout. Pipeline 95784 built `mcp`,
+  `mcp-gpu`, and `mcp-combined` from `6e33cb3`. A read-only Job on each image imported the
+  preflight, coordinator, index, and server modules from `/app/src` and the shared modules from
+  `/app/common`. The CPU and GPU images embedded text with 768 dimensions, and the combined
+  image has its Qdrant binary and supervisor command. No live object uses the new images yet.
+
 ## 2026-12-02
 
 - Use the repository layout in the MCP image context and in the images. The context root now
