@@ -84,7 +84,7 @@ spec:
           terminationGracePeriodSeconds: 1500
           initContainers:
             - name: install-runtime-scripts
-              image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-failure-runtime@sha256:c6dfe4dcbad21efc83d4cd380dff887813c2b70f4e97340b3b97b6b3383571f6
+              image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-failure-runtime@sha256:ad305d56b73a4ffc3d817cf5741725586d2c6913eb0faa63a361bffc7c0af53d
               imagePullPolicy: IfNotPresent
               command:
                 - /bin/sh
@@ -116,7 +116,7 @@ spec:
                 [
                   "python",
                   "-m",
-                  "k8s.run_with_python_failure_logging",
+                  "k8s.failure_logging.run_with_python_failure_logging",
                   "--",
                   "python",
                   "-u",
@@ -133,7 +133,7 @@ spec:
                   import urllib.parse
                   import urllib.request
 
-                  from k8s.k8s_service_account import build_service_account_ssl_context
+                  from k8s.runtime.k8s_service_account import build_service_account_ssl_context
 
                   namespace = os.environ["POD_NAMESPACE"]
                   job_name = os.environ["JOB_NAME"]

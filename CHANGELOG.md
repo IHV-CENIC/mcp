@@ -2,6 +2,10 @@
 
 ## 2026-12-03
 
+- Move the two MCP restart senders to the shared failure runtime `ad305d56` and its package
+  paths. The Qdrant restart script now imports `k8s.runtime.k8s_service_account`, and the MCP
+  restart runs `k8s/failure_logging/wrap_k8s_job_with_logging.sh`.
+
 - Roll out the repository-layout MCP images. The reference coordinator now runs CPU image
   `c1a68997`, and the GPU writer CronJob and the API run `3828cfb4`. The API answered the same
   search and fetch requests with the same results before and after the change.

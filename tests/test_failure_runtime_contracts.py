@@ -4,9 +4,10 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-QUALIFIED_IMAGE = (
+# IHV pins this same runtime digest for every failure-logging consumer.
+SHARED_RUNTIME_IMAGE = (
     "gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-failure-runtime@sha256:"
-    "c6dfe4dcbad21efc83d4cd380dff887813c2b70f4e97340b3b97b6b3383571f6"
+    "ad305d56b73a4ffc3d817cf5741725586d2c6913eb0faa63a361bffc7c0af53d"
 )
 
 
@@ -89,7 +90,7 @@ def test_audited_consumers_pair_the_sender_runtime_with_archive_settings() -> No
                 pod = document["spec"]["jobTemplate"]["spec"]["template"]["spec"]
                 for container in pod.get("initContainers", []) + pod["containers"]:
                     if "ihv-failure-runtime@" in container["image"]:
-                        assert container["image"] == QUALIFIED_IMAGE, path
+                        assert container["image"] == SHARED_RUNTIME_IMAGE, path
                 sender = pod["containers"][0]
                 env = {entry["name"]: entry for entry in sender["env"]}
                 assert env["FAILURE_ALERT_AUDIT_URL"]["value"] == (
@@ -112,6 +113,27 @@ def test_qdrant_wrapper_uses_package_imports_and_shared_service_account_tls():
     """Resolve mounted wrapper imports and retain authenticated service-account TLS."""
     source = (ROOT / "k8s/qdrant.yaml").read_text()
     assert "/k8s/run_with_python_failure_logging.py" not in source
-    assert "k8s.run_with_python_failure_logging" in source
-    assert "from k8s.k8s_service_account import" in source
+    assert "k8s.run_with_python_failure_logging" not in source
+    assert "from k8s.k8s_service_account import" not in source
+    assert "k8s.failure_logging.run_with_python_failure_logging" in source
+    assert "from k8s.runtime.k8s_service_account import" in source
     assert "ctx = build_service_account_ssl_context()" in source
+
+
+def test_mcp_restart_runs_the_runtime_bash_wrapper() -> None:
+    """Run the Bash wrapper from the package layout that the shared runtime installs."""
+    from k8s.runtime import k8s_service_account
+
+    cronjob = next(
+        document
+        for document in yaml.safe_load_all((ROOT / "k8s/mcp-gpu.yaml").read_text())
+        if isinstance(document, dict)
+        and document.get("kind") == "CronJob"
+        and document["metadata"]["name"] == "ihv-mcp-restart"
+    )
+    pod = cronjob["spec"]["jobTemplate"]["spec"]["template"]["spec"]
+    wrapper = pod["containers"][0]["command"][0]
+    assert wrapper.startswith("/scripts/k8s/failure_logging/")
+    # The runtime image copies the IHV k8s package to /scripts.
+    runtime_source = Path(k8s_service_account.__file__).resolve().parents[2]
+    assert (runtime_source / wrapper.removeprefix("/scripts/")).is_file()
