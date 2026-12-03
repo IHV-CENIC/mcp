@@ -1,11 +1,10 @@
 # MCP tasks
 
-- [/] Run nightly reference source and checkpoint checks before requesting a GPU. Preserve the
-  existing GPU indexing path for changed documents and the single-writer schedule. The CPU
-  coordinator starts the suspended GPU writer Job of the same schedule time only for an `index`
-  action. CPU image `43cfee30` passed both actions against test writer CronJobs. The writer
-  CronJob now creates suspended Jobs with `concurrencyPolicy: Replace`, and the coordinator
-  schedule is active. Next, verify the first natural run at 12:00 UTC on December 3.
+- [x] Run nightly reference source and checkpoint checks before requesting a GPU. The CPU
+      coordinator starts the suspended GPU writer Job of the same schedule time only for an
+      `index` action. CPU image `43cfee30` passed both actions against test writer CronJobs.
+      The first natural run at 12:00 UTC on December 3 found no changed input, chose `skip`,
+      and left the writer Job unstarted.
 
 - [x] Let the two MCP restart senders save Pod state when a restart fails. Both Roles now grant
       each read that the failure capture makes, and `patch` stays the only write. The Roles

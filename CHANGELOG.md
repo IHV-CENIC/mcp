@@ -2,6 +2,9 @@
 
 ## 2026-12-03
 
+- Verify the first natural run of the CPU-first reference coordinator. At 12:00 UTC it read 777
+  PDFs, found no changed input, chose `skip`, and left the suspended GPU writer Job unstarted.
+
 - Let the MCP and Qdrant restart senders save Pod state when a restart fails. The
   `ihv-mcp-restart` Role adds reads of Deployments, ReplicaSets, Pods, Pod logs, and events.
   The `qdrant-restart` Role adds reads of ControllerRevisions and Pod logs. A test checks each
