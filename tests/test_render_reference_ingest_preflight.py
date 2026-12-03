@@ -58,7 +58,9 @@ def test_preflight_job_reuses_original_source_policy_and_index_settings() -> Non
     pod["affinity"]["nodeAffinity"].clear()
     pod["nodeSelector"]["kubernetes.io/arch"] = "arm64"
     pod["imagePullSecrets"][0]["name"] = "candidate-only"
-    worker["env"][1]["value"] = "http://candidate-only"
+    next(e for e in worker["env"] if e["name"] == "QDRANT_URL")["value"] = (
+        "http://candidate-only"
+    )
     assert cron == original
 
 
@@ -127,6 +129,12 @@ def test_nightly_coordinator_shares_the_writer_schedule_and_isolates_the_api_tok
         "serviceAccountToken": {"path": "token", "expirationSeconds": 600}
     }
     assert all("nvidia.com/gpu" not in c["resources"]["requests"] for c in containers)
+    # The CPU image owns its package path, so no rendered container overrides it.
+    assert not [
+        c["name"]
+        for c in containers
+        if any(e["name"] == "PYTHONPATH" for e in c.get("env", []))
+    ]
     with pytest.raises(ValueError, match="dedicated"):
         build_nightly_coordinator(
             cron, name="probe", cpu_image=CPU_IMAGE, service_account="default"

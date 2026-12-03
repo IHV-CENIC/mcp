@@ -191,7 +191,6 @@ spec:
               args:
                 - |
                   set -eu
-                  export PYTHONPATH="/app:/app/mcp/src${PYTHONPATH:+:${PYTHONPATH}}"
                   python -m ihv.index_papers \
                     --papers-dir /storage/papers \
                     --qdrant-url http://qdrant:6333 \

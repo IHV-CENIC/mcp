@@ -32,12 +32,12 @@ RUN pip install --no-cache-dir -r requirements.txt \
     && pip check
 
 # App code
-COPY mcp/src ./mcp/src
-COPY mcp/scripts ./mcp/scripts
+COPY src ./src
+COPY scripts ./scripts
 COPY common/ ./common/
 
 # Supervisor config to run both processes.
-COPY mcp/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
+COPY supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 
 # Qdrant storage inside the container; mount a volume here for persistence.
 VOLUME ["/qdrant/storage"]
@@ -49,6 +49,6 @@ ENV QDRANT_URL=http://127.0.0.1:6333 \
     QDRANT_COLLECTION=ihv_chunks \
     MCP_HOST=0.0.0.0 \
     MCP_PORT=9291 \
-    PYTHONPATH=/app/mcp/src
+    PYTHONPATH=/app/src:/app
 
 CMD ["/usr/bin/supervisord", "-n"]

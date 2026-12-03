@@ -1,6 +1,6 @@
 """Chunk extracted page text into retrieval chunks.
 
-Run from the repository root with ``PYTHONPATH=mcp/src python -m ihv.chunk_pages``.
+Run from the repository root with ``PYTHONPATH=src:../ihv python -m ihv.chunk_pages``.
 It reads page JSONL produced by :mod:`ihv.extract_papers`, groups records by source PDF, and
 emits chunk JSONL suitable for embedding and Qdrant upsert.
 """

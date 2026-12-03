@@ -23,9 +23,9 @@ ROOT = Path(__file__).resolve().parents[1]
 IMAGES = {
     key: Image(name, "scripts/build_mcp_image_in_k8s.sh", (("DOCKERFILE", recipe),))
     for key, name, recipe in (
-        ("mcp", "ihv-mcp", "mcp/Dockerfile"),
-        ("mcp-gpu", "ihv-mcp-gpu", "mcp/Dockerfile.gpu"),
-        ("mcp-combined", "ihv-mcp-combined", "mcp/Dockerfile.combined"),
+        ("mcp", "ihv-mcp", "Dockerfile"),
+        ("mcp-gpu", "ihv-mcp-gpu", "Dockerfile.gpu"),
+        ("mcp-combined", "ihv-mcp-combined", "Dockerfile.combined"),
     )
 }
 

@@ -243,7 +243,7 @@ the GPU image. Select the CPU Dockerfile explicitly when needed:
 TAG=20260609-mcp-gpu-fix bash scripts/build_mcp_image_in_k8s.sh
 
 IMAGE_NAME=ihv-mcp \
-DOCKERFILE=mcp/Dockerfile \
+DOCKERFILE=Dockerfile \
 TAG=20260609-mcp-cpu \
 bash scripts/build_mcp_image_in_k8s.sh
 ```
@@ -266,11 +266,12 @@ supervise a repository checkout with launchd or publish a workstation process th
 This repository no longer carries the former MCP/ngrok LaunchAgent owners.
 
 MCP commands use package-owned `ihv.*` modules with the explicit local package path. The MCP
-server uses the canonical `ihv.mcp_server` package module. Container images carry the
-equivalent `/app/mcp/src` path and stage shared IHV helpers under `common/`. Video tools import
-`common.subprocess_helpers`; this helper belongs to IHV, and MCP consumes it. COLMAP, Dagster
-and core operational commands do not need the MCP source tree. A standalone MCP checkout must
-retain its declared common dependencies in its source and image contexts.
+server uses the canonical `ihv.mcp_server` package module. The image context has the same
+layout as this repository. Each image copies `src/` to `/app/src` and the shared IHV helpers to
+`/app/common`. It sets `PYTHONPATH=/app/src:/app`, so manifests do not set the package path.
+Video tools import `common.io.subprocess_helpers`. This helper belongs to IHV, and MCP consumes
+it. COLMAP, Dagster and core operational commands do not need the MCP source tree. A standalone
+MCP checkout must retain its declared common dependencies in its source and image contexts.
 
 The runtime dependency stays on supported FastMCP 3.4 releases. That line uses `joserfc` for
 JWT verification. It no longer imports deprecated `authlib.jose`. FastMCP 4 remains capped
@@ -351,7 +352,7 @@ The checked-in MCP/Qdrant manifests also set `metadata.namespace: ihv-cenic` on 
 resources. A kubeconfig with `ordingj` as its default namespace therefore cannot create a
 second Qdrant stack. It also cannot create a stale MCP ingress in the wrong namespace.
 
-The manifest launches `python -m ihv.mcp_server` from the image `mcp/src` package path. Update
+The manifest launches `python -m ihv.mcp_server` from the image `/app/src` package path. Update
 its image reference before we apply it to our own registry. The maintained deployment uses the
 immutable GitLab digest of the live GPU-capable artifact. It does not use a Docker Hub `latest`
 tag, so the running package version stays explicit.

@@ -1,6 +1,6 @@
 """Embed chunk JSONL into Qdrant-ready point JSONL.
 
-Run from the repository root with ``PYTHONPATH=mcp/src python -m ihv.embed_chunks``.
+Run from the repository root with ``PYTHONPATH=src:../ihv python -m ihv.embed_chunks``.
 The command reads chunks produced by :mod:`ihv.chunk_pages`, batches their text through the
 embedding backend, and writes points that :mod:`ihv.upsert_points` can send to Qdrant.
 Payload defaults remain delegated to :mod:`ihv.qdrant_payloads` so point-file generation stays

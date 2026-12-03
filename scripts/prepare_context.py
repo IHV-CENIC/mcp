@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import json
 import os
 from pathlib import Path
@@ -24,7 +25,7 @@ def prepare_context(root: Path, ihv_root: Path, recipe: str, output: Path) -> No
         raise ValueError(f"Unknown MCP recipe: {recipe}")
     dependencies = json.loads((root / "ihv-dependencies.json").read_text())
     files = [
-        (root / recipe, f"mcp/{recipe}"),
+        (root / recipe, recipe),
         (root / "requirements.txt", "requirements.txt"),
     ]
     for directory in ("src", "scripts"):
@@ -38,10 +39,15 @@ def prepare_context(root: Path, ihv_root: Path, recipe: str, output: Path) -> No
                 or path.suffix in {".pyc", ".pyo"}
             ):
                 continue
-            files.append((path, "mcp/" + path.relative_to(root).as_posix()))
+            files.append((path, path.relative_to(root).as_posix()))
     if recipe == "Dockerfile.combined":
-        files.append((root / "supervisord.conf", "mcp/supervisord.conf"))
+        files.append((root / "supervisord.conf", "supervisord.conf"))
     files.extend((ihv_root / name, name) for name in dependencies["source_files"])
+    repeated = sorted(
+        name for name, count in Counter(n for _, n in files).items() if count > 1
+    )
+    if repeated:
+        raise ValueError(f"Repeated build context paths: {', '.join(repeated)}")
     for source, _ in files:
         if not source.is_file():
             raise FileNotFoundError(f"Missing declared build input: {source}")

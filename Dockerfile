@@ -6,7 +6,7 @@ FROM python:3.14.7-slim-trixie@sha256:ce40764625a4ff50df3548277632e7f96c4e77fe75
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PYTHONPATH=/app/mcp/src
+    PYTHONPATH=/app/src:/app
 
 # Keep Hugging Face/fastembed caches inside the image filesystem.
 ENV HF_HOME=/app/.cache/huggingface
@@ -24,8 +24,8 @@ COPY requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt \
     && pip check
 
-COPY mcp/src ./mcp/src
-COPY mcp/scripts ./mcp/scripts
+COPY src ./src
+COPY scripts ./scripts
 COPY common/ ./common/
 
 # Prefetch the default embedding model during build so runtime does not need

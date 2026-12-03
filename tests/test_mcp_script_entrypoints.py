@@ -7,6 +7,8 @@ from pathlib import Path
 import os
 import json
 
+import yaml
+
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 IHV_ROOT = Path(os.environ.get("IHV_DIR", REPO_ROOT.parent / "ihv")).resolve()
@@ -22,12 +24,12 @@ MCP_CLI_MODULES = (
     ("ihv.qdrant_counts", "qdrant_counts.py"),
     ("ihv.smoke_mcp_sse", "smoke_mcp_sse.py"),
 )
-CONTAINER_RUNTIME_SOURCES = (
-    "Dockerfile",
-    "Dockerfile.combined",
-    "Dockerfile.gpu",
+IMAGE_RECIPES = ("Dockerfile", "Dockerfile.combined", "Dockerfile.gpu")
+IMAGE_CONSUMERS = (
     "k8s/reference-ingest-cronjob.yaml",
     "k8s/mcp-gpu.yaml",
+    "scripts/render_reference_ingest_preflight.py",
+    "supervisord.conf",
 )
 MCP_SERVER_RUNTIME_COMMANDS = {
     "Dockerfile": 'CMD ["python", "-m", "ihv.mcp_server"]',
@@ -85,10 +87,42 @@ def test_mcp_runtime_entrypoints_configure_the_package_path() -> None:
     assert "PYTHONPATH=src:../ihv ./.venv/bin/python -m ihv.mcp_server" in readme
     assert "PYTHONPATH=src:../ihv python -m ihv.<entrypoint>" in readme
 
-    for relative_path in CONTAINER_RUNTIME_SOURCES:
+    for relative_path in IMAGE_RECIPES:
         source = (REPO_ROOT / relative_path).read_text(encoding="utf-8")
-        assert "PYTHONPATH" in source
-        assert "/app/mcp/src" in source
+        assert "PYTHONPATH=/app/src:/app" in source
+
+    # Each image owns its package path, so a consumer works with the previous image too.
+    for relative_path in (*IMAGE_RECIPES, *IMAGE_CONSUMERS):
+        source = (REPO_ROOT / relative_path).read_text(encoding="utf-8")
+        assert "/app/mcp" not in source
+        assert "export PYTHONPATH" not in source
+
+
+def _mcp_containers():
+    """Yield each maintained container that runs an MCP image."""
+    for relative_path in ("k8s/mcp-gpu.yaml", "k8s/reference-ingest-cronjob.yaml"):
+        for document in yaml.safe_load_all((REPO_ROOT / relative_path).read_text()):
+            spec = (document or {}).get("spec", {})
+            spec = spec.get("jobTemplate", {}).get("spec", spec)
+            pod = spec.get("template", {}).get("spec", {})
+            for container in (*pod.get("initContainers", []), *pod.get("containers", [])):
+                if "/ihv-mcp" in container["image"]:
+                    yield f"{relative_path}:{container['name']}", container
+
+
+def test_mcp_containers_run_modules_from_the_image_workdir() -> None:
+    """Old images import ``common`` only from WORKDIR ``/app`` through ``python -m``."""
+    containers = dict(_mcp_containers())
+    assert set(containers) == {
+        "k8s/mcp-gpu.yaml:ihv-mcp",
+        "k8s/reference-ingest-cronjob.yaml:index-papers",
+    }
+    for name, container in containers.items():
+        assert "workingDir" not in container, name
+        assert all(e["name"] != "PYTHONPATH" for e in container.get("env", [])), name
+        script = " ".join(container.get("command", []) + container.get("args", []))
+        assert "python -m ihv." in script, name
+        assert "cd " not in script, name
 
 
 def test_mcp_cli_modules_replace_script_facades() -> None:

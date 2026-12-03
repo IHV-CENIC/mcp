@@ -1,6 +1,6 @@
 """Report point counts for a Qdrant collection.
 
-Run from the repository root with ``PYTHONPATH=mcp/src python -m ihv.qdrant_counts``.
+Run from the repository root with ``PYTHONPATH=src:../ihv python -m ihv.qdrant_counts``.
 The command reports total, child, parent, and unlabeled point counts for retrieval-index
 validation.
 """

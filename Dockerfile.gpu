@@ -11,7 +11,7 @@ FROM nvidia/cuda:12.9.1-cudnn-runtime-ubuntu24.04
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PYTHONPATH=/app/mcp/src \
+    PYTHONPATH=/app/src:/app \
     VIRTUAL_ENV=/opt/ihv-venv \
     PATH=/opt/ihv-venv/bin:${PATH}
 
@@ -41,8 +41,8 @@ RUN python -m pip install --disable-pip-version-check --no-cache-dir -r requirem
     --extra-index-url https://aiinfra.pkgs.visualstudio.com/PublicPackages/_packaging/onnxruntime-cuda-12/pypi/simple/ \
     && python -m pip check
 
-COPY mcp/src ./mcp/src
-COPY mcp/scripts ./mcp/scripts
+COPY src ./src
+COPY scripts ./scripts
 COPY common/ ./common/
 
 # Prefetch the default embedding model during build so runtime does not need

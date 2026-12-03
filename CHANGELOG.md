@@ -2,6 +2,14 @@
 
 ## 2026-12-02
 
+- Use the repository layout in the MCP image context and in the images. The context root now
+  holds the recipes, `src/`, `scripts/`, and `supervisord.conf`. Each image copies `src/` to
+  `/app/src` and sets `PYTHONPATH=/app/src:/app`. Manifests and the coordinator renderer no
+  longer set the package path. A Pod with the current CPU image imported the preflight,
+  coordinator, and shared IHV modules without that setting. The builder rejects a recipe name
+  outside the context root, such as `mcp/Dockerfile`. The export fails when an IHV dependency
+  repeats an MCP path. Live images do not change until the next build and rollout.
+
 - Gate the nightly GPU writer CronJob for the CPU-first coordinator. Each writer Job starts
   suspended, and the coordinator starts it only for an `index` action. With
   `concurrencyPolicy: Replace`, the next schedule removes a skipped Job.

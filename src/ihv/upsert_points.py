@@ -1,6 +1,6 @@
 """Upsert embedded points into Qdrant.
 
-Run from the repository root with ``PYTHONPATH=mcp/src python -m ihv.upsert_points``.
+Run from the repository root with ``PYTHONPATH=src:../ihv python -m ihv.upsert_points``.
 It reads point records from :mod:`ihv.embed_chunks` and upserts them into a target Qdrant
 collection.
 """

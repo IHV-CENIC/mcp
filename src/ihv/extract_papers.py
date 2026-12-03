@@ -1,6 +1,6 @@
 """Extract per-page text and metadata from PDFs into JSONL.
 
-Run from the repository root with ``PYTHONPATH=mcp/src python -m ihv.extract_papers``.
+Run from the repository root with ``PYTHONPATH=src:../ihv python -m ihv.extract_papers``.
 The command walks the configured paper directory and writes one JSON object per page for
 downstream :mod:`ihv.chunk_pages` and embedding steps.
 

@@ -220,7 +220,6 @@ spec:
               rm -rf /app/papers /app/data
               ln -s /storage/papers /app/papers
               ln -s /storage/data /app/data
-              export PYTHONPATH="/app/mcp/src${PYTHONPATH:+:${PYTHONPATH}}"
               exec python -m ihv.mcp_server
           volumeMounts:
             - name: ihv-papers

@@ -95,10 +95,7 @@ def build_preflight_job(
         "imagePullPolicy": "IfNotPresent",
         "command": ["python", "-m", "ihv.reference_ingest_preflight"],
         "args": [*index_args, "--sync-report", _REPORT],
-        "env": [
-            {"name": "PYTHONPATH", "value": "/app:/app/mcp/src"},
-            *[entry for entry in indexer["env"] if entry["name"].startswith("QDRANT_")],
-        ],
+        "env": [entry for entry in indexer["env"] if entry["name"].startswith("QDRANT_")],
         "resources": {"requests": worker_resources, "limits": dict(worker_resources)},
         "volumeMounts": [
             {**mount, "readOnly": True}
@@ -184,11 +181,8 @@ def build_nightly_coordinator(
             target["metadata"]["name"],
         ],
         "env": [
-            deepcopy(check["env"][0]),
-            *(
-                {"name": key, "valueFrom": {"fieldRef": {"fieldPath": field}}}
-                for key, field in pod_fields.items()
-            ),
+            {"name": key, "valueFrom": {"fieldRef": {"fieldPath": field}}}
+            for key, field in pod_fields.items()
         ],
         "resources": {"requests": resources, "limits": dict(resources)},
         "volumeMounts": [

@@ -1,6 +1,6 @@
 """Smoke test the MCP server over SSE.
 
-Run from the repository root with ``PYTHONPATH=mcp/src python -m ihv.smoke_mcp_sse``.
+Run from the repository root with ``PYTHONPATH=src:../ihv python -m ihv.smoke_mcp_sse``.
 The command verifies the HTTP health endpoint, then exercises the MCP ``search`` and ``fetch``
 tools to confirm end-to-end SSE request and response wiring.
 """
