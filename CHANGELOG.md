@@ -2,6 +2,12 @@
 
 ## 2026-12-03
 
+- Let the MCP and Qdrant restart senders save Pod state when a restart fails. The
+  `ihv-mcp-restart` Role adds reads of Deployments, ReplicaSets, Pods, Pod logs, and events.
+  The `qdrant-restart` Role adds reads of ControllerRevisions and Pod logs. A test checks each
+  capture read and keeps `patch` as the only write. Quiet probes on both live senders saved
+  complete bundles with no Forbidden error.
+
 - Build and qualify the MCP images with the repository layout. Pipeline 95784 built `mcp`,
   `mcp-gpu`, and `mcp-combined` from `6e33cb3`. A read-only Job on each image imported the
   preflight, coordinator, index, and server modules from `/app/src` and the shared modules from

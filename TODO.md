@@ -7,6 +7,12 @@
   CronJob now creates suspended Jobs with `concurrencyPolicy: Replace`, and the coordinator
   schedule is active. Next, verify the first natural run at 12:00 UTC on December 3.
 
+- [x] Let the two MCP restart senders save Pod state when a restart fails. Both Roles now grant
+      each read that the failure capture makes, and `patch` stays the only write. The Roles
+      were applied at 08:48 UTC on December 3. A quiet failing probe on each sender saved its
+      Pods, Pod logs, and rollout history with no Forbidden error.
+      [Evidence](tmp/tasks/dev/mcp-restart-roles-1203/README.md)
+
 - [/] Migrate the legacy container layout from `/app/mcp/src` and `mcp/` build-context paths to
   standalone MCP paths. Update Dockerfiles, import paths, supervisor settings, manifests,
   archive producers and tests together. Build and qualify replacement images, then perform a
