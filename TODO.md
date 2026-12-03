@@ -26,14 +26,14 @@
         Qdrant binary and supervisor command.
         [Results](tmp/layout-migration-1203/qualify-0440/results.json) and
         [combined image](tmp/layout-migration-1203/qualify-combined-0441/)
-  - [ ] After the 12:00 UTC coordinator run on December 3, re-render the coordinator with its
-        current image first, using
-        [the re-render script](tmp/layout-migration-1203/rerender_coordinator.py). The live
-        object sets `PYTHONPATH=/app:/app/mcp/src`, and a new image fails under it. Server dry
-        runs with the current image and with `c1a68997` matched the live spec except for that
-        setting and the image. Then change the digests. The
-        [live digests](tmp/layout-migration-1203/live-digests-0340.txt) are the rollback
-        targets.
+  - [x] Roll out the three images with rollback digests. On December 3 at 12:05 UTC, a
+        re-render removed the old `PYTHONPATH` from the coordinator. Then the coordinator moved
+        to `c1a68997`. The GPU writer CronJob moved to `3828cfb4` at 12:06 UTC. A Job pulled
+        that 4.2 GB image on the Qdrant node, and the API moved to it at 12:25 UTC. The API was
+        down for 27 seconds. Search and fetch gave the same results as before.
+        [Rollout and rollback digests](tmp/layout-migration-1203/rollout-1203/README.md)
+  - [ ] Verify the next natural coordinator run on `c1a68997` at 12:00 UTC on December 4.
+        Verify the first GPU writer run on `3828cfb4` after an `index` action.
 
 - [x] Qualify standalone image CI on the IHV project runner. Pipeline 95584 started from the
       pipeline API on `main` and published the CPU image. The job service account, native Job,

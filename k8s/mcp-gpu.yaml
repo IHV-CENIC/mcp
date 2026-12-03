@@ -220,7 +220,7 @@ spec:
               topologyKey: kubernetes.io/hostname
       containers:
         - name: ihv-mcp
-          image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-mcp-gpu@sha256:82f1f1fad147df9210573da6ec5c5c7d5779de78602dc2aee2a097d361bd33c7
+          image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-mcp-gpu@sha256:3828cfb4bccb240cde483cfbd7f1b7db187dd0e9359c5442e085d0e329ad9ae2
           imagePullPolicy: Always
           ports:
             - name: http

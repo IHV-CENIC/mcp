@@ -2,6 +2,10 @@
 
 ## 2026-12-03
 
+- Roll out the repository-layout MCP images. The reference coordinator now runs CPU image
+  `c1a68997`, and the GPU writer CronJob and the API run `3828cfb4`. The API answered the same
+  search and fetch requests with the same results before and after the change.
+
 - Verify the first natural run of the CPU-first reference coordinator. At 12:00 UTC it read 777
   PDFs, found no changed input, chose `skip`, and left the suspended GPU writer Job unstarted.
 
