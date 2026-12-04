@@ -35,7 +35,8 @@
   - [/] Verify the first GPU writer run on `3828cfb4` after an `index` action. The December 4
     coordinator run on `c1a68997` completed at 12:03 UTC, and the writer Job annotation records
     `skip`. A daily observer saves each coordinator run through December 11 and stops at the
-    first `index` action. [Runs and observer](tmp/reference-natural-watch-1205/README.md)
+    first `index` action. WAIT for that action.
+    [Runs and observer](tmp/reference-natural-watch-1205/README.md)
 
 - [x] Qualify standalone image CI on the IHV project runner. Pipeline 95584 started from the
       pipeline API on `main` and published the CPU image. The job service account, native Job,
