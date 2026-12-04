@@ -1,5 +1,9 @@
 # MCP tasks
 
+Status markers: `[ ]` unstarted, `[/]` in progress, `[WAIT]` waiting (its `Wait:` sentence
+names the trigger), `[SKIP]` blocked (its `Blocker:` sentence names the blocker), and `[x]`
+done.
+
 - [x] Run nightly reference source and checkpoint checks before requesting a GPU. The CPU
       coordinator starts the suspended GPU writer Job of the same schedule time only for an
       `index` action. CPU image `43cfee30` passed both actions against test writer CronJobs.
@@ -12,10 +16,11 @@
       Pods, Pod logs, and rollout history with no Forbidden error.
       [Evidence](tmp/tasks/dev/mcp-restart-roles-1203/README.md)
 
-- [/] Migrate the legacy container layout from `/app/mcp/src` and `mcp/` build-context paths to
-  standalone MCP paths. Update Dockerfiles, import paths, supervisor settings, manifests,
+- [WAIT] Migrate the legacy container layout from `/app/mcp/src` and `mcp/` build-context paths
+  to standalone MCP paths. Update Dockerfiles, import paths, supervisor settings, manifests,
   archive producers and tests together. Build and qualify replacement images, then perform a
   controlled rollout with rollback digests. Verify API access, indexing and Qdrant persistence.
+  Wait: the first `index` action of the reference coordinator, as the last subtask describes.
   - [x] Move the context, recipes, builder, manifests, renderer, and tests to the repository
         layout. Images own `PYTHONPATH=/app/src:/app`, so current images also run under the new
         manifests.
@@ -32,11 +37,13 @@
         that 4.2 GB image on the Qdrant node, and the API moved to it at 12:25 UTC. The API was
         down for 27 seconds. Search and fetch gave the same results as before.
         [Rollout and rollback digests](tmp/layout-migration-1203/rollout-1203/README.md)
-  - [/] Verify the first GPU writer run on `3828cfb4` after an `index` action. The December 4
-    coordinator run on `c1a68997` completed at 12:03 UTC, and the writer Job annotation records
-    `skip`. A daily observer saves each coordinator run through December 11 and stops at the
-    first `index` action. WAIT for that action.
-    [Runs and observer](tmp/reference-natural-watch-1205/README.md)
+  - [WAIT] Verify the first GPU writer run on `3828cfb4` after an `index` action. The December
+    4 coordinator run on `c1a68997` completed at 12:03 UTC, and the writer Job annotation
+    records `skip`. A daily observer saves each coordinator run through December 11 and stops
+    at the first `index` action.
+    [Runs and observer](tmp/reference-natural-watch-1205/README.md) Wait: the first `index`
+    action. The coordinator chooses it only after the source sync copies new PDFs, and a daily
+    observer watches each run through December 11.
 
 - [x] Qualify standalone image CI on the IHV project runner. Pipeline 95584 started from the
       pipeline API on `main` and published the CPU image. The job service account, native Job,
