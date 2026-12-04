@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-04
+
+- Keep Qdrant off the unstable West nodes in the IHV `core-services` node profile. Its node
+  `ucm-fiona01.ucmerced.edu` restarted Qdrant three times on December 4, and the 03:43 UTC
+  snapshot failed. Qdrant moved to `k8s-gen4-05.calit2.optiputer.net` at 05:12 UTC, and the API
+  followed it at 05:18 UTC through its required Pod affinity. `ihv_chunks` stayed green with
+  19,923 points. `tests/test_qdrant_placement.py` compares the list with the IHV registry.
+
 ## 2026-12-03
 
 - Move the two MCP restart senders to the shared failure runtime `ad305d56` and its package
