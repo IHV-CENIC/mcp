@@ -32,8 +32,10 @@
         that 4.2 GB image on the Qdrant node, and the API moved to it at 12:25 UTC. The API was
         down for 27 seconds. Search and fetch gave the same results as before.
         [Rollout and rollback digests](tmp/layout-migration-1203/rollout-1203/README.md)
-  - [ ] Verify the next natural coordinator run on `c1a68997` at 12:00 UTC on December 4.
-        Verify the first GPU writer run on `3828cfb4` after an `index` action.
+  - [/] Verify the first GPU writer run on `3828cfb4` after an `index` action. The December 4
+    coordinator run on `c1a68997` completed at 12:03 UTC, and the writer Job annotation records
+    `skip`. A daily observer saves each coordinator run through December 11 and stops at the
+    first `index` action. [Runs and observer](tmp/reference-natural-watch-1205/README.md)
 
 - [x] Qualify standalone image CI on the IHV project runner. Pipeline 95584 started from the
       pipeline API on `main` and published the CPU image. The job service account, native Job,
