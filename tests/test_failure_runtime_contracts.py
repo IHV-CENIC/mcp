@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # IHV pins this same runtime digest for every failure-logging consumer.
 SHARED_RUNTIME_IMAGE = (
     "gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-failure-runtime@sha256:"
-    "9e6df983c11070becaf1dc0f0c7765316c025d533603470edfa2eecba93c7375"
+    "ac170f6afb78da9baf4d6c68881b6800e44a2b3eaa3885fd86f73b7625582ddc"
 )
 
 
