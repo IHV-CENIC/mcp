@@ -206,6 +206,41 @@ stack.
   Run the connection check above.
 - Missing tools: check the server connection and enable its tools in the client.
 
+## NRP Accounting in Codex
+
+NRP hosts a read-only MCP server for historical resource usage. In Codex it appears as
+`nrp-accounting`. Use `nrp-accounting` for cluster accounting and `ihv` for indexed project
+material.
+[Official NRP Accounting MCP guide](https://nrp.ai/documentation/userdocs/ai/accounting-mcp/)
+
+Add the native Streamable HTTP endpoint to your local Codex configuration.
+
+```sh
+codex mcp add nrp-accounting --url https://nrp-accounting-mcp.nrp-nautilus.io/
+codex mcp get nrp-accounting
+```
+
+The native endpoint accepts the connection without an API key. The key in the NRP guide applies
+to the OpenAPI bridge. Start a new Codex session and use `/mcp` to check for the server. Ask
+Codex to call `get_latest_data_date`, then request `get_namespace_summary` for `ihv-cenic` over
+the last seven ingested days. Check the dates and units in the response.
+[NRP native MCP access](https://nrp.ai/documentation/userdocs/ai/accounting-mcp/#native-mcp) ·
+[Codex MCP setup](https://developers.openai.com/resources/docs-mcp)
+
+### IHV accounting queries
+
+- Compare daily `gpu` accounting for `ihv-cenic` before and after a change to reference
+  indexing. Check the coordinator and GPU writer Job logs to identify which runs contributed.
+- Compare `cpu` and `storage` accounting for `ihv-cenic` and `nrp-thingsboard` over the same
+  date range. Report each resource in its returned unit.
+- Use `top_nodes_for_namespace` to find the highest-usage nodes. Compare those node names with
+  Nautilus topology labels when reviewing West placement.
+
+For live Pod placement and backup Job status, query the cluster with `kubectl`. For S3
+placement, check the configured endpoint and verify the destination copy.
+[NRP Kubernetes access](https://nrp.ai/documentation/userdocs/start/getting-started/) ·
+[NRP Ceph S3 pools](https://nrp.ai/documentation/userdocs/storage/ceph-s3/)
+
 ## Layout
 
 - `Dockerfile` - CPU image for the MCP server

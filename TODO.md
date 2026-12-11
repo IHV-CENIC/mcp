@@ -4,6 +4,10 @@ Status markers: `[ ]` unstarted, `[/]` in progress, `[WAIT]` waiting (its `Wait:
 names the trigger), `[SKIP]` blocked (its `Blocker:` sentence names the blocker), and `[x]`
 done.
 
+- [x] Connect local Codex to NRP Accounting MCP and document the IHV use cases. Read-only
+      queries returned the latest accounting date and summaries for both project namespaces.
+      [Setup](README.md#nrp-accounting-in-codex)
+
 - [x] Run nightly reference source and checkpoint checks before requesting a GPU. The CPU
       coordinator starts the suspended GPU writer Job of the same schedule time only for an
       `index` action. CPU image `43cfee30` passed both actions against test writer CronJobs.

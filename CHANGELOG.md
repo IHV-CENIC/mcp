@@ -2,6 +2,10 @@
 
 ## 2026-12-11
 
+- Document the local Codex connection to NRP Accounting MCP and how to use it for IHV resource
+  accounting. The connection returned summaries for `ihv-cenic` and `nrp-thingsboard`.
+  [Setup](README.md#nrp-accounting-in-codex)
+
 - Move the two MCP restart senders to the IHV failure runtime `322a63b4`, with every other IHV
   failure-logging consumer. IHV qualified the runtime on December 10.
   `tests/test_failure_runtime_contracts.py` pins the new digest.
