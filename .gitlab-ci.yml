@@ -22,7 +22,7 @@ publish-review-image:
     PYTHONDONTWRITEBYTECODE: "1"
     IHV_DIR: "$CI_PROJECT_DIR/../ihv"
     IHV_REPOSITORY: "https://gitlab.nrp-nautilus.io/ihv-cenic1/ihv.git"
-    IHV_REF: "55e584bc2030d8ef55e0057fcb831696a9f8838f"
+    IHV_REF: "1271ef52edcc248ed7b6f59c6af449f973d0850e"
     K8S_NAMESPACE: ihv-cenic
     BUILD_CONTEXT_UPLOAD_MODE: local
     RUNNER_SCRIPT_TIMEOUT: 2h50m
@@ -34,7 +34,7 @@ publish-review-image:
     - git clone --no-checkout "$IHV_REPOSITORY" "$IHV_DIR"
     - git -C "$IHV_DIR" checkout --detach "$IHV_REF"
     - export PYTHONPATH="$CI_PROJECT_DIR/src:$IHV_DIR"
-    - source "$IHV_DIR/splat/scripts/kubectl_runtime.sh"
+    - source "$IHV_DIR/k8s/runtime/kubectl_runtime.sh"
     - ensure_kubectl_incluster_config
   script:
     - test -r /var/run/secrets/kubernetes.io/serviceaccount/token
@@ -43,7 +43,7 @@ publish-review-image:
     - python3 scripts/image_pipeline.py --image "$REVIEW_IMAGE" --publish --report "image-review/$REVIEW_IMAGE.json"
   after_script:
     - export PYTHONPATH="$CI_PROJECT_DIR/src:$IHV_DIR"
-    - source "$IHV_DIR/splat/scripts/kubectl_runtime.sh"
+    - source "$IHV_DIR/k8s/runtime/kubectl_runtime.sh"
     - ensure_kubectl_incluster_config
     - python3 scripts/image_pipeline.py --reconcile --report "image-review/$REVIEW_IMAGE.json"
   artifacts:

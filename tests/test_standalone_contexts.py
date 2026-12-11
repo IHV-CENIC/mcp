@@ -10,7 +10,7 @@ import tarfile
 
 import pytest
 
-from dev.images.image_push_pipeline import context_digest
+from k8s.images.image_push_pipeline import context_digest
 
 ROOT = Path(__file__).resolve().parents[1]
 IHV_ROOT = Path(os.environ.get("IHV_DIR", ROOT.parent / "ihv")).resolve()

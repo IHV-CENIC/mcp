@@ -2,6 +2,12 @@
 
 ## 2026-12-11
 
+- Move `IHV_REF` from `55e584bc` (November 19) to IHV `1271ef52`. CI sources
+  `k8s/runtime/kubectl_runtime.sh`, the image plan hashes `k8s/jobs/manifest_rendering.sh`, and
+  `scripts/image_pipeline.py` imports the review pipeline from `k8s.images`. IHV moved these
+  files out of `splat/scripts/` and `dev/images/`. The test suite and the plans for all three
+  images passed against a clean IHV checkout at that commit.
+
 - Document the local Codex connection to NRP Accounting MCP and how to use it for IHV resource
   accounting. The connection returned summaries for `ihv-cenic` and `nrp-thingsboard`.
   [Setup](README.md#nrp-accounting-in-codex)

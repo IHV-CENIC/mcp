@@ -10,14 +10,14 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from dev.images.image_push_pipeline import (
+from k8s.images.image_push_pipeline import (
     Image,
     PreparedImage,
     builder_environment,
     context_digest,
     publish,
 )
-from dev.images.image_build_lifecycle import reconcile
+from k8s.images.image_build_lifecycle import reconcile
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGES = {
@@ -53,7 +53,7 @@ def prepare(root: Path, ihv_root: Path, image: Image, archive: Path) -> Prepared
                 "k8s/jobs/build-support-image.job.yaml",
                 "k8s/images/k8s_image_build_common.sh",
                 "k8s/images/k8s_runtime_images.sh",
-                "splat/scripts/manifest_rendering.sh",
+                "k8s/jobs/manifest_rendering.sh",
             )
         },
     }

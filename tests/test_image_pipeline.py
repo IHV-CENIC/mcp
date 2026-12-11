@@ -23,7 +23,7 @@ def test_plan_tracks_declared_source_and_shared_recipes(tmp_path, monkeypatch):
         "k8s/jobs/build-support-image.job.yaml",
         "k8s/images/k8s_image_build_common.sh",
         "k8s/images/k8s_runtime_images.sh",
-        "splat/scripts/manifest_rendering.sh",
+        "k8s/jobs/manifest_rendering.sh",
     ):
         destination = core / name
         destination.parent.mkdir(parents=True, exist_ok=True)
