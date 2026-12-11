@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-11
+
+- Move the two MCP restart senders to the IHV failure runtime `322a63b4`, with every other IHV
+  failure-logging consumer. IHV qualified the runtime on December 10.
+  `tests/test_failure_runtime_contracts.py` pins the new digest.
+
 ## 2026-12-04
 
 - Keep Qdrant off the unstable West nodes in the IHV `core-services` node profile. Its node
