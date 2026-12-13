@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-13
+
+- Remove the IHV `tests/` folder from the test path. IHV `a3a1f8b1` made `tests/dev` and
+  `tests/k8s` regular packages, and they then hid the `dev` and `k8s` namespace packages of the
+  IHV root. Pytest stopped before the first test, because it could not load
+  `dev.checks.pytest_timeout_policy`. The `tests` package still finds the IHV test helpers.
+- Add `ry-gpu-06.sdsc.optiputer.net` to the Qdrant host exclusions. IHV `c220de37` added the
+  host to the `core-services` profile, and `tests/test_qdrant_placement.py` found the missing
+  host after the repair above. The StatefulSet takes the exclusion at its next apply. NRP
+  cordoned the host, and Qdrant runs on `k8s-gen4-05`.
+- Move `IHV_REF` from `1271ef52` to IHV `a835deb5`, so that CI reads the registry with the new
+  host. The 246 tests and the plans for all three images passed against a clean IHV checkout at
+  that commit.
+
 ## 2026-12-11
 
 - Move `IHV_REF` from `55e584bc` (November 19) to IHV `1271ef52`. CI sources
