@@ -13,6 +13,9 @@
 - Move `IHV_REF` from `1271ef52` to IHV `a835deb5`, so that CI reads the registry with the new
   host. The 246 tests and the plans for all three images passed against a clean IHV checkout at
   that commit.
+- Move the two MCP restart senders from the IHV failure runtime `322a63b4` to `498566eb`, with
+  every other IHV failure-logging consumer. `tests/test_failure_runtime_contracts.py` pins the
+  new digest. The live CronJobs take it with the IHV move.
 
 ## 2026-12-11
 
