@@ -2,6 +2,9 @@
 
 ## 2026-12-13
 
+- Move the two MCP restart senders from the IHV failure runtime `498566eb` to `5774be45`, with
+  every other IHV failure-logging consumer. `tests/test_failure_runtime_contracts.py` pins the
+  new digest. The live CronJobs take it with the IHV move after 09:11 UTC on December 14.
 - Remove the IHV `tests/` folder from the test path. IHV `a3a1f8b1` made `tests/dev` and
   `tests/k8s` regular packages, and they then hid the `dev` and `k8s` namespace packages of the
   IHV root. Pytest stopped before the first test, because it could not load
