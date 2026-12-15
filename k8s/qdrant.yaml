@@ -153,7 +153,7 @@ spec:
                   mcp_selector = "app=ihv-mcp"
                   detach_grace_seconds = int(os.environ.get("DETACH_GRACE_SECONDS", "300"))
                   rollout_timeout_seconds = int(os.environ.get("ROLLOUT_TIMEOUT_SECONDS", "900"))
-                  # The GPU MCP image can take more than an hour to pull on a new node.
+                  # MCP can wait hours for a volume, as in the West CephFS stall of December 15.
                   mcp_ready_timeout_seconds = int(
                       os.environ.get("MCP_READY_TIMEOUT_SECONDS", "7200")
                   )
