@@ -142,9 +142,9 @@ def test_qdrant_restart_moves_mcp_with_its_required_pod_affinity() -> None:
         'patch_replicas(resource_url, f"{resource_kind}/{resource_name}", 0)',
         "time.sleep(detach_grace_seconds)",
         'patch_replicas(resource_url, f"{resource_kind}/{resource_name}", 1)',
-        "qdrant_pod = wait_for_ready_pod(selector",
+        "qdrant_pod = wait_for_ready_pod(",
         'patch_replicas(mcp_url, f"deployment/{mcp_name}", 1)',
-        "mcp_pod = wait_for_ready_pod(mcp_selector",
+        "mcp_pod = wait_for_ready_pod(",
         "if qdrant_node != mcp_node:",
     )
     positions = [script.index(step) for step in steps]
@@ -389,3 +389,128 @@ def test_qdrant_restart_resumes_after_pod_loss(
     assert workload_replicas == {"mcp": 1, "qdrant": 1}
     assert marker is None
     assert 300 in sleeps
+
+
+def test_qdrant_restart_fails_the_job_without_retry_after_services_return() -> None:
+    """Stop Job retries once the restart has scaled both services back to one replica."""
+
+    cronjob = next(
+        document for document in _documents("k8s/qdrant.yaml") if document["kind"] == "CronJob"
+    )
+    job_spec = cronjob["spec"]["jobTemplate"]["spec"]
+    assert job_spec["podFailurePolicy"] == {
+        "rules": [
+            {
+                "action": "FailJob",
+                "onExitCodes": {
+                    "containerName": "safe-restart",
+                    "operator": "In",
+                    "values": [3],
+                },
+            }
+        ]
+    }
+
+
+@pytest.mark.parametrize(("mcp_ready_after", "exit_code"), [(3000, None), (None, 3)])
+def test_qdrant_restart_waits_longer_for_mcp_than_for_qdrant(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    mcp_ready_after: int | None,
+    exit_code: int | None,
+) -> None:
+    """Allow a slow MCP image pull, and end with code 3 when MCP never becomes ready."""
+
+    for key, value in {
+        "POD_NAMESPACE": "ihv-cenic",
+        "JOB_NAME": "qdrant-restart-test",
+        "TARGET_RESOURCE_KIND": "statefulsets",
+        "TARGET_RESOURCE_NAME": "qdrant",
+        "TARGET_LABEL_SELECTOR": "app=qdrant",
+        "ROLLOUT_TIMEOUT_SECONDS": "900",
+        "MCP_READY_TIMEOUT_SECONDS": "7200",
+    }.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setattr(k8s_service_account, "build_service_account_ssl_context", lambda: None)
+    monkeypatch.setattr(signal, "signal", lambda *_args: None)
+    original_open = builtins.open
+
+    def open_token(path: str, *args: Any, **kwargs: Any) -> Any:
+        if path == "/var/run/secrets/kubernetes.io/serviceaccount/token":
+            return StringIO("test-token")
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "open", open_token)
+    clock = [0.0]
+    monkeypatch.setattr(time, "time", lambda: clock[0])
+    monkeypatch.setattr(time, "sleep", lambda seconds: clock.__setitem__(0, clock[0] + seconds))
+    workload_replicas = {"mcp": 1, "qdrant": 1}
+    mcp_started_at: list[float] = []
+    marker: str | None = None
+    actions: list[tuple[str, int]] = []
+
+    class Response:
+        status = 200
+
+        def __init__(self, result: dict[str, Any]) -> None:
+            self.result = result
+
+        def __enter__(self) -> "Response":
+            return self
+
+        def __exit__(self, *_args: Any) -> None:
+            pass
+
+        def read(self) -> bytes:
+            return json.dumps(self.result).encode()
+
+    def urlopen(request: urllib.request.Request, **_kwargs: Any) -> Response:
+        nonlocal marker
+        url = request.full_url
+        if "/pods?" in url:
+            name = "mcp" if "ihv-mcp" in url else "qdrant"
+            if workload_replicas[name] == 0:
+                return Response({"items": []})
+            ready = name == "qdrant" or (
+                mcp_ready_after is not None
+                and bool(mcp_started_at)
+                and clock[0] - mcp_started_at[-1] >= mcp_ready_after
+            )
+            condition = {"type": "Ready", "status": "True" if ready else "False"}
+            pod = {"spec": {"nodeName": "west-node"}, "status": {"conditions": [condition]}}
+            return Response({"items": [pod]})
+        name = "mcp" if url.endswith("/deployments/ihv-mcp") else "qdrant"
+        if request.method == "GET":
+            return Response(
+                {
+                    "spec": {"replicas": workload_replicas[name]},
+                    "metadata": {"annotations": {"ihv.org/qdrant-restart-job": marker}},
+                }
+            )
+        assert request.method == "PATCH"
+        payload = json.loads(request.data or b"{}")
+        if "metadata" in payload:
+            marker = payload["metadata"]["annotations"]["ihv.org/qdrant-restart-job"]
+            return Response({})
+        desired = payload["spec"]["replicas"]
+        actions.append((name, desired))
+        if name == "mcp" and desired == 1:
+            mcp_started_at.append(clock[0])
+        workload_replicas[name] = desired
+        return Response({"spec": {"replicas": desired}})
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    script = _safe_restart_script()
+    if exit_code is None:
+        exec(compile(script, "qdrant-restart", "exec"), {})
+    else:
+        with pytest.raises(SystemExit) as failure:
+            exec(compile(script, "qdrant-restart", "exec"), {})
+        assert failure.value.code == exit_code
+        assert clock[0] - mcp_started_at[0] >= 7200
+        assert "Timed out waiting for deployment/ihv-mcp to become ready." in (
+            capsys.readouterr().err
+        )
+    assert actions == [("mcp", 0), ("qdrant", 0), ("qdrant", 1), ("mcp", 1)]
+    assert workload_replicas == {"mcp": 1, "qdrant": 1}
+    assert marker is None

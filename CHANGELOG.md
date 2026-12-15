@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-15
+
+- Give the `qdrant-restart` CronJob a separate MCP readiness wait of 7,200 seconds
+  (`MCP_READY_TIMEOUT_SECONDS`), and stop its retries after both services are back at one
+  replica. On December 15 each of the six attempts from 02:02 to 04:54 UTC timed out after 900
+  seconds of waiting for MCP, and each retry stopped Qdrant and MCP again. The last MCP Pod
+  reached its node at 04:39 UTC, but its container started only at 06:08 UTC, after the image
+  pull. A failure after the services return now ends with code 3, and a `podFailurePolicy` rule
+  fails the Job at once, so the failure alert reports it without another restart cycle.
+  `tests/test_mcp_runtime_resources.py` covers a slow MCP start and an MCP that never becomes
+  ready.
+
 ## 2026-12-13
 
 - Move the two MCP restart senders from the IHV failure runtime `498566eb` to `5774be45`, with

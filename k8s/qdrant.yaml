@@ -77,6 +77,15 @@ spec:
     spec:
       backoffLimit: 6
       podReplacementPolicy: Failed
+      # Exit code 3 means both services are back at one replica. A retry would only cycle
+      # them again, so the Job fails at once and the failure alert reports it.
+      podFailurePolicy:
+        rules:
+          - action: FailJob
+            onExitCodes:
+              containerName: safe-restart
+              operator: In
+              values: [3]
       template:
         spec:
           serviceAccountName: qdrant-restart
@@ -144,6 +153,10 @@ spec:
                   mcp_selector = "app=ihv-mcp"
                   detach_grace_seconds = int(os.environ.get("DETACH_GRACE_SECONDS", "300"))
                   rollout_timeout_seconds = int(os.environ.get("ROLLOUT_TIMEOUT_SECONDS", "900"))
+                  # The GPU MCP image can take more than an hour to pull on a new node.
+                  mcp_ready_timeout_seconds = int(
+                      os.environ.get("MCP_READY_TIMEOUT_SECONDS", "7200")
+                  )
 
                   token = open(
                       "/var/run/secrets/kubernetes.io/serviceaccount/token",
@@ -253,8 +266,8 @@ spec:
                               ready.append(pod)
                       return ready
 
-                  def wait_for_ready_pod(pod_selector: str, name: str) -> dict:
-                      deadline = time.time() + rollout_timeout_seconds
+                  def wait_for_ready_pod(pod_selector: str, name: str, timeout_seconds: int) -> dict:
+                      deadline = time.time() + timeout_seconds
                       while True:
                           pods = ready_pods(pod_selector)
                           if pods:
@@ -276,6 +289,7 @@ spec:
                       fail("A workload is stopped without this Job's restart marker.")
                   mcp_stop_requested = False
                   qdrant_stop_requested = False
+                  services_restored = False
                   try:
                       if marker is None:
                           patch_marker(job_name)
@@ -310,16 +324,21 @@ spec:
                           print(f"Scaling {resource_kind}/{resource_name} back to 1 replica...")
                           patch_replicas(resource_url, f"{resource_kind}/{resource_name}", 1)
                       print(f"Waiting for {resource_kind}/{resource_name} to become ready...")
-                      qdrant_pod = wait_for_ready_pod(selector, f"{resource_kind}/{resource_name}")
+                      qdrant_pod = wait_for_ready_pod(
+                          selector, f"{resource_kind}/{resource_name}", rollout_timeout_seconds
+                      )
                       print(f"Scaling deployment/{mcp_name} back to 1 replica...")
                       if current_replicas(mcp_url, f"deployment/{mcp_name}") == 0:
                           patch_replicas(mcp_url, f"deployment/{mcp_name}", 1)
-                      mcp_pod = wait_for_ready_pod(mcp_selector, f"deployment/{mcp_name}")
+                      services_restored = True
+                      mcp_stop_requested = False
+                      mcp_pod = wait_for_ready_pod(
+                          mcp_selector, f"deployment/{mcp_name}", mcp_ready_timeout_seconds
+                      )
                       qdrant_node = qdrant_pod["spec"]["nodeName"]
                       mcp_node = mcp_pod["spec"]["nodeName"]
                       if qdrant_node != mcp_node:
                           fail(f"Qdrant and MCP started on different nodes: {qdrant_node}, {mcp_node}.")
-                      mcp_stop_requested = False
                       patch_marker(None)
                       print(f"Qdrant and MCP are ready on {qdrant_node}.")
                       print("Safe restart completed.")
@@ -345,6 +364,12 @@ spec:
                               patch_marker(None)
                       except BaseException as marker_error:
                           print(f"Could not clear Qdrant restart marker: {marker_error}", file=sys.stderr)
+                      if services_restored:
+                          print(
+                              "Qdrant and MCP are back at one replica; failing without a retry.",
+                              file=sys.stderr,
+                          )
+                          raise SystemExit(3)
                       raise
               env:
                 - name: FAILURE_ALERT_AUDIT_URL
