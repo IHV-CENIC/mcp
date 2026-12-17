@@ -443,7 +443,9 @@ def test_qdrant_restart_waits_longer_for_mcp_than_for_qdrant(
     monkeypatch.setattr(builtins, "open", open_token)
     clock = [0.0]
     monkeypatch.setattr(time, "time", lambda: clock[0])
-    monkeypatch.setattr(time, "sleep", lambda seconds: clock.__setitem__(0, clock[0] + seconds))
+    monkeypatch.setattr(
+        time, "sleep", lambda seconds: clock.__setitem__(0, clock[0] + seconds)
+    )
     workload_replicas = {"mcp": 1, "qdrant": 1}
     mcp_started_at: list[float] = []
     marker: str | None = None
