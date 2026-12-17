@@ -21,7 +21,7 @@ from ihv.chunk_models import (
     VideoTextSegment,
 )
 from common.values import time_helpers
-from ingestion.sorter import scan_inventory
+from ingestion.sorter.scan import inventory as scan_inventory
 
 
 def test_chunk_source_prepares_stable_identity_and_display_metadata() -> None:
