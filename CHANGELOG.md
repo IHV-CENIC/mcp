@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-17
+
+- Pin the `qdrant-restart` and `ihv-mcp-restart` senders to failure runtime `0421e1c4`, with
+  the IHV move of every failure-logging consumer on December 17. The runtime passed the wrapper
+  and digest probes. Guarded patches moved both live CronJobs, so the Qdrant StatefulSet did
+  not restart.
+
 ## 2026-12-15
 
 - Give the `qdrant-restart` CronJob a separate MCP readiness wait of 7,200 seconds
