@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-19
+
+- Pin the `qdrant-restart` and `ihv-mcp-restart` senders to failure runtime `9d9ef59e`, with
+  the IHV move of every failure-logging consumer. The runtime passed the rclone, Python, and
+  digest probes on December 19. We applied only the two CronJobs at 22:11 UTC, after
+  `kubectl diff` showed only their image lines, so the MCP Deployment and the Qdrant
+  StatefulSet did not restart.
+
 ## 2026-12-17
 
 - Pin the `qdrant-restart` and `ihv-mcp-restart` senders to failure runtime `0421e1c4`, with
