@@ -656,10 +656,15 @@ Run `make all` for format, lint, type, manifest, shell and retrieval checks. Tes
 shared fixtures from `IHV_DIR/tests`. Lint reads the files that git tracks, so it checks each
 new file of ours after `git add` and skips files that tools and editor extensions write. Mark
 imported third-party files with `ihv-lint-exclude` in `.gitattributes`, as in IHV. Mypy leaves
-out `tests/`, also as in IHV. Run `make plan IMAGE=mcp` to export and hash CPU image inputs
-without cluster calls. `mcp-gpu` and `mcp-combined` select the other recipes. Use
-`make publish IMAGE=mcp-gpu` for native Kubernetes publication. The paired IHV checkout owns
-cluster build controls and registry authentication.
+out `tests/`, also as in IHV. IHV `dev/tools/lint_scope.py` writes `.prettierignore`,
+`.markdownlint-cli2.jsonc`, and the Ruff `extend-exclude` block from `.gitignore` and
+`.gitattributes`, so editors skip the same files. Do not edit them. After a change to either
+source file, run `python3 dev/tools/lint_scope.py write --repo ../mcp` in IHV. `make lint`
+fails when a list is stale, or when Prettier or Ruff would read other files than the marks
+allow. Run `make plan IMAGE=mcp` to export and hash CPU image inputs without cluster calls.
+`mcp-gpu` and `mcp-combined` select the other recipes. Use `make publish IMAGE=mcp-gpu` for
+native Kubernetes publication. The paired IHV checkout owns cluster build controls and registry
+authentication.
 
 CI uses the IHV project runner with the `ihv-review-images` tag. The runner has one job slot
 for both projects, so IHV and MCP CI jobs run one at a time. A pipeline starts only on `main`,

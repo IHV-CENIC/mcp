@@ -2,6 +2,11 @@
 
 ## 2026-12-19
 
+- IHV `dev/tools/lint_scope.py` now writes `.prettierignore`, `.markdownlint-cli2.jsonc`, and
+  the Ruff `extend-exclude` block from `.gitignore` and `.gitattributes`, and `make lint` runs
+  its check. The hand-kept `.prettierignore` and Ruff `exclude` list copied part of
+  `.gitignore`. Ruff now uses its default list and `.gitignore`. Prettier reads only
+  `.prettierignore`, so it agrees with the tracked-file list.
 - `make lint` reads the files that git tracks, less files marked `ihv-lint-exclude`, as in IHV.
   Before, Prettier read the whole folder and failed on a file that a VS Code extension wrote
   under `.github/modernize/`, and fixed path lists left out shell scripts, Dockerfiles, and

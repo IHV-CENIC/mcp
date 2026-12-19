@@ -7,8 +7,11 @@ TEST_WORKERS ?= 2
 IMAGE ?= mcp-gpu
 # Lint reads our files: the files that git tracks, less imported files that .gitattributes
 # marks with ihv-lint-exclude, as in the paired IHV checkout. Run git add on a new file first.
+# IHV dev/tools/lint_scope.py writes .prettierignore, .markdownlint-cli2.jsonc, and the Ruff
+# extend-exclude block from the same files, and lint fails when they are stale.
 LINT_PATH_EXCLUSIONS = ':(exclude,attr:ihv-lint-exclude)**'
 TRACKED_LINT_FILES = git ls-files -z -- $(LINT_PATH_EXCLUSIONS)
+PYTHON_PATHS = '*.py' '*.pyi' '*.ipynb'
 PRETTIER = $(IHV_ROOT)/node_modules/.bin/prettier
 MARKDOWNLINT = $(IHV_ROOT)/node_modules/.bin/markdownlint-cli2
 .DEFAULT_GOAL := help
@@ -23,10 +26,11 @@ help:
 all: lint test
 
 lint:
-	$(TRACKED_LINT_FILES) | xargs -0 $(PRETTIER) --check --ignore-unknown
+	$(PYTHON) -m dev.tools.lint_scope check
+	$(TRACKED_LINT_FILES) | xargs -0 $(PRETTIER) --check --ignore-unknown --ignore-path .prettierignore
 	$(TRACKED_LINT_FILES) '*.md' | xargs -0 $(MARKDOWNLINT)
-	$(TRACKED_LINT_FILES) '*.py' | xargs -0 $(PYTHON) -m ruff format --check
-	$(TRACKED_LINT_FILES) '*.py' | xargs -0 $(PYTHON) -m ruff check
+	$(TRACKED_LINT_FILES) $(PYTHON_PATHS) | xargs -0 $(PYTHON) -m ruff format --check
+	$(TRACKED_LINT_FILES) $(PYTHON_PATHS) | xargs -0 $(PYTHON) -m ruff check
 	$(TRACKED_LINT_FILES) '*.py' ':(exclude)tests/**' | xargs -0 env \
 		MYPYPATH="$(CURDIR)/src:$(IHV_ROOT)" $(PYTHON) -m mypy --explicit-package-bases
 	$(PYTHON) scripts/check_node_policy.py
