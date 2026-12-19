@@ -5,6 +5,12 @@ export IHV_DIR := $(IHV_ROOT)
 export PYTHONPATH := $(CURDIR)/src:$(IHV_ROOT)
 TEST_WORKERS ?= 2
 IMAGE ?= mcp-gpu
+# Lint reads our files: the files that git tracks, less imported files that .gitattributes
+# marks with ihv-lint-exclude, as in the paired IHV checkout. Run git add on a new file first.
+LINT_PATH_EXCLUSIONS = ':(exclude,attr:ihv-lint-exclude)**'
+TRACKED_LINT_FILES = git ls-files -z -- $(LINT_PATH_EXCLUSIONS)
+PRETTIER = $(IHV_ROOT)/node_modules/.bin/prettier
+MARKDOWNLINT = $(IHV_ROOT)/node_modules/.bin/markdownlint-cli2
 .DEFAULT_GOAL := help
 .PHONY: help all lint test plan publish reconcile serve
 
@@ -17,16 +23,17 @@ help:
 all: lint test
 
 lint:
-	$(IHV_ROOT)/node_modules/.bin/prettier --check .
-	$(IHV_ROOT)/node_modules/.bin/markdownlint-cli2 '*.md'
-	$(PYTHON) -m ruff format --check src scripts dev tests
-	$(PYTHON) -m ruff check src scripts dev tests
-	MYPYPATH="$(CURDIR)/src:$(IHV_ROOT)" $(PYTHON) -m mypy --explicit-package-bases src scripts dev
+	$(TRACKED_LINT_FILES) | xargs -0 $(PRETTIER) --check --ignore-unknown
+	$(TRACKED_LINT_FILES) '*.md' | xargs -0 $(MARKDOWNLINT)
+	$(TRACKED_LINT_FILES) '*.py' | xargs -0 $(PYTHON) -m ruff format --check
+	$(TRACKED_LINT_FILES) '*.py' | xargs -0 $(PYTHON) -m ruff check
+	$(TRACKED_LINT_FILES) '*.py' ':(exclude)tests/**' | xargs -0 env \
+		MYPYPATH="$(CURDIR)/src:$(IHV_ROOT)" $(PYTHON) -m mypy --explicit-package-bases
 	$(PYTHON) scripts/check_node_policy.py
 	$(PYTHON) -m k8s.dev.check_k8s_resource_ratio --root . --manifest-dir k8s
 	$(PYTHON) -m dev.checks.check_ini_files supervisord.conf
-	shellcheck -x -P SCRIPTDIR --severity=warning scripts/*.sh
-	hadolint Dockerfile Dockerfile.gpu Dockerfile.combined
+	$(TRACKED_LINT_FILES) '*.sh' | xargs -0 shellcheck -x -P SCRIPTDIR --severity=warning
+	$(TRACKED_LINT_FILES) ':(glob)**/Dockerfile*' | xargs -0 hadolint
 
 test:
 	mkdir -p tmp

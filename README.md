@@ -653,8 +653,11 @@ imports five shared files listed in `ihv-dependencies.json`. Image contexts copy
 from IHV. They do not depend on an old `ihv/mcp` directory.
 
 Run `make all` for format, lint, type, manifest, shell and retrieval checks. Tests also use
-shared fixtures from `IHV_DIR/tests`. Run `make plan IMAGE=mcp` to export and hash CPU image
-inputs without cluster calls. `mcp-gpu` and `mcp-combined` select the other recipes. Use
+shared fixtures from `IHV_DIR/tests`. Lint reads the files that git tracks, so it checks each
+new file of ours after `git add` and skips files that tools and editor extensions write. Mark
+imported third-party files with `ihv-lint-exclude` in `.gitattributes`, as in IHV. Mypy leaves
+out `tests/`, also as in IHV. Run `make plan IMAGE=mcp` to export and hash CPU image inputs
+without cluster calls. `mcp-gpu` and `mcp-combined` select the other recipes. Use
 `make publish IMAGE=mcp-gpu` for native Kubernetes publication. The paired IHV checkout owns
 cluster build controls and registry authentication.
 

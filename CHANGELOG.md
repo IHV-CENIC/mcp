@@ -2,6 +2,11 @@
 
 ## 2026-12-19
 
+- `make lint` reads the files that git tracks, less files marked `ihv-lint-exclude`, as in IHV.
+  Before, Prettier read the whole folder and failed on a file that a VS Code extension wrote
+  under `.github/modernize/`, and fixed path lists left out shell scripts, Dockerfiles, and
+  Markdown files in other folders. Probe files in `dev/` and `k8s/` now fail the check, and the
+  same files pass when marked. `.gitignore` also lists `.github/modernize/`.
 - Pin the `qdrant-restart` and `ihv-mcp-restart` senders to failure runtime `9d9ef59e`, with
   the IHV move of every failure-logging consumer. The runtime passed the rclone, Python, and
   digest probes on December 19. We applied only the two CronJobs at 22:11 UTC, after

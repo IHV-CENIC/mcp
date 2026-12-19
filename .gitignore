@@ -13,3 +13,6 @@ __pycache__/
 qdrant_storage/
 tmp/
 k8s/mcp-api-key.secret.yaml
+
+# VS Code extensions write their runtime files here.
+.github/modernize/
