@@ -20,6 +20,13 @@ done.
       Pods, Pod logs, and rollout history with no Forbidden error.
       [Evidence](tmp/tasks/dev/mcp-restart-roles-1203/README.md)
 
+- [WAIT] Apply `k8s/qdrant.yaml` so the live Qdrant StatefulSet also excludes
+  `service-01.nrp.mghpcc.org`, the host that the IHV `core-services` profile added on
+  December 19. The change of the Pod template restarts Qdrant. Qdrant runs on
+  `exp-19-11.sdsc.optiputer.net`, so the gap matters only when the Pod moves.
+  [Record](../ihv/tmp/tasks/dev/cronjob-pod-deadlines-long-1220/README.md) Wait: our approval
+  of a Qdrant restart.
+
 - [WAIT] Migrate the legacy container layout from `/app/mcp/src` and `mcp/` build-context paths
   to standalone MCP paths. Update Dockerfiles, import paths, supervisor settings, manifests,
   archive producers and tests together. Build and qualify replacement images, then perform a

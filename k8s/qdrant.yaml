@@ -485,6 +485,7 @@ spec:
                       - suncave-14
                       - k8s-haosu-06.sdsc.optiputer.net
                       - ry-gpu-06.sdsc.optiputer.net
+                      - service-01.nrp.mghpcc.org
       containers:
         - name: qdrant
           image: qdrant/qdrant:v1.19.0

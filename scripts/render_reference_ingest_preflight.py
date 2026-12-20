@@ -150,6 +150,8 @@ def build_nightly_coordinator(
         "spec"
     ]
     pod["serviceAccountName"] = service_account
+    # The kubelet ends a stalled Pod 60 s before the Job deadline. The archive keeps its log.
+    pod["activeDeadlineSeconds"] = _COORDINATOR_DEADLINE_SECONDS - 60
     (sync,) = pod["initContainers"]
     (check,) = pod["containers"]
     action_dir = str(Path(_ACTION_FILE).parent)

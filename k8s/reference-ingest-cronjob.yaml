@@ -60,6 +60,8 @@ spec:
           labels:
             app: ihv-reference-ingest
         spec:
+          # The kubelet ends a stalled Pod 60 s before the Job deadline, so the archive keeps its log.
+          activeDeadlineSeconds: 43140
           restartPolicy: Never
           terminationGracePeriodSeconds: 120
           nodeSelector:

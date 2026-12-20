@@ -94,6 +94,13 @@ def test_nightly_coordinator_shares_the_writer_schedule_and_isolates_the_api_tok
     assert job["activeDeadlineSeconds"] == 3600 and job["podReplacementPolicy"] == "Failed"
     assert job["template"]["metadata"]["labels"] == {"app": "reference-coordinator"}
     pod = job["template"]["spec"]
+    # A stalled Pod ends 60 s before each Job deadline, so the archive keeps its log.
+    assert pod["activeDeadlineSeconds"] == job["activeDeadlineSeconds"] - 60
+    writer = baseline["spec"]["jobTemplate"]["spec"]
+    assert (
+        writer["template"]["spec"]["activeDeadlineSeconds"]
+        == writer["activeDeadlineSeconds"] - 60
+    )
     assert pod["serviceAccountName"] == "reference-coordinator"
     assert pod["automountServiceAccountToken"] is False
     sync, qdrant, check = pod["initContainers"]

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-20
+
+- The reference ingest coordinator and nightly writer end a stalled Pod 60 s before their Job
+  deadline, so the IHV failed-Job archive keeps its log. The renderer sets the coordinator Pod
+  deadline, and a test checks both. We patched the live CronJobs at 14:32 UTC.
+- `k8s/qdrant.yaml` excludes `service-01.nrp.mghpcc.org`, which the IHV `core-services` profile
+  added on December 19. The placement test failed without it. The live StatefulSet gets it when
+  we approve a Qdrant restart.
+
 ## 2026-12-19
 
 - IHV `dev/tools/lint_scope.py` now writes `.prettierignore`, `.markdownlint-cli2.jsonc`, and
