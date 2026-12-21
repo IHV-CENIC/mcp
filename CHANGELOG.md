@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-21
+
+- `ihv-mcp-restart` and `qdrant-restart` run failure runtime `8636dbf2`, which waits for the
+  stderr copy of the Bash wrapper before its alert. The IHV probes passed on December 21. We
+  applied only the two CronJobs at 18:12 UTC, after `kubectl diff` showed only their image
+  lines, so the MCP Deployment and the Qdrant StatefulSet kept their Pods.
+
 ## 2026-12-20
 
 - The reference ingest coordinator and nightly writer end a stalled Pod 60 s before their Job
