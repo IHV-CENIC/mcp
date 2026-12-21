@@ -2,6 +2,10 @@
 
 ## 2026-12-21
 
+- `ihv-mcp-restart` and `qdrant-restart` run failure runtime `c4ffff29`. It differs from
+  `8636dbf2` only in the IHV failed-Job archive, which now gives a Job one more attempt after a
+  transient error. The IHV probes passed on December 21. We applied only the two CronJobs at
+  23:34 UTC, after `kubectl diff` showed only their image lines.
 - `ihv-mcp-restart` and `qdrant-restart` run failure runtime `8636dbf2`, which waits for the
   stderr copy of the Bash wrapper before its alert. The IHV probes passed on December 21. We
   applied only the two CronJobs at 18:12 UTC, after `kubectl diff` showed only their image
