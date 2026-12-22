@@ -3,8 +3,8 @@
 ## 2026-12-22
 
 - `ihv-mcp-restart` and `qdrant-restart` run failure runtime `94a67d78`. It differs from
-  `c4ffff29` only in the IHV node exclusion scripts that the IHV restart CronJobs use. These two
-  CronJobs do not call them. The IHV probes passed on December 22. We applied only the two
+  `c4ffff29` only in the IHV node exclusion scripts that the IHV restart CronJobs use. These
+  two CronJobs do not call them. The IHV probes passed on December 22. We applied only the two
   CronJobs after `kubectl diff` showed only their image lines.
 
 ## 2026-12-21
