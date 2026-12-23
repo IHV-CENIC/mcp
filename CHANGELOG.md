@@ -2,6 +2,11 @@
 
 ## 2026-12-22
 
+- `ihv-mcp-restart` and `qdrant-restart` run failure runtime `b47af98f`. Its alert sender
+  writes each subject as labels, a readable title, and the start time, such as
+  `[CRITICAL][IHV][ihv-cenic] CronJob - IHV MCP Restart [Dec 22 14:18 PST]`. The IHV probe and
+  a delivery validation passed on December 23. We applied only the two CronJobs at 01:43 UTC on
+  December 23, after `kubectl diff` showed only their image lines.
 - We applied `k8s/qdrant.yaml` and `k8s/reference-ingest-cronjob.yaml` at 00:27 UTC on
   December 23. Only the two node lists changed. Qdrant was Ready again in 55 seconds on its old
   node, so the MCP API stayed with it and did not restart. A second diff was empty, and an API
