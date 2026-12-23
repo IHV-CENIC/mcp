@@ -20,12 +20,12 @@ done.
       Pods, Pod logs, and rollout history with no Forbidden error.
       [Evidence](tmp/tasks/dev/mcp-restart-roles-1203/README.md)
 
-- [WAIT] Apply `k8s/qdrant.yaml` so the live Qdrant StatefulSet also excludes
-  `service-01.nrp.mghpcc.org`, the host that the IHV `core-services` profile added on
-  December 19. The change of the Pod template restarts Qdrant. Qdrant runs on
-  `exp-19-11.sdsc.optiputer.net`, so the gap matters only when the Pod moves.
-  [Record](../ihv/tmp/tasks/dev/cronjob-pod-deadlines-long-1220/README.md) Wait: our approval
-  of a Qdrant restart.
+- [WAIT] Apply `k8s/qdrant.yaml` and `k8s/reference-ingest-cronjob.yaml`.
+  `scripts/check_node_policy.py` now renders both lists from the IHV node classes, so Qdrant
+  excludes the 36 `core-services` hosts instead of 11, and the reference ingest CronJob 29
+  hosts instead of 4. The change of the Pod template restarts Qdrant and the MCP API that
+  follows it. Qdrant runs on `nautilus-it-cpu13.fullerton.edu`, which stays allowed. Wait: our
+  approval of a Qdrant restart.
 
 - [WAIT] Migrate the legacy container layout from `/app/mcp/src` and `mcp/` build-context paths
   to standalone MCP paths. Update Dockerfiles, import paths, supervisor settings, manifests,

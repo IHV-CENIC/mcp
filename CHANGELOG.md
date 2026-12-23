@@ -2,6 +2,11 @@
 
 ## 2026-12-22
 
+- `scripts/check_node_policy.py` renders the node exclusion lists of `k8s/qdrant.yaml` and
+  `k8s/reference-ingest-cronjob.yaml` from the IHV node classes, and `--write` writes them. It
+  failed before, because `sync` looked for the IHV registry in this repo, so `make lint` and
+  the Qdrant placement test failed. Both lists now equal their IHV profiles. A new test keeps
+  each marked manifest in the target list.
 - `ihv-mcp-restart` and `qdrant-restart` run failure runtime `4b7e7e8e`. Its alert sender keeps
   each alert in one email thread, and it gives a critical alert its own subject. The IHV probes
   and a delivery validation passed on December 22. We applied only the two CronJobs at 22:22
