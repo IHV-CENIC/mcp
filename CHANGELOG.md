@@ -2,6 +2,12 @@
 
 ## 2026-12-22
 
+- `ihv-mcp-restart` and `qdrant-restart` run failure runtime `da4099db`. Its Slack sender names
+  each bot post from the subject labels, gives it an icon for its kind, and marks the first
+  post of a recovered thread with a check mark. A delivery validation on this image passed at
+  02:35 UTC on December 23. We applied only the two CronJobs at 02:50 UTC, after `kubectl diff`
+  showed only their image lines.
+
 - `ihv-mcp-restart` and `qdrant-restart` run failure runtime `b47af98f`. Its alert sender
   writes each subject as labels, a readable title, and the start time, such as
   `[CRITICAL][IHV][ihv-cenic] CronJob - IHV MCP Restart [Dec 22 14:18 PST]`. The IHV probe and
