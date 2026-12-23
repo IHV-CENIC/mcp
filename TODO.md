@@ -20,12 +20,18 @@ done.
       Pods, Pod logs, and rollout history with no Forbidden error.
       [Evidence](tmp/tasks/dev/mcp-restart-roles-1203/README.md)
 
-- [WAIT] Apply `k8s/qdrant.yaml` and `k8s/reference-ingest-cronjob.yaml`.
-  `scripts/check_node_policy.py` now renders both lists from the IHV node classes, so Qdrant
-  excludes the 36 `core-services` hosts instead of 11, and the reference ingest CronJob 29
-  hosts instead of 4. The change of the Pod template restarts Qdrant and the MCP API that
-  follows it. Qdrant runs on `nautilus-it-cpu13.fullerton.edu`, which stays allowed. Wait: our
-  approval of a Qdrant restart.
+- [x] Apply `k8s/qdrant.yaml` and `k8s/reference-ingest-cronjob.yaml`.
+      `scripts/check_node_policy.py` renders both lists from the IHV node classes. We applied
+      both from `243f4be` at 00:27 UTC on December 23. Qdrant excludes the 36 `core-services`
+      hosts, and the reference ingest CronJob 29. Qdrant was Ready again in 55 seconds on
+      `nautilus-it-cpu13.fullerton.edu`, its old node, so the MCP API did not need a restart.
+      An API search returned hits.
+      [Apply](../ihv/tmp/tasks/k8s/alert-threads-1222/README.md#the-mcp-node-class-apply)
+
+- [ ] Send the API key in `src/ihv/smoke_mcp_sse.py`. The live API requires a key on every
+      route, so the script gets 401 on `/health`. Read `MCP_API_KEY` and `MCP_API_KEY_HEADER`
+      as the server does, and keep the key out of the output.
+      [Found](../ihv/tmp/tasks/k8s/alert-threads-1222/README.md#the-mcp-node-class-apply)
 
 - [WAIT] Migrate the legacy container layout from `/app/mcp/src` and `mcp/` build-context paths
   to standalone MCP paths. Update Dockerfiles, import paths, supervisor settings, manifests,

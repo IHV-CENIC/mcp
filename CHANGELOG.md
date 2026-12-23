@@ -2,6 +2,11 @@
 
 ## 2026-12-22
 
+- We applied `k8s/qdrant.yaml` and `k8s/reference-ingest-cronjob.yaml` at 00:27 UTC on
+  December 23. Only the two node lists changed. Qdrant was Ready again in 55 seconds on its old
+  node, so the MCP API stayed with it and did not restart. A second diff was empty, and an API
+  search returned hits.
+  [Apply](../ihv/tmp/tasks/k8s/alert-threads-1222/README.md#the-mcp-node-class-apply)
 - `scripts/check_node_policy.py` renders the node exclusion lists of `k8s/qdrant.yaml` and
   `k8s/reference-ingest-cronjob.yaml` from the IHV node classes, and `--write` writes them. It
   failed before, because `sync` looked for the IHV registry in this repo, so `make lint` and
