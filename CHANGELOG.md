@@ -2,6 +2,11 @@
 
 ## 2026-12-22
 
+- `ihv-mcp-restart` and `qdrant-restart` run failure runtime `5f7f81ed`. It posts the warning
+  digest to Slack as Slack blocks, and the alerts of the restart senders do not change. We
+  applied only the two CronJobs at 06:34 UTC on December 23, after `kubectl diff` showed only
+  their image lines.
+
 - `ihv-mcp-restart` and `qdrant-restart` run failure runtime `da4099db`. Its Slack sender names
   each bot post from the subject labels, gives it an icon for its kind, and marks the first
   post of a recovered thread with a check mark. A delivery validation on this image passed at
