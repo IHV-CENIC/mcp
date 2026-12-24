@@ -19,3 +19,4 @@ k8s/mcp-api-key.secret.yaml
 .github/modernize/
 
 # Imported files, marked ihv-lint-exclude in .gitattributes.
+/.claude/skills

@@ -1,0 +1,3 @@
+# Skip style checks for imported files and captured source evidence.
+[attr]ihv-lint-exclude -whitespace
+/.claude/skills ihv-lint-exclude

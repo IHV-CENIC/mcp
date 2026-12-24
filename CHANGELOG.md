@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-23
+
+- `.claude/skills` links to `../../ihv/.claude/skills`, so a Claude Code session in this
+  checkout loads the IHV project skills, such as `land`, `run-job`, and `alert-audit`. The
+  skills serve this repository as much as IHV, and the IHV checkout holds their tools.
+  `.gitattributes` marks the link `ihv-lint-exclude`, so lint leaves it out. In a clone without
+  IHV beside it, the link leads nowhere. The image builds copy only named folders, so they
+  leave it out.
+
 ## 2026-12-22
 
 - `ihv-mcp-restart` and `qdrant-restart` run failure runtime `5f7f81ed`. It posts the warning

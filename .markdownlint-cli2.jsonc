@@ -24,5 +24,6 @@
     "k8s/mcp-api-key.secret.yaml",
     "k8s/mcp-api-key.secret.yaml/**",
     ".github/modernize/**",
+    ".claude/skills",
   ],
 }
