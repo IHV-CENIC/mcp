@@ -510,6 +510,7 @@ spec:
                       - ry-gpu-16.sdsc.optiputer.net
                       - tusk-ps.sox.net
                       - ucsd-nrp.cern.ch
+                      - k8s-haosu-07.sdsc.optiputer.net
       containers:
         - name: qdrant
           image: qdrant/qdrant:v1.19.0

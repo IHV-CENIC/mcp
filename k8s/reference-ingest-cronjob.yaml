@@ -111,6 +111,7 @@ spec:
                           - service-01.nrp.mghpcc.org
                           - tusk-ps.sox.net
                           - ucsd-nrp.cern.ch
+                          - k8s-haosu-07.sdsc.optiputer.net
           imagePullSecrets:
             - name: gitlab-registry-push
           initContainers:
