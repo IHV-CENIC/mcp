@@ -113,6 +113,7 @@ spec:
                           - ucsd-nrp.cern.ch
                           - k8s-haosu-07.sdsc.optiputer.net
                           - k8s-haosu-05.sdsc.optiputer.net
+                          - nrp-c17.nysernet.org
           imagePullSecrets:
             - name: gitlab-registry-push
           initContainers:
