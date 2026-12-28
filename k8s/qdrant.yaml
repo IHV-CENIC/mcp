@@ -512,6 +512,7 @@ spec:
                       - ucsd-nrp.cern.ch
                       - k8s-haosu-07.sdsc.optiputer.net
                       - k8s-haosu-11.sdsc.optiputer.net
+                      - k8s-haosu-05.sdsc.optiputer.net
       containers:
         - name: qdrant
           image: qdrant/qdrant:v1.19.0
