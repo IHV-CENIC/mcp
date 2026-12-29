@@ -114,6 +114,12 @@ spec:
                           - k8s-haosu-07.sdsc.optiputer.net
                           - k8s-haosu-05.sdsc.optiputer.net
                           - nrp-c17.nysernet.org
+                          - pas.char.net.internet2.edu
+                          - pas.hous.net.internet2.edu
+                          - pas.losa.net.internet2.edu
+                          - pas.losa2.net.internet2.edu
+                          - pas.port.net.internet2.edu
+                          - pas.reno.net.internet2.edu
           imagePullSecrets:
             - name: gitlab-registry-push
           initContainers:
