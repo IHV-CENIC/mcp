@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-29
+
+- The `ihv-mcp-restart` and `qdrant-restart` CronJobs take the `core-services` hostname list of
+  the IHV registry, with the standard placement: they prefer `us-west` and require a North
+  America region. Before, their Pods could run on any node, also on one that broke our
+  workloads. `scripts/check_node_policy.py` now also writes the list of `k8s/mcp-gpu.yaml`.
+
 ## 2026-12-23
 
 - `.claude/skills` links to `../../ihv/.claude/skills`, so a Claude Code session in this

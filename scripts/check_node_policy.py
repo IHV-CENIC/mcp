@@ -12,7 +12,7 @@ from pathlib import Path
 from k8s.nodes.cluster_node_exclusions import load_manifest, sync
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGETS = ["k8s/qdrant.yaml", "k8s/reference-ingest-cronjob.yaml"]
+TARGETS = ["k8s/mcp-gpu.yaml", "k8s/qdrant.yaml", "k8s/reference-ingest-cronjob.yaml"]
 
 
 def main(argv: list[str] | None = None) -> int:
