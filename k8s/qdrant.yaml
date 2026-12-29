@@ -161,6 +161,7 @@ spec:
                           - pas.reno.net.internet2.edu
                           - gpu-11.nrp.mghpcc.org
                           - gpu-05.nrp.mghpcc.org
+                          - ren-gp-argo-01.madren.org
           terminationGracePeriodSeconds: 1500
           initContainers:
             - name: install-runtime-scripts
@@ -594,6 +595,7 @@ spec:
                       - pas.reno.net.internet2.edu
                       - gpu-11.nrp.mghpcc.org
                       - gpu-05.nrp.mghpcc.org
+                      - ren-gp-argo-01.madren.org
       containers:
         - name: qdrant
           image: qdrant/qdrant:v1.19.0
