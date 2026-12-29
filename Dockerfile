@@ -2,6 +2,7 @@
 #
 # Use this image when running Qdrant separately (e.g., on Kubernetes).
 
+# Python stays on 3.14: onnxruntime 1.32.0, which fastembed needs, has no Python 3.15 wheel.
 FROM python:3.14.7-slim-trixie@sha256:ce40764625a4ff50df3548277632e7f96c4e77fe75fa848aae9885476e7df5a4
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

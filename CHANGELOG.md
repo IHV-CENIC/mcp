@@ -2,6 +2,11 @@
 
 ## 2026-12-29
 
+- The `Dockerfile` and `Dockerfile.combined` images stay on Python 3.14.7. On December 29 each
+  package of the image had a Python 3.15 wheel for Linux, except `onnxruntime`: its newest
+  release, 1.32.0, has wheels for Python 3.11 to 3.14 only, and `fastembed` needs it. A comment
+  above each `FROM` line gives the reason.
+
 - The `ihv-mcp-restart` and `qdrant-restart` CronJobs take the `core-services` hostname list of
   the IHV registry, with the standard placement: they prefer `us-west` and require a North
   America region. Before, their Pods could run on any node, also on one that broke our
