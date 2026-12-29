@@ -120,6 +120,7 @@ spec:
                           - pas.losa2.net.internet2.edu
                           - pas.port.net.internet2.edu
                           - pas.reno.net.internet2.edu
+                          - gpu-11.nrp.mghpcc.org
           imagePullSecrets:
             - name: gitlab-registry-push
           initContainers:

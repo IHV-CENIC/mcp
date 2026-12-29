@@ -169,6 +169,7 @@ spec:
                           - pas.losa2.net.internet2.edu
                           - pas.port.net.internet2.edu
                           - pas.reno.net.internet2.edu
+                          - gpu-11.nrp.mghpcc.org
           initContainers:
             - name: install-runtime-scripts
               image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-failure-runtime@sha256:305f68e3b1f946fbf1235ec03501089be3c5102ded41468e9042ef3cd7b9a707
