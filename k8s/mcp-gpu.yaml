@@ -172,6 +172,7 @@ spec:
                           - gpu-11.nrp.mghpcc.org
                           - gpu-05.nrp.mghpcc.org
                           - ren-gp-argo-01.madren.org
+                          - hcc-gpn-argo-1.unl.edu
           initContainers:
             - name: install-runtime-scripts
               image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-failure-runtime@sha256:2783c09be6a2ab12d01640b82c4226edf505376fd8bce7c8b834291226a78156
