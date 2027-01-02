@@ -167,6 +167,7 @@ spec:
                           - sdsmt.gp-argo.greatplains.net
                           - nautilus-it-cpu15.fullerton.edu
                           - k8s-chase-ci-01.calit2.optiputer.net
+                          - sdsu.gp-argo.greatplains.net
           terminationGracePeriodSeconds: 1500
           initContainers:
             - name: install-runtime-scripts
@@ -606,6 +607,7 @@ spec:
                       - sdsmt.gp-argo.greatplains.net
                       - nautilus-it-cpu15.fullerton.edu
                       - k8s-chase-ci-01.calit2.optiputer.net
+                      - sdsu.gp-argo.greatplains.net
       containers:
         - name: qdrant
           image: qdrant/qdrant:v1.19.0
