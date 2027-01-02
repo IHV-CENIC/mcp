@@ -165,6 +165,7 @@ spec:
                           - gp-argo.usd.edu
                           - gpn-cisco2-nautilus.greatplains.net
                           - sdsmt.gp-argo.greatplains.net
+                          - nautilus-it-cpu15.fullerton.edu
           terminationGracePeriodSeconds: 1500
           initContainers:
             - name: install-runtime-scripts
@@ -602,6 +603,7 @@ spec:
                       - gp-argo.usd.edu
                       - gpn-cisco2-nautilus.greatplains.net
                       - sdsmt.gp-argo.greatplains.net
+                      - nautilus-it-cpu15.fullerton.edu
       containers:
         - name: qdrant
           image: qdrant/qdrant:v1.19.0
