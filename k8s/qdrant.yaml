@@ -160,7 +160,7 @@ spec:
           terminationGracePeriodSeconds: 1500
           initContainers:
             - name: install-runtime-scripts
-              image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-failure-runtime@sha256:2783c09be6a2ab12d01640b82c4226edf505376fd8bce7c8b834291226a78156
+              image: gitlab-registry.nrp-nautilus.io/ihv-cenic1/ihv/ihv-failure-runtime@sha256:bb8277e33e11bc2ed3c7d1700ae9f244befd21dafa7f007599fedc09dd16c5b1
               imagePullPolicy: IfNotPresent
               command:
                 - /bin/sh
